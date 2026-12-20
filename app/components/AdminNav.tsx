@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
 
@@ -32,11 +32,9 @@ const GROUPS: { title?: string; links: { href: string; label: string; icon: Reac
 export default function AdminNav({ name, role }: { name: string; role: string }) {
   const path = usePathname();
   const router = useRouter();
-
-  // On phones the menu is one scrolling row: keep the current page in view
-  useEffect(() => {
-    document.querySelector(".nav-groups .nav-link.active")?.scrollIntoView({ block: "nearest", inline: "center" });
-  }, [path]);
+  const [open, setOpen] = useState(false);
+  useEffect(() => { setOpen(false); }, [path]);
+  const current = GROUPS.flatMap((g) => g.links).find((l) => (l.href === "/admin" ? path === "/admin" : path.startsWith(l.href)));
 
   async function logout() {
     await supabaseBrowser().auth.signOut();
@@ -45,7 +43,7 @@ export default function AdminNav({ name, role }: { name: string; role: string })
   }
 
   return (
-    <aside className="sidebar">
+    <aside className={"sidebar" + (open ? " open" : "")}>
       <div className="brand">
         <img src="/logo-mark.svg" alt="" />
         <div>
@@ -67,6 +65,9 @@ export default function AdminNav({ name, role }: { name: string; role: string })
         ))}
       </nav>
       <div className="sidebar-foot stack">
+        <button className="btn btn-sm menu-btn" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? "✕" : "☰"} {current?.label || "القائمة"}
+        </button>
         <div>
           {name}
           <div style={{ opacity: 0.75 }}>{role === "admin" ? "مدير" : "عمليات"}</div>

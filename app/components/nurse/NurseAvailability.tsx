@@ -22,6 +22,8 @@ export default function NurseAvailability() {
   const [map, setMap] = useState<Record<string, Avail>>({});
   const [nurseId, setNurseId] = useState<string | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
+  const [multi, setMulti] = useState(false);
+  const [visits, setVisits] = useState<Record<string, { service: string; time: string; status: string }[]>>({});
   const [sheet, setSheet] = useState<"day" | "weekly" | null>(null);
   const [choice, setChoice] = useState<Choice>(noChoice);
   const [weekdays, setWeekdays] = useState<number[]>([]);
@@ -34,6 +36,14 @@ export default function NurseAvailability() {
     setNurseId(n?.id ?? null);
     const { data } = await supabase.from("availability").select("day, quick, quick_slots, shift_12, shift_24").gte("day", today).lte("day", lastDay);
     setMap(Object.fromEntries(((data as Avail[] | null) || []).map((d) => [d.day, d])));
+    const { data: vs } = await supabase.rpc("my_visits", { p_include_recent: false });
+    const byDay: Record<string, { service: string; time: string; status: string }[]> = {};
+    for (const v of (vs as { starts_at: string; service: string; status: string }[] | null) || []) {
+      const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(new Date(v.starts_at));
+      const time = new Date(v.starts_at).toLocaleTimeString("ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", hour: "numeric", minute: "2-digit" });
+      (byDay[day] ||= []).push({ service: v.service, time, status: v.status });
+    }
+    setVisits(byDay);
   }, [supabase, today, lastDay]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 3500); return () => clearTimeout(t); }, [toast]);
@@ -47,11 +57,13 @@ export default function NurseAvailability() {
 
   function toggleDay(d: string) {
     if (d < today) return;
+    if (!multi) { openDaySheet([d]); return; }
     setSelected((s) => (s.includes(d) ? s.filter((x) => x !== d) : [...s, d]));
   }
-  function openDaySheet() {
-    const first = map[selected[0]];
-    setChoice(selected.length === 1 && first ? { slots: first.quick ? (first.quick_slots.length ? first.quick_slots : ["morning", "evening", "night"]) : [], shift_12: first.shift_12, shift_24: first.shift_24 } : noChoice);
+  function openDaySheet(dates: string[] = selected) {
+    setSelected(dates);
+    const first = map[dates[0]];
+    setChoice(dates.length === 1 && first ? { slots: first.quick ? (first.quick_slots.length ? first.quick_slots : ["morning", "evening", "night"]) : [], shift_12: first.shift_12, shift_24: first.shift_24 } : noChoice);
     setSheet("day");
   }
 
@@ -69,7 +81,7 @@ export default function NurseAvailability() {
     setBusy(false);
     if (error) { setToast({ kind: "danger", text: errorText(error) }); return; }
     setToast({ kind: "success", text: off ? `اتشال ${dates.length} يوم من إتاحتك` : `اتحفظ ✓ ${dates.length} يوم` });
-    setSelected([]); setSheet(null); setChoice(noChoice);
+    setSelected([]); setMulti(false); setSheet(null); setChoice(noChoice);
     load();
   }
 
@@ -119,6 +131,8 @@ export default function NurseAvailability() {
                   className={"cal-day" + (past ? " past" : "") + (d === today ? " today" : "") + (sel ? " sel" : "") + (!isOff(a) ? " on" : "")}
                   aria-label={`${dayTitle(d)}: ${availText(a)}`} aria-pressed={sel}>
                   <span className="n">{Number(d.slice(8))}</span>
+                  {sel && <span className="tick" aria-hidden>✓</span>}
+                  {visits[d] && <span className="vdot" title="عندك زيارة" />}
                   {!past && !isOff(a) && (
                     <span className="marks">
                       {a.quick && <i className="mk q">⚡</i>}
@@ -131,32 +145,46 @@ export default function NurseAvailability() {
             })}
           </div>
           <div className="legend small muted">
-            <span><i className="mk q">⚡</i> سريعة</span><span><i className="mk s12">12</i> شيفت 12</span><span><i className="mk s24">24</i> شيفت 24</span>
+            <span><i className="mk q">⚡</i> سريعة</span><span><i className="mk s12">12</i> شيفت 12</span><span><i className="mk s24">24</i> شيفت 24</span><span><i className="vdot static" /> عندك زيارة</span>
           </div>
         </div>
 
-        {selected.length === 0 ? (
-          <div className="grid-2">
-            <div className="m-card small muted" style={{ display: "grid", placeItems: "center", textAlign: "center", padding: 10 }}>اضغط على يوم أو أكتر عشان تعدّلهم</div>
-            <button className="btn" style={{ minHeight: 56 }} onClick={() => { setChoice(noChoice); setWeekdays([]); setSheet("weekly"); }}>🔁 جدول أسبوعي ثابت</button>
-          </div>
+        {!multi ? (
+          <>
+            <div className="small muted" style={{ textAlign: "center" }}>اضغط على أي يوم عشان تحدد إتاحتك فيه</div>
+            <div className="grid-2">
+              <button className="btn" style={{ minHeight: 52 }} onClick={() => { setSelected([]); setMulti(true); }}>☑️ اختار كذا يوم مرة واحدة</button>
+              <button className="btn" style={{ minHeight: 52 }} onClick={() => { setChoice(noChoice); setWeekdays([]); setSheet("weekly"); }}>🔁 جدول أسبوعي ثابت</button>
+            </div>
+          </>
         ) : (
           <div className="sel-bar">
-            <span><b>{selected.length}</b> يوم متحدد</span>
+            <span>{selected.length ? <><b>{selected.length}</b> يوم متحدد</> : "اضغط على الأيام اللي عايزها"}</span>
             <div className="row">
-              <button className="btn btn-sm btn-ghost" onClick={() => setSelected([])}>إلغاء</button>
-              <button className="btn btn-primary" onClick={openDaySheet}>حدد الإتاحة</button>
+              <button className="btn btn-sm btn-ghost" onClick={() => { setSelected([]); setMulti(false); }}>إلغاء</button>
+              <button className="btn btn-primary" disabled={!selected.length} onClick={() => openDaySheet()}>حدد الإتاحة</button>
             </div>
           </div>
         )}
 
         <h2 className="m-title">جدولي الجاي</h2>
+        {Object.keys(visits).length > 0 && (
+          <div className="m-card" style={{ padding: "4px 14px" }}>
+            <div className="small muted" style={{ paddingTop: 8 }}>زيارات متأكدة ليك</div>
+            {Object.entries(visits).sort(([a], [b]) => a.localeCompare(b)).flatMap(([day, list]) => list.map((v, i) => (
+              <div key={day + i} className="sched-row" style={{ cursor: "default" }}>
+                <b>🩺 {dayTitle(day, today)} · {v.time}</b>
+                <span className="small">{v.service}</span>
+              </div>
+            )))}
+          </div>
+        )}
         {upcoming.length === 0 ? (
           <div className="m-card empty">لسه ماسجّلتش أي يوم</div>
         ) : (
           <div className="m-card" style={{ padding: "4px 14px" }}>
             {upcoming.slice(0, 14).map((d) => (
-              <button key={d.day} type="button" className="sched-row" onClick={() => { setSelected([d.day]); setMonthIdx(d.day.slice(0, 7) === today.slice(0, 7) ? 0 : 1); }}>
+              <button key={d.day} type="button" className="sched-row" onClick={() => { setMonthIdx(d.day.slice(0, 7) === today.slice(0, 7) ? 0 : 1); openDaySheet([d.day]); }}>
                 <b>{dayTitle(d.day, today)}</b>
                 <span className="small">{availText(d)}</span>
               </button>
@@ -169,12 +197,21 @@ export default function NurseAvailability() {
       {toast && <div className={"toast alert alert-" + toast.kind}>{toast.text}</div>}
 
       {sheet && (
-        <div className="backdrop sheet-wrap" onClick={() => setSheet(null)}>
+        <div className="backdrop sheet-wrap" onClick={() => { setSheet(null); if (!multi) setSelected([]); }}>
           <div className="sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="تحديد الإتاحة">
             <div className="sheet-grip" />
-            <h2 style={{ fontSize: 17 }}>
-              {sheet === "weekly" ? "جدول أسبوعي ثابت" : selected.length === 1 ? dayTitle(selected[0], today) : `${selected.length} أيام`}
-            </h2>
+            <div className="row-between">
+              <h2 style={{ fontSize: 17 }}>
+                {sheet === "weekly" ? "جدول أسبوعي ثابت" : selected.length === 1 ? dayTitle(selected[0], today) : `${selected.length} أيام`}
+              </h2>
+              <button className="btn btn-sm btn-ghost" onClick={() => { setSheet(null); if (!multi) setSelected([]); }}>إغلاق</button>
+            </div>
+            {sheet === "day" && selected.length === 1 && map[selected[0]] && !isOff(map[selected[0]]) && (
+              <div className="alert alert-success small" style={{ margin: 0 }}>دلوقتي: {availText(map[selected[0]])}</div>
+            )}
+            {sheet === "day" && selected.length === 1 && visits[selected[0]] && (
+              <div className="alert alert-info small" style={{ margin: 0 }}>🩺 عندك {visits[selected[0]].map((v) => `${v.service} الساعة ${v.time}`).join("، ")}</div>
+            )}
             {sheet === "weekly" && (
               <>
                 <div className="small muted">اختار أيام الأسبوع، وهيتطبق لحد آخر {monthTitle(months[1].y, months[1].m).split(" ")[0]}</div>

@@ -288,3 +288,38 @@ h3 { font-size: 15px; font-weight: 600; }
 .ws-day span { font-size: 10px; color: var(--ink-muted); white-space: nowrap; }
 .ws-day b { font-size: 14px; }
 .ws-day.on { background: var(--brand-tint); }
+
+/* ---------- Availability: clearer states (v2) ---------- */
+.cal-day { position: relative; }
+.cal-day.on { background: #D4F1E7; border: 1.5px solid #7FCDB4; }
+.cal-day.on .n { color: var(--brand-deep); }
+/* selection keeps the day's own colour and adds a ring + tick, so "available" never disappears */
+.cal-day.sel { background: inherit; color: var(--ink); border-color: transparent; box-shadow: 0 0 0 2.5px var(--ink); }
+.cal-day.on.sel { background: #D4F1E7; }
+.cal-day.sel .mk.q { background: #FFF1D6; color: #8A5A00; }
+.cal-day.sel .mk.s12 { background: #DDEBFF; color: #1F4E96; }
+.cal-day.sel .mk.s24 { background: #EADFFF; color: #5B2DA8; }
+.cal-day .tick { position: absolute; top: -6px; left: -6px; width: 18px; height: 18px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 11px; display: grid; place-items: center; line-height: 1; }
+.vdot { position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 999px; background: #E0573B; }
+.vdot.static { position: static; display: inline-block; }
+.cal-day:active { transform: scale(.96); }
+/* chosen options in the sheet are solid, not a faint tint */
+.slot-pick button.on, .opt-toggle.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+.slot-pick button.on .h { color: rgba(255,255,255,.85); }
+.slot-pick button.on::after, .opt-toggle.on::after { content: "✓"; font-weight: 700; font-size: 12px; }
+.opt-toggle.on::after { margin-inline-start: 6px; }
+.opt-toggle { flex-direction: row; }
+.btn-primary:focus, .btn-primary:active { background: var(--brand-deep); color: #fff; }
+button { -webkit-tap-highlight-color: transparent; }
+
+/* ---------- Mobile: tabs that fit, admin menu as a sheet ---------- */
+@media (max-width: 760px) {
+  .tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; margin-inline: 0; padding-inline: 0; }
+  .tabs .tab { justify-content: space-between; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .menu-btn { display: inline-flex !important; }
+  .sidebar .nav-groups { display: none; }
+  .sidebar.open .nav-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; gap: 6px; padding-bottom: 12px; }
+  .sidebar.open .nav-group { display: contents; }
+  .sidebar.open .nav-link { justify-content: flex-start; }
+}
+.menu-btn { display: none; align-items: center; gap: 6px; }
