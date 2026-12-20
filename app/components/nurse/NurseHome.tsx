@@ -5,6 +5,7 @@ import Link from "next/link";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { dateTime, errorText, minutesLeft, money } from "@/lib/format";
 import PushCard from "@/components/nurse/PushCard";
+import WeekStrip from "@/components/nurse/WeekStrip";
 
 export type Summary = {
   full_name: string; gender: string | null; points: number; rating: number | null;
@@ -80,6 +81,7 @@ export default function NurseHome() {
 
       <div className="m-body">
         <PushCard />
+        <WeekStrip />
         {msg && <div className={"alert alert-" + msg.kind}>{msg.text}</div>}
 
         {visitCount > 0 && (

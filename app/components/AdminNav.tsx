@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
 
@@ -10,20 +11,32 @@ const icon = (d: string) => (
   </svg>
 );
 
-const LINKS = [
-  { href: "/admin", label: "الرئيسية", icon: icon("M3 12l9-8 9 8M5 10v10h5v-6h4v6h5V10") },
-  { href: "/admin/requests", label: "الطلبات", icon: icon("M9 4h6M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2M8 11h8M8 15h5") },
-  { href: "/admin/live", label: "التتبع المباشر", icon: icon("M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z") },
-  { href: "/admin/nurses", label: "الممرضين", icon: icon("M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM19 8v6M22 11h-6") },
-  { href: "/admin/partners", label: "الشركاء والعمولات", icon: icon("M3 21V8l9-5 9 5v13M9 21v-6h6v6M3 21h18") },
-  { href: "/admin/finance", label: "المالية", icon: icon("M2 6h20v12H2zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 12h.01M18 12h.01") },
-  { href: "/admin/pricing", label: "الأسعار والخدمات", icon: icon("M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6") },
-  { href: "/admin/promos", label: "أكواد الخصم", icon: icon("M20 12l-8 8-9-9V3h8l9 9zM7.5 7.5h.01") },
+const GROUPS: { title?: string; links: { href: string; label: string; icon: React.ReactNode }[] }[] = [
+  { links: [{ href: "/admin", label: "الرئيسية", icon: icon("M3 12l9-8 9 8M5 10v10h5v-6h4v6h5V10") }] },
+  { title: "التشغيل", links: [
+    { href: "/admin/requests", label: "الطلبات", icon: icon("M9 4h6M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2M8 11h8M8 15h5") },
+    { href: "/admin/live", label: "التتبع المباشر", icon: icon("M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z") },
+    { href: "/admin/availability", label: "إتاحة الممرضين", icon: icon("M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM9 15l2 2 4-4") },
+  ] },
+  { title: "الفريق", links: [
+    { href: "/admin/nurses", label: "الممرضين", icon: icon("M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM19 8v6M22 11h-6") },
+    { href: "/admin/partners", label: "الشركاء والعمولات", icon: icon("M3 21V8l9-5 9 5v13M9 21v-6h6v6M3 21h18") },
+  ] },
+  { title: "الفلوس", links: [
+    { href: "/admin/finance", label: "المالية", icon: icon("M2 6h20v12H2zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 12h.01M18 12h.01") },
+    { href: "/admin/pricing", label: "الأسعار والخدمات", icon: icon("M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6") },
+    { href: "/admin/promos", label: "أكواد الخصم", icon: icon("M20 12l-8 8-9-9V3h8l9 9zM7.5 7.5h.01") },
+  ] },
 ];
 
 export default function AdminNav({ name, role }: { name: string; role: string }) {
   const path = usePathname();
   const router = useRouter();
+
+  // On phones the menu is one scrolling row: keep the current page in view
+  useEffect(() => {
+    document.querySelector(".nav-groups .nav-link.active")?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [path]);
 
   async function logout() {
     await supabaseBrowser().auth.signOut();
@@ -40,12 +53,19 @@ export default function AdminNav({ name, role }: { name: string; role: string })
           <span>لوحة الإدارة</span>
         </div>
       </div>
-      {LINKS.map((l) => (
-        <Link key={l.href} href={l.href} className={"nav-link" + ((l.href === "/admin" ? path === "/admin" : path.startsWith(l.href)) ? " active" : "")}>
-          {l.icon}
-          {l.label}
-        </Link>
-      ))}
+      <nav className="nav-groups">
+        {GROUPS.map((g, i) => (
+          <div key={i} className="nav-group">
+            {g.title && <div className="nav-title">{g.title}</div>}
+            {g.links.map((l) => (
+              <Link key={l.href} href={l.href} className={"nav-link" + ((l.href === "/admin" ? path === "/admin" : path.startsWith(l.href)) ? " active" : "")}>
+                {l.icon}
+                <span>{l.label}</span>
+              </Link>
+            ))}
+          </div>
+        ))}
+      </nav>
       <div className="sidebar-foot stack">
         <div>
           {name}
