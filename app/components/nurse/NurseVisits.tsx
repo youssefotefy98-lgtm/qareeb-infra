@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { dateTime, errorText, money } from "@/lib/format";
+import VisitReport from "@/components/nurse/VisitReport";
 
 type Visit = {
   visit_id: string; status: string; request_code: number; service: string; service_kind: string;
@@ -16,7 +17,7 @@ const NEXT: Record<string, { step: string; label: string; needsLocation: boolean
   confirmed: { step: "on_the_way", label: "اتحركت 🚗", needsLocation: true },
   on_the_way: { step: "arrived", label: "وصلت 📍", needsLocation: true },
   arrived: { step: "started", label: "بدأت الزيارة", needsLocation: false },
-  started: { step: "complete", label: "خلصت الزيارة ✓", needsLocation: false },
+  started: { step: "complete", label: "اكتب التقرير وقفّل الزيارة", needsLocation: false },
   handed_over: { step: "complete", label: "خلصت الزيارة ✓", needsLocation: false },
 };
 const STATUS_TEXT: Record<string, string> = {
@@ -52,6 +53,7 @@ export default function NurseVisits() {
   const [msg, setMsg] = useState<{ id: string; kind: "danger" | "success"; text: string; far?: boolean } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const photoFor = useRef<Visit | null>(null);
+  const [reportFor, setReportFor] = useState<Visit | null>(null);
 
   const load = useCallback(async () => {
     const { data } = await supabase.rpc("my_visits", { p_include_recent: true });
@@ -68,7 +70,7 @@ export default function NurseVisits() {
   async function doStep(v: Visit, photoPath?: string) {
     const next = NEXT[v.status];
     if (!next) return;
-    if (next.step === "complete" && !confirm("متأكد إن الزيارة خلصت؟")) return;
+    if (next.step === "complete") { setReportFor(v); return; }
     setBusy(v.visit_id); setMsg(null);
     try {
       if (next.step === "complete") {
@@ -119,6 +121,11 @@ export default function NurseVisits() {
   return (
     <>
       <header className="m-head"><h1>زياراتي</h1><div className="sub">العنوان وبيانات المريض بتظهر هنا بعد تأكيد الإدارة</div></header>
+      {reportFor && (
+        <VisitReport visitId={reportFor.visit_id} isShift={reportFor.service_kind !== "quick"}
+          onCancel={() => setReportFor(null)}
+          onDone={() => { setMsg({ id: reportFor.visit_id, kind: "success", text: "شكراً! التقرير اتحفظ والزيارة اتقفلت." }); setReportFor(null); load(); }} />
+      )}
       <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden
         onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadDoorPhoto(f); e.target.value = ""; }} />
       <div className="m-body">

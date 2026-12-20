@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation";
+import AdminDashboard from "@/components/AdminDashboard";
 
 export default function AdminHome() {
-  redirect("/admin/requests");
+  return <AdminDashboard />;
 }

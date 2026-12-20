@@ -1,17 +1,31 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { dateTime } from "@/lib/format";
 import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { money } from "@/lib/format";
 import PushCard from "@/components/nurse/PushCard";
 import type { Summary } from "@/components/nurse/NurseHome";
 
+const REASONS: Record<string, string> = {
+  on_time_complete: "زيارة في ميعادها", late: "تأخير", five_star: "تقييم 5 نجوم", low_rating: "تقييم ضعيف",
+  urgent_cover: "غطيت طلب عاجل", violation: "مخالفة",
+};
+
 export default function NurseAccount() {
   const supabase = supabaseBrowser();
   const router = useRouter();
   const [s, setS] = useState<Summary | null>(null);
-  useEffect(() => { supabase.rpc("my_summary").then(({ data }: { data: Summary[] | null }) => setS(data?.[0] || null)); }, [supabase]);
+  const [payouts, setPayouts] = useState<{ id: string; period_start: string; period_end: string; gross: number; deductions: number; net: number; status: string; paid_at: string | null }[]>([]);
+  const [points, setPoints] = useState<{ id: number; reason: string; points: number; created_at: string }[]>([]);
+  useEffect(() => {
+    supabase.rpc("my_summary").then(({ data }: { data: Summary[] | null }) => setS(data?.[0] || null));
+    supabase.from("payouts").select("id, period_start, period_end, gross, deductions, net, status, paid_at").order("period_start", { ascending: false }).limit(12)
+      .then(({ data }: { data: typeof payouts | null }) => setPayouts(data || []));
+    supabase.from("points_ledger").select("id, reason, points, created_at").order("created_at", { ascending: false }).limit(20)
+      .then(({ data }: { data: typeof points | null }) => setPoints(data || []));
+  }, [supabase]);
 
   async function logout() {
     await supabase.auth.signOut();
@@ -31,11 +45,28 @@ export default function NurseAccount() {
             <div style={{ textAlign: "left" }}><div className="small muted">زيارات خلصت</div><div className="big">{s?.cycle_visits ?? 0}</div></div>
           </div>
         </div>
+        {payouts.length > 0 && (
+          <div className="m-card">
+            <b>القبض</b>
+            {payouts.map((p) => (
+              <div key={p.id} className="row-between" style={{ padding: "8px 0", borderBottom: "1px solid var(--border)" }}>
+                <div className="small">{p.period_start} ← {p.period_end}{Number(p.deductions) > 0 && <div className="muted">اتخصم {money(p.deductions)} كاش معاك</div>}</div>
+                <div style={{ textAlign: "left" }}><b>{money(p.net)}</b><div className={"small " + (p.status === "paid" ? "" : "muted")}>{p.status === "paid" ? "✓ اتقبض" : "لسه"}</div></div>
+              </div>
+            ))}
+          </div>
+        )}
         <div className="m-card">
           <b>النقاط</b>
           <div className="small muted" style={{ marginTop: 4 }}>
             النقاط بتزيد لما تلتزم بالميعاد وتكمّل التقرير وتاخد تقييم كويس. كل ما نقاطك تزيد، بتترشح للإدارة الأول في الطلبات الجديدة.
           </div>
+          {points.map((p) => (
+            <div key={p.id} className="row-between small" style={{ padding: "6px 0", borderBottom: "1px solid var(--border)" }}>
+              <span>{REASONS[p.reason] || p.reason}<span className="muted"> · {dateTime(p.created_at)}</span></span>
+              <b style={{ color: p.points >= 0 ? "var(--success)" : "var(--danger)" }}>{p.points > 0 ? "+" : ""}{p.points}</b>
+            </div>
+          ))}
         </div>
         <PushCard always />
         <button className="btn btn-block" onClick={logout}>خروج</button>

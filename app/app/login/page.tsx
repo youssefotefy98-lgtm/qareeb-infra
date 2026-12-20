@@ -27,7 +27,7 @@ function LoginForm() {
       return;
     }
     const { data: profile } = await supabase.from("profiles").select("role").eq("id", data.user.id).single();
-    const home = profile?.role === "nurse" ? "/nurse" : ["admin", "ops"].includes(profile?.role) ? "/admin/requests" : null;
+    const home = profile?.role === "nurse" ? "/nurse" : ["admin", "ops"].includes(profile?.role) ? "/admin" : null;
     if (!home) {
       await supabase.auth.signOut();
       setBusy(false);

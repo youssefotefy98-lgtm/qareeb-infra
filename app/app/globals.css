@@ -197,8 +197,13 @@ h3 { font-size: 15px; font-weight: 600; }
 .m-actions .btn { min-height: 48px; font-size: 15px; }
 .m-btn-main { width: 100%; min-height: 54px; font-size: 16px; margin-top: 12px; }
 .tabbar { position: fixed; bottom: 0; left: 0; right: 0; background: var(--surface-raised); border-top: 1px solid var(--border); display: flex; justify-content: center; z-index: 20; padding-bottom: env(safe-area-inset-bottom); }
-.tabbar nav { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; max-width: 520px; }
+.tabbar nav { display: grid; grid-template-columns: repeat(4, 1fr); width: 100%; max-width: 520px; }
 .tabbar a { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 0; color: var(--ink-muted); font-size: 12px; font-weight: 600; position: relative; }
 .tabbar a.active { color: var(--brand); }
 .tabbar .dot { position: absolute; top: 6px; margin-inline-start: 22px; background: var(--danger); color: #fff; border-radius: 999px; font-size: 10.5px; padding: 0 6px; }
 .countdown { font-weight: 700; color: var(--warning); }
+
+/* Mobile app screens keep 3-across choice buttons; admin stat rows wrap on small screens */
+.m-shell .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.m-shell .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 900px) { .stats-4 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
