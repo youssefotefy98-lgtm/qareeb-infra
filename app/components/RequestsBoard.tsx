@@ -207,6 +207,10 @@ function RequestDetail({ r, onChanged }: { r: Req; onChanged: () => void }) {
     () => supabase.rpc("confirm_move", { p_offer: o.id }),
     "اتأكد. الممرض وصله العنوان ويقدر يتحرك.",
   );
+  const recordReply = (available: boolean) => o && run(
+    () => supabase.rpc("record_offer_reply", { p_offer: o.id, p_available: available }),
+    available ? "اتسجل إنه متاح. أكّد عليه يتحرك من الزرار تحت." : "اتسجل إنه مش متاح. الطلب رجع جديد، اختار حد تاني.",
+  );
   const applyDiscount = () => run(
     () => supabase.rpc("apply_discount", { p_request: r.id, p_amount: Number(discount || 0), p_reason: discountReason }),
     Number(discount || 0) > 0 ? "اتعمل الخصم واتحسب السعر من جديد." : "اتشال الخصم.",
@@ -295,6 +299,15 @@ function RequestDetail({ r, onChanged }: { r: Req; onChanged: () => void }) {
               </div>
             </div>
           </div>
+          {r.status === "offered" && o.status === "sent" && (
+            <div className="stack" style={{ gap: 8, marginTop: 12 }}>
+              <div className="small muted">كلمته بالتليفون؟ سجّل رده:</div>
+              <div className="grid-2">
+                <button className="btn btn-sm" disabled={busy} onClick={() => recordReply(true)}>✓ {o.nurses?.gender === "female" ? "متاحة" : "متاح"}</button>
+                <button className="btn btn-sm btn-danger" disabled={busy} onClick={() => recordReply(false)}>✗ {o.nurses?.gender === "female" ? "مش متاحة" : "مش متاح"}</button>
+              </div>
+            </div>
+          )}
           {r.status === "nurse_accepted" && o.status === "accepted" && (
             <button className="btn btn-primary btn-block" style={{ marginTop: 12 }} disabled={busy} onClick={confirmMove}>
               أكّد {o.nurses?.gender === "female" ? "عليها تتحرك" : "عليه يتحرك"}
