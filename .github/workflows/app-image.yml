@@ -1,0 +1,37 @@
+name: Build Qareeb app image
+
+on:
+  push:
+    branches: [main]
+    paths: ["app/**", ".github/workflows/app-image.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: app
+          push: true
+          tags: |
+            ghcr.io/youssefotefy98-lgtm/qareeb-app:latest
+            ghcr.io/youssefotefy98-lgtm/qareeb-app:${{ github.sha }}
+          labels: org.opencontainers.image.source=https://github.com/youssefotefy98-lgtm/qareeb-infra
+          # Public values only: the anon key is meant for browsers and RLS guards the data.
+          build-args: |
+            NEXT_PUBLIC_SUPABASE_URL=https://qareeb-api.youssefotefy.cloud
+            NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk3NzUwMTc4LCJleHAiOjIxMTMxMTAxNzh9.vV38CrufF4GbBhO1v9CtYNxxQpncc2owiWWLvDlwRIs
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

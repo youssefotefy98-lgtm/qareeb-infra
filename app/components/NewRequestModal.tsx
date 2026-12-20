@@ -1,0 +1,219 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { supabaseBrowser } from "@/lib/supabase/client";
+import { cairoLocalToIso, errorText } from "@/lib/format";
+
+type Zone = { id: number; name_ar: string };
+type Service = { id: number; name_ar: string; kind: string };
+type Partner = { id: string; name: string; code: string };
+type Patient = { id: string; full_name: string; address: string; zone_id: number | null };
+type Customer = { id: string; full_name: string; partner_id: string | null; patients: Patient[] };
+
+const empty = {
+  phone: "", customerName: "", source: "phone", partnerId: "",
+  patientId: "new", patientName: "", age: "", gender: "", diagnosis: "", allergies: "", address: "", zoneId: "",
+  serviceId: "", when: "", urgent: false, promo: "", note: "",
+};
+
+export default function NewRequestModal({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string) => void }) {
+  const supabase = supabaseBrowser();
+  const [zones, setZones] = useState<Zone[]>([]);
+  const [services, setServices] = useState<Service[]>([]);
+  const [partners, setPartners] = useState<Partner[]>([]);
+  const [customer, setCustomer] = useState<Customer | null>(null);
+  const [f, setF] = useState(empty);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const set = (k: keyof typeof empty, v: string | boolean) => setF((s) => ({ ...s, [k]: v }));
+
+  useEffect(() => {
+    supabase.from("zones").select("id, name_ar").eq("active", true).order("id").then(({ data }: { data: Zone[] | null }) => setZones(data || []));
+    supabase.from("services").select("id, name_ar, kind").eq("active", true).order("kind").order("id").then(({ data }: { data: Service[] | null }) => setServices(data || []));
+    supabase.from("partners").select("id, name, code").eq("active", true).order("name").then(({ data }: { data: Partner[] | null }) => setPartners(data || []));
+  }, [supabase]);
+
+  async function lookup() {
+    const phone = f.phone.trim();
+    if (phone.length < 10) return;
+    const { data } = await supabase.from("customers")
+      .select("id, full_name, partner_id, patients(id, full_name, address, zone_id)").eq("phone", phone).maybeSingle();
+    const c = data as Customer | null;
+    setCustomer(c);
+    if (c) {
+      setF((s) => ({
+        ...s, customerName: c.full_name, partnerId: s.partnerId || c.partner_id || "",
+        patientId: c.patients?.[0]?.id || "new",
+      }));
+    }
+  }
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true); setError("");
+    try {
+      let customerId = customer?.id;
+      if (!customerId) {
+        const { data, error } = await supabase.from("customers").insert({
+          full_name: f.customerName.trim(), phone: f.phone.trim(),
+          source: f.source, partner_id: f.partnerId || null,
+        }).select("id").single();
+        if (error) throw error;
+        customerId = data.id;
+      }
+      let patientId = f.patientId;
+      if (patientId === "new") {
+        const { data, error } = await supabase.from("patients").insert({
+          customer_id: customerId, full_name: f.patientName.trim(), age: f.age ? Number(f.age) : null,
+          gender: f.gender || null, diagnosis: f.diagnosis || null, allergies: f.allergies || null,
+          address: f.address.trim(), zone_id: f.zoneId ? Number(f.zoneId) : null,
+        }).select("id").single();
+        if (error) throw error;
+        patientId = data.id;
+      }
+      const { data, error } = await supabase.from("requests").insert({
+        customer_id: customerId, patient_id: patientId, service_id: Number(f.serviceId),
+        source: f.partnerId ? "partner" : f.source, partner_id: f.partnerId || null,
+        scheduled_at: cairoLocalToIso(f.when), urgent: f.urgent,
+        promo_code: f.promo.trim() || null, admin_note: f.note.trim() || null,
+      }).select("id").single();
+      if (error) throw error;
+      onCreated(data.id);
+    } catch (err) {
+      setError(errorText(err));
+      setBusy(false);
+    }
+  }
+
+  const newPatient = f.patientId === "new";
+
+  return (
+    <div className="backdrop" onClick={onClose}>
+      <form className="card card-pad modal stack" onClick={(e) => e.stopPropagation()} onSubmit={submit}>
+        <div className="row-between">
+          <h2>طلب جديد</h2>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>إغلاق</button>
+        </div>
+        {error && <div className="alert alert-danger">{error}</div>}
+
+        <h3 className="section-title">العميل</h3>
+        <div className="grid-3">
+          <div className="field">
+            <label>الموبايل</label>
+            <input className="input" inputMode="tel" required value={f.phone} onChange={(e) => set("phone", e.target.value)} onBlur={lookup} placeholder="01xxxxxxxxx" />
+          </div>
+          <div className="field">
+            <label>الاسم</label>
+            <input className="input" required value={f.customerName} disabled={!!customer} onChange={(e) => set("customerName", e.target.value)} />
+          </div>
+          <div className="field">
+            <label>جه منين</label>
+            <select className="select" value={f.source} onChange={(e) => set("source", e.target.value)}>
+              <option value="phone">تليفون</option>
+              <option value="whatsapp">واتساب</option>
+              <option value="admin">الإدارة</option>
+            </select>
+          </div>
+        </div>
+        {customer && <div className="alert alert-info">عميل موجود قبل كده ({customer.patients?.length || 0} مريض مسجل).</div>}
+        <div className="field">
+          <label>الشريك (لو جه عن طريق صيدلية أو عيادة)</label>
+          <select className="select" value={f.partnerId} onChange={(e) => set("partnerId", e.target.value)}>
+            <option value="">— مفيش —</option>
+            {partners.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.code})</option>)}
+          </select>
+        </div>
+
+        <h3 className="section-title">المريض</h3>
+        {customer && customer.patients?.length > 0 && (
+          <div className="field">
+            <label>اختار المريض</label>
+            <select className="select" value={f.patientId} onChange={(e) => set("patientId", e.target.value)}>
+              {customer.patients.map((p) => <option key={p.id} value={p.id}>{p.full_name} · {p.address}</option>)}
+              <option value="new">+ مريض جديد</option>
+            </select>
+          </div>
+        )}
+        {newPatient && (
+          <>
+            <div className="grid-3">
+              <div className="field">
+                <label>اسم المريض</label>
+                <input className="input" required value={f.patientName} onChange={(e) => set("patientName", e.target.value)} />
+              </div>
+              <div className="field">
+                <label>السن</label>
+                <input className="input" type="number" min={0} max={120} value={f.age} onChange={(e) => set("age", e.target.value)} />
+              </div>
+              <div className="field">
+                <label>النوع</label>
+                <select className="select" value={f.gender} onChange={(e) => set("gender", e.target.value)}>
+                  <option value="">—</option>
+                  <option value="male">ذكر</option>
+                  <option value="female">أنثى</option>
+                </select>
+              </div>
+            </div>
+            <div className="grid-2">
+              <div className="field">
+                <label>المنطقة</label>
+                <select className="select" required value={f.zoneId} onChange={(e) => set("zoneId", e.target.value)}>
+                  <option value="">اختار</option>
+                  {zones.map((z) => <option key={z.id} value={z.id}>{z.name_ar}</option>)}
+                </select>
+              </div>
+              <div className="field">
+                <label>العنوان بالتفصيل</label>
+                <input className="input" required value={f.address} onChange={(e) => set("address", e.target.value)} placeholder="الحي، العمارة، الدور، الشقة" />
+              </div>
+            </div>
+            <div className="grid-2">
+              <div className="field">
+                <label>التشخيص (اختياري)</label>
+                <input className="input" value={f.diagnosis} onChange={(e) => set("diagnosis", e.target.value)} />
+              </div>
+              <div className="field">
+                <label>حساسية من أدوية (اختياري)</label>
+                <input className="input" value={f.allergies} onChange={(e) => set("allergies", e.target.value)} />
+              </div>
+            </div>
+          </>
+        )}
+
+        <h3 className="section-title">الخدمة</h3>
+        <div className="grid-2">
+          <div className="field">
+            <label>الخدمة</label>
+            <select className="select" required value={f.serviceId} onChange={(e) => set("serviceId", e.target.value)}>
+              <option value="">اختار</option>
+              {services.map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
+            </select>
+          </div>
+          <div className="field">
+            <label>الميعاد</label>
+            <input className="input" type="datetime-local" required value={f.when} onChange={(e) => set("when", e.target.value)} />
+          </div>
+        </div>
+        <div className="grid-2">
+          <div className="field">
+            <label>كود خصم (اختياري)</label>
+            <input className="input ltr" style={{ display: "block" }} value={f.promo} onChange={(e) => set("promo", e.target.value.toUpperCase())} />
+          </div>
+          <div className="field">
+            <label>ملاحظة للممرض (اختياري)</label>
+            <input className="input" value={f.note} onChange={(e) => set("note", e.target.value)} />
+          </div>
+        </div>
+        <label className="check">
+          <input type="checkbox" checked={f.urgent} onChange={(e) => set("urgent", e.target.checked)} />
+          طلب عاجل (الزيارات السريعة بتزيد 30%)
+        </label>
+
+        <div className="row" style={{ justifyContent: "flex-end" }}>
+          <button type="button" className="btn" onClick={onClose}>إلغاء</button>
+          <button className="btn btn-primary" disabled={busy}>{busy ? "بيسجل..." : "سجّل الطلب"}</button>
+        </div>
+      </form>
+    </div>
+  );
+}

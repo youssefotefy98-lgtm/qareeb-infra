@@ -1,0 +1,12 @@
+# قريب: التطبيق (لوحة الإدارة دلوقتي). Nginx Proxy Manager يوصله باسم qareeb-app:3000
+name: qareeb-app
+services:
+  qareeb-app:
+    container_name: qareeb-app
+    image: ghcr.io/youssefotefy98-lgtm/qareeb-app:latest
+    pull_policy: always
+    restart: unless-stopped
+    networks: [npm_default]
+networks:
+  npm_default:
+    external: true

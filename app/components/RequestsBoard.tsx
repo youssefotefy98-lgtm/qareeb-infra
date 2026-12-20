@@ -1,0 +1,347 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { supabaseBrowser } from "@/lib/supabase/client";
+import {
+  CATEGORY_LABEL, OFFER_LABEL, SOURCE_LABEL, STATUS_CHIP, STATUS_LABEL, RequestStatus,
+  dateTime, errorText, minutesLeft, money, timeOnly,
+} from "@/lib/format";
+import NewRequestModal from "@/components/NewRequestModal";
+
+type Nurse = { full_name: string; phone: string; gender: string | null };
+type Offer = {
+  id: string; status: string; sent_at: string; expires_at: string | null;
+  whatsapp_sent_at: string | null; responded_at: string | null; nurses: Nurse | null;
+};
+export type Req = {
+  id: string; code: number; status: RequestStatus; urgent: boolean; scheduled_at: string; source: string;
+  admin_note: string | null; list_price: number | null; discount_amount: number; discount_reason: string | null;
+  promo_code: string | null; subtotal: number | null; nurse_amount: number | null; partner_amount: number | null;
+  company_amount: number | null; total: number | null; created_at: string;
+  services: { name_ar: string; kind: string; hours: number } | null;
+  patients: {
+    full_name: string; age: number | null; gender: string | null; diagnosis: string | null; allergies: string | null;
+    address: string; lat: number | null; lng: number | null; zones: { name_ar: string } | null;
+  } | null;
+  customers: { full_name: string; phone: string } | null;
+  partners: { name: string } | null;
+  offers: Offer[];
+};
+type Suggestion = {
+  nurse_id: string; full_name: string; category: string; distance_km: number | null;
+  available: boolean; points: number; rating: number | null; score: number;
+};
+
+const SELECT = `id, code, status, urgent, scheduled_at, source, admin_note, list_price, discount_amount, discount_reason,
+  promo_code, subtotal, nurse_amount, partner_amount, company_amount, total, created_at,
+  services(name_ar, kind, hours),
+  patients(full_name, age, gender, diagnosis, allergies, address, lat, lng, zones(name_ar)),
+  customers(full_name, phone),
+  partners(name),
+  offers(id, status, sent_at, expires_at, whatsapp_sent_at, responded_at, nurses(full_name, phone, gender))`;
+
+const TABS: { key: string; label: string; statuses: RequestStatus[] }[] = [
+  { key: "new", label: "جديدة", statuses: ["new"] },
+  { key: "offered", label: "مستنية رد الممرض", statuses: ["offered"] },
+  { key: "accepted", label: "مستنية تأكيدك", statuses: ["nurse_accepted"] },
+  { key: "active", label: "مؤكدة وجارية", statuses: ["confirmed", "in_progress"] },
+  { key: "done", label: "خلصت", statuses: ["completed"] },
+  { key: "cancelled", label: "ملغية", statuses: ["cancelled"] },
+];
+
+const FLOW: RequestStatus[] = ["new", "offered", "nurse_accepted", "confirmed", "in_progress", "completed"];
+
+function latestOffer(r: Req) {
+  return [...(r.offers || [])].sort((a, b) => b.sent_at.localeCompare(a.sent_at))[0];
+}
+
+export default function RequestsBoard() {
+  const supabase = supabaseBrowser();
+  const [rows, setRows] = useState<Req[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [tab, setTab] = useState("new");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [showNew, setShowNew] = useState(false);
+  const [, setTick] = useState(0);
+
+  const load = useCallback(async () => {
+    const since = new Date(Date.now() - 14 * 86400000).toISOString();
+    const { data, error } = await supabase
+      .from("requests")
+      .select(SELECT)
+      .or(`status.not.in.(completed,cancelled),scheduled_at.gte.${since}`)
+      .order("scheduled_at", { ascending: true })
+      .limit(300);
+    if (error) setError(errorText(error));
+    else { setRows((data as unknown as Req[]) || []); setError(""); }
+    setLoading(false);
+  }, [supabase]);
+
+  useEffect(() => {
+    load();
+    const channel = supabase
+      .channel("admin-requests")
+      .on("postgres_changes", { event: "*", schema: "public", table: "requests" }, () => load())
+      .on("postgres_changes", { event: "*", schema: "public", table: "offers" }, () => load())
+      .subscribe();
+    const poll = setInterval(load, 60000);          // safety net if the live connection drops
+    const clock = setInterval(() => setTick((t) => t + 1), 30000); // refresh "minutes left"
+    return () => { supabase.removeChannel(channel); clearInterval(poll); clearInterval(clock); };
+  }, [supabase, load]);
+
+  const counts = useMemo(() => {
+    const c: Record<string, number> = {};
+    for (const t of TABS) c[t.key] = rows.filter((r) => t.statuses.includes(r.status)).length;
+    return c;
+  }, [rows]);
+
+  const current = TABS.find((t) => t.key === tab)!;
+  const list = rows.filter((r) => current.statuses.includes(r.status));
+  const selected = rows.find((r) => r.id === selectedId) || null;
+
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <h1>الطلبات</h1>
+          <div className="muted small">بتتحدث لوحدها أول ما يحصل أي تغيير</div>
+        </div>
+        <button className="btn btn-primary" onClick={() => setShowNew(true)}>+ طلب جديد</button>
+      </div>
+
+      {error && <div className="alert alert-danger" style={{ marginBottom: 12 }}>{error}</div>}
+
+      <div className="tabs" role="tablist">
+        {TABS.map((t) => (
+          <button key={t.key} role="tab" aria-selected={tab === t.key}
+            className={"tab" + (tab === t.key ? " active" : "")} onClick={() => setTab(t.key)}>
+            {t.label} <span className="count">{counts[t.key] || 0}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="board">
+        <div className="req-list">
+          {loading && <div className="card empty">بيحمّل...</div>}
+          {!loading && list.length === 0 && <div className="card empty">مفيش طلبات هنا</div>}
+          {list.map((r) => <RequestRow key={r.id} r={r} selected={r.id === selectedId} onClick={() => setSelectedId(r.id)} />)}
+        </div>
+        <div>
+          {selected
+            ? <RequestDetail key={selected.id} r={selected} onChanged={load} />
+            : <div className="card empty">اختار طلب من القايمة عشان تشوف تفاصيله</div>}
+        </div>
+      </div>
+
+      {showNew && <NewRequestModal onClose={() => setShowNew(false)} onCreated={(id) => { setShowNew(false); setTab("new"); setSelectedId(id); load(); }} />}
+    </>
+  );
+}
+
+function RequestRow({ r, selected, onClick }: { r: Req; selected: boolean; onClick: () => void }) {
+  const o = latestOffer(r);
+  const left = o && o.status === "sent" ? minutesLeft(o.expires_at) : null;
+  return (
+    <div className={"card req-item" + (selected ? " selected" : "")} onClick={onClick} role="button" tabIndex={0}
+      onKeyDown={(e) => { if (e.key === "Enter") onClick(); }}>
+      <div>
+        <div className="row">
+          <span className="title">#{r.code} · {r.services?.name_ar}</span>
+          {r.urgent && <span className="chip chip-danger">عاجل</span>}
+          {r.partners && <span className="chip">🤝 {r.partners.name}</span>}
+        </div>
+        <div className="muted small">
+          {r.patients?.full_name} · {r.patients?.zones?.name_ar || "—"} · {dateTime(r.scheduled_at)}
+        </div>
+        {o && r.status !== "new" && (
+          <div className="small">
+            {o.nurses?.full_name}: {OFFER_LABEL[o.status] || o.status}
+            {left !== null && <span className="muted"> · فاضل {Math.max(left, 0)} دقيقة{o.whatsapp_sent_at ? " · اتبعتله واتساب" : ""}</span>}
+          </div>
+        )}
+      </div>
+      <div style={{ textAlign: "left" }}>
+        <span className={"chip " + STATUS_CHIP[r.status]}>{STATUS_LABEL[r.status]}</span>
+        <div className="small" style={{ marginTop: 6 }}>{money(r.total)}</div>
+      </div>
+    </div>
+  );
+}
+
+function RequestDetail({ r, onChanged }: { r: Req; onChanged: () => void }) {
+  const supabase = supabaseBrowser();
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ kind: "danger" | "success"; text: string } | null>(null);
+  const [suggestions, setSuggestions] = useState<Suggestion[] | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [note, setNote] = useState(r.admin_note || "");
+  const [discount, setDiscount] = useState("");
+  const [discountReason, setDiscountReason] = useState<"nearby" | "manual">("nearby");
+  const o = latestOffer(r);
+  const canOffer = r.status === "new" || (r.status === "offered" && o?.status === "sent");
+  const canDiscount = ["new", "offered", "nurse_accepted"].includes(r.status) && !r.promo_code;
+  const p = r.patients;
+
+  useEffect(() => {
+    if (!canOffer) return;
+    supabase.rpc("suggest_nurses", { p_request: r.id, p_limit: 5 }).then(({ data, error }: { data: Suggestion[] | null; error: unknown }) => {
+      if (error) setMsg({ kind: "danger", text: errorText(error) });
+      else setSuggestions(data || []);
+    });
+  }, [supabase, r.id, canOffer]);
+
+  async function run(fn: () => Promise<{ error: unknown }>, ok: string) {
+    setBusy(true); setMsg(null);
+    const { error } = await fn();
+    setBusy(false);
+    if (error) setMsg({ kind: "danger", text: errorText(error) });
+    else { setMsg({ kind: "success", text: ok }); onChanged(); }
+  }
+
+  const sendOffer = () => picked && run(
+    () => supabase.rpc("send_offer", { p_request: r.id, p_nurse: picked, p_note: note || null }),
+    "اتبعت الطلب. الممرض هيوصله إشعار، ولو ماردش في نص ساعة هيتبعتله واتساب.",
+  );
+  const confirmMove = () => o && run(
+    () => supabase.rpc("confirm_move", { p_offer: o.id }),
+    "اتأكد. الممرض وصله العنوان ويقدر يتحرك.",
+  );
+  const applyDiscount = () => run(
+    () => supabase.rpc("apply_discount", { p_request: r.id, p_amount: Number(discount || 0), p_reason: discountReason }),
+    Number(discount || 0) > 0 ? "اتعمل الخصم واتحسب السعر من جديد." : "اتشال الخصم.",
+  );
+  const cancel = () => {
+    if (!confirm(`متأكد إنك عايز تلغي طلب #${r.code}؟`)) return;
+    run(() => supabase.from("requests").update({ status: "cancelled" }).eq("id", r.id), "الطلب اتلغى.");
+  };
+
+  const step = FLOW.indexOf(r.status);
+  const mapsUrl = p?.lat && p?.lng ? `https://maps.google.com/?q=${p.lat},${p.lng}` : null;
+
+  return (
+    <div className="card card-pad detail">
+      <div className="row-between">
+        <h2>طلب #{r.code}</h2>
+        <span className={"chip " + STATUS_CHIP[r.status]}>{STATUS_LABEL[r.status]}</span>
+      </div>
+      {r.status !== "cancelled" && (
+        <div className="steps" aria-hidden>{FLOW.slice(0, 5).map((s, i) => <span key={s} className={i <= step ? "on" : ""} />)}</div>
+      )}
+      {msg && <div className={"alert alert-" + msg.kind} style={{ marginTop: 10 }}>{msg.text}</div>}
+
+      <div className="divider" />
+      <dl className="kv">
+        <dt>الخدمة</dt><dd>{r.services?.name_ar}{r.urgent && " · عاجل"}</dd>
+        <dt>الميعاد</dt><dd>{dateTime(r.scheduled_at)}</dd>
+        <dt>المنطقة</dt><dd>{p?.zones?.name_ar || "—"}</dd>
+        <dt>العنوان</dt><dd>{p?.address}{mapsUrl && <> · <a href={mapsUrl} target="_blank" rel="noreferrer">الخريطة</a></>}</dd>
+        <dt>المريض</dt><dd>{p?.full_name}{p?.age ? `، ${p.age} سنة` : ""}</dd>
+        {p?.diagnosis && <><dt>التشخيص</dt><dd>{p.diagnosis}</dd></>}
+        {p?.allergies && <><dt>حساسية</dt><dd style={{ color: "var(--danger)", fontWeight: 600 }}>⚠️ {p.allergies}</dd></>}
+        <dt>العميل</dt><dd>{r.customers?.full_name} · <a className="ltr" href={`tel:${r.customers?.phone}`}>{r.customers?.phone}</a></dd>
+        <dt>المصدر</dt><dd>{SOURCE_LABEL[r.source] || r.source}{r.partners && ` · ${r.partners.name}`}</dd>
+      </dl>
+
+      <div className="divider" />
+      <h3 className="section-title">الحساب</h3>
+      {Number(r.discount_amount) > 0 && (
+        <>
+          <div className="price-row"><span>السعر الأساسي</span><span>{money(r.list_price)}</span></div>
+          <div className="price-row" style={{ color: "var(--success)" }}>
+            <span>خصم ({r.discount_reason === "promo" ? `كود ${r.promo_code}` : r.discount_reason === "nearby" ? "ممرض قريب" : "من الإدارة"})</span>
+            <span>-{money(r.discount_amount)}</span>
+          </div>
+        </>
+      )}
+      <div className="price-row"><span>الممرض</span><span>{money(r.nurse_amount)}</span></div>
+      {Number(r.partner_amount) > 0 && <div className="price-row"><span>عمولة {r.partners?.name}</span><span>{money(r.partner_amount)}</span></div>}
+      <div className="price-row"><span>صافي قريب</span><span>{money(r.company_amount)}</span></div>
+      <div className="price-row total"><span>العميل يدفع</span><span>{money(r.total)}</span></div>
+
+      {canDiscount && (
+        <details style={{ marginTop: 10 }}>
+          <summary className="small" style={{ cursor: "pointer", color: "var(--brand)", fontWeight: 600 }}>عمل خصم</summary>
+          <div className="stack" style={{ marginTop: 10 }}>
+            <div className="grid-2">
+              <div className="field">
+                <label>المبلغ (جنيه)</label>
+                <input className="input" type="number" min={0} value={discount} onChange={(e) => setDiscount(e.target.value)} placeholder="0" />
+              </div>
+              <div className="field">
+                <label>السبب</label>
+                <select className="select" value={discountReason} onChange={(e) => setDiscountReason(e.target.value as "nearby" | "manual")}>
+                  <option value="nearby">الممرض ساكن قريب (بيتقسم)</option>
+                  <option value="manual">خصم من الإدارة (من نصيب قريب)</option>
+                </select>
+              </div>
+            </div>
+            <button className="btn btn-sm" disabled={busy} onClick={applyDiscount}>طبّق الخصم</button>
+          </div>
+        </details>
+      )}
+
+      {o && r.status !== "new" && (
+        <>
+          <div className="divider" />
+          <h3 className="section-title">الممرض</h3>
+          <div className="row-between">
+            <div>
+              <b>{o.nurses?.full_name}</b> · <a className="ltr" href={`tel:${o.nurses?.phone}`}>{o.nurses?.phone}</a>
+              <div className="small muted">
+                {OFFER_LABEL[o.status]} · اتبعت {timeOnly(o.sent_at)}
+                {o.status === "sent" && o.expires_at && ` · بيتقفل ${timeOnly(o.expires_at)}`}
+                {o.whatsapp_sent_at && " · اتبعتله واتساب"}
+              </div>
+            </div>
+          </div>
+          {r.status === "nurse_accepted" && o.status === "accepted" && (
+            <button className="btn btn-primary btn-block" style={{ marginTop: 12 }} disabled={busy} onClick={confirmMove}>
+              أكّد {o.nurses?.gender === "female" ? "عليها تتحرك" : "عليه يتحرك"}
+            </button>
+          )}
+        </>
+      )}
+
+      {canOffer && (
+        <>
+          <div className="divider" />
+          <h3 className="section-title">{r.status === "offered" ? "ابعت لممرض تاني بدله" : "أنسب الممرضين"}</h3>
+          {!suggestions && <div className="muted small">بيدوّر...</div>}
+          {suggestions && suggestions.length === 0 && <div className="alert alert-warning">مفيش ممرض مناسب في المنطقة دي.</div>}
+          <div className="stack" style={{ gap: 8 }}>
+            {suggestions?.map((s) => (
+              <label key={s.nurse_id} className={"nurse-option" + (picked === s.nurse_id ? " picked" : "")} style={{ cursor: "pointer" }}>
+                <div>
+                  <div className="row">
+                    <input type="radio" name="nurse" checked={picked === s.nurse_id} onChange={() => setPicked(s.nurse_id)} />
+                    <b>{s.full_name}</b>
+                    <span className="chip">{CATEGORY_LABEL[s.category] || s.category}</span>
+                  </div>
+                  <div className="small muted">
+                    {s.distance_km !== null ? `${s.distance_km} كم` : "المسافة مش معروفة"} · {s.points} نقطة{s.rating ? ` · ⭐ ${s.rating}` : ""}
+                  </div>
+                </div>
+                <span className={"chip " + (s.available ? "chip-success" : "chip-warning")}>{s.available ? "متاح" : "مش مسجل متاح"}</span>
+              </label>
+            ))}
+          </div>
+          <div className="field" style={{ marginTop: 10 }}>
+            <label>ملاحظة للممرض (اختياري)</label>
+            <textarea className="textarea" value={note} onChange={(e) => setNote(e.target.value)} placeholder="مثلاً: هات معاك بلاستر ورقي" />
+          </div>
+          <button className="btn btn-primary btn-block" style={{ marginTop: 10 }} disabled={!picked || busy} onClick={sendOffer}>
+            ابعتله الطلب
+          </button>
+        </>
+      )}
+
+      {!["completed", "cancelled"].includes(r.status) && (
+        <>
+          <div className="divider" />
+          <button className="btn btn-danger btn-sm" disabled={busy} onClick={cancel}>إلغاء الطلب</button>
+        </>
+      )}
+    </div>
+  );
+}

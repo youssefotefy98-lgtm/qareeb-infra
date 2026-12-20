@@ -1,0 +1,95 @@
+export type RequestStatus =
+  | "new" | "offered" | "nurse_accepted" | "confirmed" | "in_progress" | "completed" | "cancelled";
+
+export const STATUS_LABEL: Record<RequestStatus, string> = {
+  new: "جديد",
+  offered: "مستني رد الممرض",
+  nurse_accepted: "مستني تأكيدك",
+  confirmed: "مؤكد",
+  in_progress: "جاري",
+  completed: "خلص",
+  cancelled: "ملغي",
+};
+
+export const STATUS_CHIP: Record<RequestStatus, string> = {
+  new: "chip-info",
+  offered: "chip-warning",
+  nurse_accepted: "chip-brand",
+  confirmed: "chip-success",
+  in_progress: "chip-success",
+  completed: "",
+  cancelled: "chip-danger",
+};
+
+export const SOURCE_LABEL: Record<string, string> = {
+  website: "الموقع",
+  whatsapp: "واتساب",
+  partner: "شريك",
+  phone: "تليفون",
+  admin: "الإدارة",
+};
+
+export const CATEGORY_LABEL: Record<string, string> = {
+  specialist: "أخصائي",
+  technician: "فني",
+  aide: "مساعد",
+};
+
+export const OFFER_LABEL: Record<string, string> = {
+  sent: "اتبعت، مستني رده",
+  accepted: "قال متاح",
+  declined: "اعتذر",
+  expired: "ماردش في الوقت",
+  withdrawn: "اتسحب",
+  confirmed: "اتأكد",
+};
+
+export function money(v: number | string | null | undefined) {
+  if (v === null || v === undefined || v === "") return "—";
+  const n = Number(v);
+  return n.toLocaleString("en-US", { maximumFractionDigits: 2 }) + " ج";
+}
+
+const cairo = { timeZone: "Africa/Cairo" } as const;
+
+export function dateTime(v: string | null | undefined) {
+  if (!v) return "—";
+  return new Date(v).toLocaleString("ar-EG-u-nu-latn", { ...cairo, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+}
+
+export function timeOnly(v: string | null | undefined) {
+  if (!v) return "—";
+  return new Date(v).toLocaleTimeString("ar-EG-u-nu-latn", { ...cairo, hour: "numeric", minute: "2-digit" });
+}
+
+export function minutesLeft(v: string | null | undefined) {
+  if (!v) return null;
+  return Math.round((new Date(v).getTime() - Date.now()) / 60000);
+}
+
+/** Offset of Cairo from UTC, in minutes, at a given instant (handles summer time). */
+function cairoOffset(at: Date) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Africa/Cairo", hourCycle: "h23",
+    year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+  }).formatToParts(at);
+  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value);
+  const asUtc = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"));
+  return Math.round((asUtc - at.getTime()) / 60000);
+}
+
+/** "2026-12-21T13:00" typed as Cairo time -> ISO instant */
+export function cairoLocalToIso(local: string) {
+  const naive = new Date(local + ":00Z");
+  const offset = cairoOffset(naive);
+  return new Date(naive.getTime() - offset * 60000).toISOString();
+}
+
+export function errorText(e: unknown) {
+  if (!e) return "";
+  if (typeof e === "string") return e;
+  const m = (e as { message?: string }).message || "";
+  if (/failed to fetch|network|load failed/i.test(m)) return "مفيش اتصال بالسيرفر، اتأكد من النت وجرّب تاني";
+  if (/permission denied|row-level security/i.test(m)) return "مش مسموحلك تعمل الخطوة دي";
+  return m || "حصل خطأ، جرّب تاني";
+}
