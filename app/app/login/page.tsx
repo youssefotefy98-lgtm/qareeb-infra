@@ -4,6 +4,7 @@ import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText } from "@/lib/format";
+import { isPhone, phoneToEmail } from "@/lib/nurse-login";
 
 function LoginForm() {
   const router = useRouter();
@@ -18,20 +19,23 @@ function LoginForm() {
     setBusy(true);
     setError("");
     const supabase = supabaseBrowser();
-    const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    const login = isPhone(email) ? phoneToEmail(email) : email.trim();
+    const { data, error } = await supabase.auth.signInWithPassword({ email: login, password });
     if (error || !data.user) {
       setBusy(false);
       setError(error?.message === "Invalid login credentials" ? "الإيميل أو الباسورد غلط" : errorText(error));
       return;
     }
     const { data: profile } = await supabase.from("profiles").select("role").eq("id", data.user.id).single();
-    if (!profile || !["admin", "ops"].includes(profile.role)) {
+    const home = profile?.role === "nurse" ? "/nurse" : ["admin", "ops"].includes(profile?.role) ? "/admin/requests" : null;
+    if (!home) {
       await supabase.auth.signOut();
       setBusy(false);
-      setError("الحساب ده مش حساب إدارة");
+      setError("الحساب ده مالوش دخول هنا");
       return;
     }
-    router.replace(params.get("next") || "/admin/requests");
+    const next = params.get("next");
+    router.replace(next && next.startsWith(home.split("/").slice(0, 2).join("/")) ? next : home);
     router.refresh();
   }
 
@@ -40,12 +44,12 @@ function LoginForm() {
       <div className="login-logo">
         <img src="/logo-mark.svg" alt="" />
         <h1>قريب</h1>
-        <span className="muted">لوحة الإدارة</span>
+        <span className="muted">أهلاً بيك</span>
       </div>
       {error && <div className="alert alert-danger">{error}</div>}
       <div className="field">
-        <label htmlFor="email">الإيميل</label>
-        <input id="email" className="input ltr" style={{ display: "block" }} type="email" autoComplete="username"
+        <label htmlFor="email">رقم الموبايل أو الإيميل</label>
+        <input id="email" className="input ltr" style={{ display: "block" }} type="text" inputMode="email" autoComplete="username"
           value={email} onChange={(e) => setEmail(e.target.value)} required />
       </div>
       <div className="field">

@@ -5,7 +5,9 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "قريب",
   description: "قريب للتمريض المنزلي",
-  icons: { icon: "/icon.svg" },
+  icons: { icon: "/icon.svg", apple: "/icon.svg" },
+  manifest: "/manifest.webmanifest",
+  appleWebApp: { capable: true, title: "قريب", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = { themeColor: "#087F6B" };

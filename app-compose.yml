@@ -1,4 +1,6 @@
-# قريب: التطبيق (لوحة الإدارة دلوقتي). Nginx Proxy Manager يوصله باسم qareeb-app:3000
+# قريب: التطبيق (لوحة الإدارة + تطبيق الممرض)
+# Nginx Proxy Manager يوصله باسم qareeb-app:3000، وn8n يبعت الإشعارات على http://qareeb-app:3000/api/push
+# المفاتيح السرية بتتحط في Environment بتاع المشروع في Hostinger، مش هنا.
 name: qareeb-app
 services:
   qareeb-app:
@@ -6,7 +8,16 @@ services:
     image: ghcr.io/youssefotefy98-lgtm/qareeb-app:latest
     pull_policy: always
     restart: unless-stopped
-    networks: [npm_default]
+    environment:
+      SUPABASE_INTERNAL_URL: http://qareeb-kong:8000
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY}
+      NEXT_PUBLIC_VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY}
+      VAPID_SUBJECT: mailto:youssefotefy98@gmail.com
+      PUSH_SECRET: ${PUSH_SECRET}
+    networks: [npm_default, n8n_default]
 networks:
   npm_default:
+    external: true
+  n8n_default:
     external: true

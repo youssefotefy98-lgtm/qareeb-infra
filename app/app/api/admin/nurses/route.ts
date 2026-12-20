@@ -1,0 +1,64 @@
+import { NextResponse } from "next/server";
+import { supabaseServer } from "@/lib/supabase/server";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import { normalizePhone, phoneToEmail } from "@/lib/nurse-login";
+
+async function requireStaff() {
+  const supabase = await supabaseServer();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return null;
+  const { data } = await supabase.from("profiles").select("role").eq("id", user.id).single();
+  return data && ["admin", "ops"].includes(data.role) ? user : null;
+}
+
+function makePassword() {
+  // 8 digits: easy to type on a phone, given once by management
+  const a = new Uint32Array(1);
+  crypto.getRandomValues(a);
+  return String(10000000 + (a[0] % 90000000));
+}
+
+// Create a nurse account: auth user + profile + nurse row
+export async function POST(req: Request) {
+  if (!(await requireStaff())) return NextResponse.json({ error: "مش مسموح" }, { status: 403 });
+  const b = await req.json();
+  const phone = normalizePhone(String(b.phone || ""));
+  if (!/^01[0125][0-9]{8}$/.test(phone)) return NextResponse.json({ error: "رقم الموبايل مش صحيح" }, { status: 400 });
+  if (!b.full_name || !b.category) return NextResponse.json({ error: "الاسم والفئة مطلوبين" }, { status: 400 });
+
+  const admin = supabaseAdmin();
+  const password = makePassword();
+  const { data: created, error: authError } = await admin.auth.admin.createUser({
+    email: phoneToEmail(phone), password, email_confirm: true,
+    user_metadata: { full_name: b.full_name, phone },
+  });
+  if (authError || !created.user) {
+    const exists = /already/i.test(authError?.message || "");
+    return NextResponse.json({ error: exists ? "فيه حساب بالرقم ده قبل كده" : authError?.message }, { status: 400 });
+  }
+  const id = created.user.id;
+  const p = await admin.from("profiles").insert({ id, role: "nurse", full_name: b.full_name, phone });
+  const n = p.error ? p : await admin.from("nurses").insert({
+    profile_id: id, full_name: b.full_name, phone, gender: b.gender || null, category: b.category,
+    status: "approved", zone_ids: (b.zone_ids || []).map(Number),
+    home_lat: b.home_lat ?? null, home_lng: b.home_lng ?? null,
+  });
+  if (n.error) {
+    await admin.auth.admin.deleteUser(id);   // don't leave a half-made account
+    return NextResponse.json({ error: n.error.message }, { status: 400 });
+  }
+  return NextResponse.json({ phone, password });
+}
+
+// New password for an existing nurse
+export async function PATCH(req: Request) {
+  if (!(await requireStaff())) return NextResponse.json({ error: "مش مسموح" }, { status: 403 });
+  const { nurse_id } = await req.json();
+  const admin = supabaseAdmin();
+  const { data: nurse } = await admin.from("nurses").select("profile_id, phone").eq("id", nurse_id).single();
+  if (!nurse?.profile_id) return NextResponse.json({ error: "الممرض ملوش حساب" }, { status: 404 });
+  const password = makePassword();
+  const { error } = await admin.auth.admin.updateUserById(nurse.profile_id, { password });
+  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  return NextResponse.json({ phone: nurse.phone, password });
+}

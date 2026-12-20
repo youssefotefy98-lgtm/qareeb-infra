@@ -12,6 +12,7 @@ const icon = (d: string) => (
 
 const LINKS = [
   { href: "/admin/requests", label: "الطلبات", icon: icon("M9 4h6M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2M8 11h8M8 15h5") },
+  { href: "/admin/nurses", label: "الممرضين", icon: icon("M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM19 8v6M22 11h-6") },
   { href: "/admin/partners", label: "الشركاء والعمولات", icon: icon("M3 21V8l9-5 9 5v13M9 21v-6h6v6M3 21h18") },
   { href: "/admin/promos", label: "أكواد الخصم", icon: icon("M20 12l-8 8-9-9V3h8l9 9zM7.5 7.5h.01") },
 ];
