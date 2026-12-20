@@ -1,4 +1,5 @@
-# قريب — تركيب جداول قريب على qareeb-db (بيشتغل مرة واحدة ويقف)
+# قريب: بيطبّق ملفات supabase/migrations بالترتيب على qareeb-db، مرة واحدة لكل ملف
+# أي ملف اتطبق قبل كده بيتسجل في qareeb_meta.migrations ومابيتعادش
 name: qareeb-migrate
 services:
   qareeb-migrate:
@@ -10,24 +11,54 @@ services:
       PGUSER: postgres
       PGDATABASE: postgres
       PGPASSWORD: ${POSTGRES_PASSWORD}
+      WEBHOOK_SECRET: ${QAREEB_WEBHOOK_SECRET}
     configs:
-      - source: schema_001
+      - source: m_001
         target: /migrations/001_qareeb_schema.sql
+      - source: m_002
+        target: /migrations/002_new_request_webhook.sql
     command:
       - sh
       - -c
       - |
+        set -e
         until pg_isready -q; do echo "waiting for qareeb-db"; sleep 3; done
+        psql -q -v ON_ERROR_STOP=1 -c "create schema if not exists qareeb_meta; create table if not exists qareeb_meta.migrations (version text primary key, applied_at timestamptz not null default now());"
         if psql -tAc "select to_regclass('public.requests') is not null" | grep -q t; then
-          echo "QAREEB_SCHEMA_ALREADY_THERE"; exit 0
+          psql -q -c "insert into qareeb_meta.migrations (version) values ('001_qareeb_schema.sql') on conflict do nothing"
         fi
-        psql -v ON_ERROR_STOP=1 -1 -f /migrations/001_qareeb_schema.sql && echo "QAREEB_SCHEMA_OK" || { echo "QAREEB_SCHEMA_FAILED"; exit 1; }
-        psql -tAc "select count(*) || ' tables' from pg_tables where schemaname='public'"
+        for f in $$(ls /migrations/*.sql | sort); do
+          v=$$(basename "$$f")
+          if psql -tAc "select 1 from qareeb_meta.migrations where version = '$$v'" | grep -q 1; then
+            echo "SKIP $$v"; continue
+          fi
+          echo "APPLY $$v"
+          { cat "$$f"; echo; echo "insert into qareeb_meta.migrations (version) values ('$$v');"; } \
+            | psql -q -v ON_ERROR_STOP=1 -v webhook_secret="$$WEBHOOK_SECRET" -1 -f - \
+            && echo "OK $$v" || { echo "FAILED $$v"; exit 1; }
+        done
+        echo "QAREEB_MIGRATIONS_DONE"
     networks: [qareeb_internal]
 configs:
-  schema_001:
+  m_001:
     content: |
+      -- =====================================================================
+      -- قريب (Qareeb) — قاعدة البيانات الأساسية على Supabase
+      -- Migration 001: الجداول، والحالات، والتسعير، والصلاحيات (RLS)
+      --
+      -- How to run: Supabase Dashboard → SQL Editor → paste → Run.
+      -- Safe to run once on an empty project.
+      --
+      -- Core flow (management controls every step):
+      --   request (new) → admin picks a nurse → offer sent → nurse replies available
+      --   → admin confirms "move" → nurse: on_the_way → arrived → started → handover → completed
+      -- =====================================================================
+
       create extension if not exists pgcrypto;
+
+      -- ---------------------------------------------------------------------
+      -- 1. Enums
+      -- ---------------------------------------------------------------------
       create type user_role        as enum ('admin', 'ops', 'nurse', 'partner', 'customer');
       create type nurse_category   as enum ('specialist', 'technician', 'aide');
       create type nurse_status     as enum ('onboarding', 'approved', 'due_payment', 'banned', 'removed');
@@ -51,6 +82,10 @@ configs:
       create type partner_kind     as enum ('pharmacy', 'clinic');
       create type applicant_stage  as enum ('applied', 'screening', 'interview', 'test', 'documents', 'accepted', 'rejected');
       create type payout_status    as enum ('open', 'approved', 'paid');
+
+      -- ---------------------------------------------------------------------
+      -- 2. People and places
+      -- ---------------------------------------------------------------------
       create table zones (
         id          smallserial primary key,
         name_ar     text not null unique,            -- بدر، الشروق، مدينتي
@@ -59,6 +94,7 @@ configs:
         center_lng  double precision,
         active      boolean not null default true
       );
+
       create table profiles (
         id          uuid primary key references auth.users(id) on delete cascade,
         role        user_role not null,
@@ -66,6 +102,7 @@ configs:
         phone       text unique,
         created_at  timestamptz not null default now()
       );
+
       create table nurses (
         id            uuid primary key default gen_random_uuid(),
         profile_id    uuid unique references profiles(id) on delete set null,
@@ -85,6 +122,7 @@ configs:
         notes         text,
         created_at    timestamptz not null default now()
       );
+
       create table nurse_documents (
         id          uuid primary key default gen_random_uuid(),
         nurse_id    uuid not null references nurses(id) on delete cascade,
@@ -94,6 +132,8 @@ configs:
         verified    boolean not null default false,
         uploaded_at timestamptz not null default now()
       );
+
+      -- الإتاحة: صف لكل ممرض لكل يوم
       create table availability (
         nurse_id     uuid not null references nurses(id) on delete cascade,
         day          date not null,
@@ -105,6 +145,7 @@ configs:
         primary key (nurse_id, day),
         check (quick or cardinality(quick_slots) = 0)
       );
+
       create table partners (
         id            uuid primary key default gen_random_uuid(),
         profile_id    uuid unique references profiles(id) on delete set null,
@@ -120,6 +161,7 @@ configs:
         active        boolean not null default true,
         created_at    timestamptz not null default now()
       );
+
       create table customers (
         id          uuid primary key default gen_random_uuid(),
         profile_id  uuid unique references profiles(id) on delete set null,
@@ -129,6 +171,7 @@ configs:
         partner_id  uuid references partners(id),
         created_at  timestamptz not null default now()
       );
+
       create table patients (
         id           uuid primary key default gen_random_uuid(),
         customer_id  uuid not null references customers(id) on delete cascade,
@@ -143,6 +186,7 @@ configs:
         lng          double precision,
         created_at   timestamptz not null default now()
       );
+
       create table family_members (
         id          uuid primary key default gen_random_uuid(),
         patient_id  uuid not null references patients(id) on delete cascade,
@@ -150,6 +194,7 @@ configs:
         phone       text not null,
         notify      boolean not null default true
       );
+
       create table care_plans (
         id          uuid primary key default gen_random_uuid(),
         patient_id  uuid not null references patients(id) on delete cascade,
@@ -157,6 +202,10 @@ configs:
         instructions text,
         updated_at  timestamptz not null default now()
       );
+
+      -- ---------------------------------------------------------------------
+      -- 3. Services and pricing
+      -- ---------------------------------------------------------------------
       create table services (
         id            smallserial primary key,
         name_ar       text not null,
@@ -167,6 +216,8 @@ configs:
         active        boolean not null default true,
         unique (name_ar, category)
       );
+
+      -- Subtotal = (base + hour_fee × hours + zone_fee) × (1 − discount)
       create table price_rules (
         id            serial primary key,
         service_id    smallint not null references services(id),
@@ -179,6 +230,7 @@ configs:
         valid_from    date not null default current_date,
         created_at    timestamptz not null default now()
       );
+
       create table settings (
         key   text primary key,
         value jsonb not null
@@ -189,6 +241,10 @@ configs:
         ('payout_cycle_days', '14'),           -- القبض كل أسبوعين
         ('geofence_meters', '200'),
         ('report_window', '{"before_min":30,"after_min":60}');
+
+      -- ---------------------------------------------------------------------
+      -- 4. Requests, offers, visits
+      -- ---------------------------------------------------------------------
       create table requests (
         id             uuid primary key default gen_random_uuid(),
         code           serial unique,                 -- #3062
@@ -201,6 +257,7 @@ configs:
         urgent         boolean not null default false,
         admin_note     text,                          -- ملاحظة للممرض
         status         request_status not null default 'new',
+        -- price snapshot at booking time
         subtotal       numeric(10,2),
         nurse_amount   numeric(10,2),
         partner_amount numeric(10,2),
@@ -210,6 +267,8 @@ configs:
         created_at     timestamptz not null default now(),
         updated_at     timestamptz not null default now()
       );
+
+      -- كل مرة الإدارة تبعت الطلب لممرض
       create table offers (
         id           uuid primary key default gen_random_uuid(),
         request_id   uuid not null references requests(id) on delete cascade,
@@ -224,6 +283,7 @@ configs:
       );
       create unique index one_live_offer_per_request on offers (request_id)
         where status in ('sent', 'accepted', 'confirmed');
+
       create table rosters (
         id          uuid primary key default gen_random_uuid(),
         request_id  uuid not null references requests(id) on delete cascade,
@@ -231,6 +291,7 @@ configs:
         ends_on     date not null,
         check (ends_on >= starts_on)
       );
+
       create table visits (
         id           uuid primary key default gen_random_uuid(),
         request_id   uuid not null references requests(id) on delete cascade,
@@ -243,6 +304,7 @@ configs:
         created_at   timestamptz not null default now(),
         updated_at   timestamptz not null default now()
       );
+
       create table visit_events (
         id         bigserial primary key,
         visit_id   uuid references visits(id) on delete cascade,
@@ -256,6 +318,7 @@ configs:
         at         timestamptz not null default now(),
         check (visit_id is not null or request_id is not null)
       );
+
       create table shift_reports (
         id          uuid primary key default gen_random_uuid(),
         visit_id    uuid not null references visits(id) on delete cascade,
@@ -266,6 +329,7 @@ configs:
         notes       text,
         recorded_at timestamptz not null default now()
       );
+
       create table handovers (
         id             uuid primary key default gen_random_uuid(),
         visit_id       uuid not null unique references visits(id) on delete cascade,
@@ -278,6 +342,7 @@ configs:
         shift_summary  text,
         created_at     timestamptz not null default now()
       );
+
       create table supply_alerts (
         id           uuid primary key default gen_random_uuid(),
         handover_id  uuid not null references handovers(id) on delete cascade,
@@ -287,6 +352,10 @@ configs:
         status       text not null default 'suggested' check (status in ('suggested', 'ordered', 'delivered', 'dismissed')),
         created_at   timestamptz not null default now()
       );
+
+      -- ---------------------------------------------------------------------
+      -- 5. Quality: regulation, violations, points, ratings
+      -- ---------------------------------------------------------------------
       create table violation_types (
         id        smallserial primary key,
         section   text not null,                  -- مواعيد العمل، الأداء، السلوك، التكرار، الاعتذار
@@ -294,6 +363,7 @@ configs:
         name_ar   text not null,
         ladder    jsonb not null                  -- [{"n":1,"action":"warning"},{"n":2,"deduct_shift_ratio":0.5},...]
       );
+
       create table violations (
         id             uuid primary key default gen_random_uuid(),
         nurse_id       uuid not null references nurses(id),
@@ -307,6 +377,7 @@ configs:
         created_by     uuid references profiles(id),
         created_at     timestamptz not null default now()
       );
+
       create table points_ledger (
         id         bigserial primary key,
         nurse_id   uuid not null references nurses(id) on delete cascade,
@@ -315,6 +386,7 @@ configs:
         visit_id   uuid references visits(id),
         created_at timestamptz not null default now()
       );
+
       create table ratings (
         id          uuid primary key default gen_random_uuid(),
         visit_id    uuid not null unique references visits(id) on delete cascade,
@@ -322,6 +394,7 @@ configs:
         comment     text,
         created_at  timestamptz not null default now()
       );
+
       create table complaints (
         id          uuid primary key default gen_random_uuid(),
         visit_id    uuid references visits(id),
@@ -330,6 +403,10 @@ configs:
         status      text not null default 'open' check (status in ('open', 'investigating', 'closed')),
         created_at  timestamptz not null default now()
       );
+
+      -- ---------------------------------------------------------------------
+      -- 6. Money
+      -- ---------------------------------------------------------------------
       create table invoices (
         id          uuid primary key default gen_random_uuid(),
         request_id  uuid not null references requests(id),
@@ -339,6 +416,7 @@ configs:
         issued_at   timestamptz not null default now(),
         paid_at     timestamptz
       );
+
       create table payouts (                       -- مستحقات الممرض لكل دورة (أسبوعين)
         id           uuid primary key default gen_random_uuid(),
         nurse_id     uuid not null references nurses(id),
@@ -352,6 +430,7 @@ configs:
         paid_at      timestamptz,
         unique (nurse_id, period_start)
       );
+
       create table commissions (
         id          uuid primary key default gen_random_uuid(),
         partner_id  uuid not null references partners(id),
@@ -360,6 +439,10 @@ configs:
         settled     boolean not null default false,
         created_at  timestamptz not null default now()
       );
+
+      -- ---------------------------------------------------------------------
+      -- 7. Hiring
+      -- ---------------------------------------------------------------------
       create table applicants (
         id            uuid primary key default gen_random_uuid(),
         full_name     text not null,
@@ -375,6 +458,10 @@ configs:
         nurse_id      uuid references nurses(id),  -- set when accepted
         created_at    timestamptz not null default now()
       );
+
+      -- ---------------------------------------------------------------------
+      -- 8. Indexes
+      -- ---------------------------------------------------------------------
       create index on requests (status, scheduled_at);
       create index on offers (nurse_id, status);
       create index on visits (nurse_id, starts_at);
@@ -383,30 +470,44 @@ configs:
       create index on availability (day);
       create index on violations (nurse_id, type_id);
       create index on points_ledger (nurse_id, created_at);
+
+      -- ---------------------------------------------------------------------
+      -- 9. Helpers
+      -- ---------------------------------------------------------------------
       create or replace function current_role_name() returns user_role
       language sql stable security definer set search_path = public as $$$$
         select role from profiles where id = auth.uid()
       $$$$;
+
       create or replace function is_staff() returns boolean
       language sql stable security definer set search_path = public as $$$$
         select coalesce((select role in ('admin', 'ops') from profiles where id = auth.uid()), false)
       $$$$;
+
       create or replace function current_nurse_id() returns uuid
       language sql stable security definer set search_path = public as $$$$
         select id from nurses where profile_id = auth.uid()
       $$$$;
+
       create or replace function current_partner_id() returns uuid
       language sql stable security definer set search_path = public as $$$$
         select id from partners where profile_id = auth.uid()
       $$$$;
+
       create or replace function current_customer_id() returns uuid
       language sql stable security definer set search_path = public as $$$$
         select id from customers where profile_id = auth.uid()
       $$$$;
+
       create or replace function touch_updated_at() returns trigger language plpgsql as $$$$
       begin new.updated_at := now(); return new; end $$$$;
+
       create trigger requests_touch before update on requests for each row execute function touch_updated_at();
       create trigger visits_touch   before update on visits   for each row execute function touch_updated_at();
+
+      -- ---------------------------------------------------------------------
+      -- 10. Pricing: compute and snapshot a request's price
+      -- ---------------------------------------------------------------------
       create or replace function quote_price(p_service smallint, p_zone smallint, p_partner uuid default null, p_urgent boolean default false, p_on date default current_date)
       returns table (subtotal numeric, nurse_amount numeric, partner_amount numeric, company_amount numeric, total numeric)
       language plpgsql stable as $$$$
@@ -421,6 +522,7 @@ configs:
         select coalesce(zone_fee, 0) into z_fee from zones where id = p_zone;
         if p_partner is not null then select commission_rate into rate from partners where id = p_partner; end if;
         select (value #>> '{}')::numeric into tax from settings where key = 'tax_rate';
+
         subtotal       := round((r.base_price + r.hour_fee * s.hours + coalesce(z_fee, 0)) * (1 - r.discount) * (1 + case when p_urgent then r.urgent_markup else 0 end), 2);
         nurse_amount   := round(subtotal * r.nurse_share, 2);
         partner_amount := round(subtotal * coalesce(rate, 0), 2);
@@ -428,6 +530,7 @@ configs:
         total          := round(subtotal * (1 + coalesce(tax, 0)), 2);
         return next;
       end $$$$;
+
       create or replace function snapshot_request_price() returns trigger language plpgsql as $$$$
       declare q record; z smallint;
       begin
@@ -437,8 +540,13 @@ configs:
         new.company_amount := q.company_amount;  new.total := q.total;
         return new;
       end $$$$;
+
       create trigger requests_price before insert on requests for each row
         when (new.subtotal is null) execute function snapshot_request_price();
+
+      -- ---------------------------------------------------------------------
+      -- 11. Nurse suggestions for management (الترشيح)
+      -- ---------------------------------------------------------------------
       create or replace function suggest_nurses(p_request uuid, p_limit int default 3)
       returns table (nurse_id uuid, full_name text, category nurse_category, distance_km numeric, available boolean, points int, rating numeric, score numeric)
       language sql stable security definer set search_path = public as $$$$
@@ -467,10 +575,16 @@ configs:
           left join availability a on a.nurse_id = n.id and a.day = slot.d
           where not exists (select 1 from offers o where o.request_id = r.id and o.nurse_id = n.id and o.status = 'declined')
         )
+        -- higher is better: availability first, then points and rating, minus 5 per km
         select id, full_name, category, round(km::numeric, 1), avail, points, rating_avg,
                round(((case when avail then 1000 else 0 end) + points + coalesce(rating_avg, 4) * 20 - coalesce(km, 5) * 5)::numeric, 1)
         from c order by 8 desc limit p_limit
       $$$$;
+
+      -- ---------------------------------------------------------------------
+      -- 12. The management-controlled flow
+      -- ---------------------------------------------------------------------
+      -- (a) الإدارة تبعت الطلب لممرض
       create or replace function send_offer(p_request uuid, p_nurse uuid, p_note text default null)
       returns uuid language plpgsql security definer set search_path = public as $$$$
       declare oid uuid;
@@ -483,6 +597,8 @@ configs:
         insert into visit_events (request_id, type, actor_id, note) values (p_request, 'offer_sent', auth.uid(), p_note);
         return oid;
       end $$$$;
+
+      -- (b) الممرض يرد: متاح أو مش متاح
       create or replace function respond_offer(p_offer uuid, p_available boolean)
       returns void language plpgsql security definer set search_path = public as $$$$
       declare o offers;
@@ -497,6 +613,8 @@ configs:
         insert into visit_events (request_id, type, actor_id)
           values (o.request_id, case when p_available then 'nurse_accepted'::visit_event_type else 'nurse_declined'::visit_event_type end, auth.uid());
       end $$$$;
+
+      -- (c) الإدارة تأكّد عليه يتحرك: يتعمل الـ visit
       create or replace function confirm_move(p_offer uuid)
       returns uuid language plpgsql security definer set search_path = public as $$$$
       declare o offers; rq requests; s services; vid uuid;
@@ -514,6 +632,8 @@ configs:
         insert into visit_events (visit_id, request_id, type, actor_id) values (vid, rq.id, 'admin_confirmed', auth.uid());
         return vid;
       end $$$$;
+
+      -- (d) خطوات الممرض: اتحركت، وصلت (مع الـ Geofence)، بدأت
       create or replace function nurse_step(p_visit uuid, p_step visit_event_type, p_lat double precision default null, p_lng double precision default null, p_photo text default null)
       returns void language plpgsql security definer set search_path = public as $$$$
       declare v visits; pt patients; meters numeric; limit_m numeric; next_status visit_status; late int;
@@ -544,6 +664,10 @@ configs:
         insert into visit_events (visit_id, request_id, type, actor_id, lat, lng, photo_path)
           values (p_visit, v.request_id, p_step, auth.uid(), p_lat, p_lng, p_photo);
       end $$$$;
+
+      -- ---------------------------------------------------------------------
+      -- 13. Row Level Security
+      -- ---------------------------------------------------------------------
       do $$$$ declare t text; begin
         foreach t in array array['zones','profiles','nurses','nurse_documents','availability','partners','customers','patients',
           'family_members','care_plans','services','price_rules','settings','requests','offers','rosters','visits','visit_events',
@@ -554,10 +678,16 @@ configs:
           execute format('create policy staff_all on %I for all to authenticated using (is_staff()) with check (is_staff())', t);
         end loop;
       end $$$$;
+
+      -- Everyone signed in can read the catalogue
       create policy read_zones    on zones    for select to authenticated using (true);
       create policy read_services on services for select to authenticated using (active);
       create policy read_vtypes   on violation_types for select to authenticated using (true);
+
+      -- Own profile
       create policy own_profile on profiles for select to authenticated using (id = auth.uid());
+
+      -- Nurses: their own record, documents, availability, offers, visits, reports, money and points
       create policy nurse_self      on nurses          for select to authenticated using (id = current_nurse_id());
       create policy nurse_docs_r    on nurse_documents for select to authenticated using (nurse_id = current_nurse_id());
       create policy nurse_docs_w    on nurse_documents for insert to authenticated with check (nurse_id = current_nurse_id());
@@ -577,6 +707,8 @@ configs:
       create policy nurse_violations on violations    for select to authenticated using (nurse_id = current_nurse_id());
       create policy nurse_points     on points_ledger for select to authenticated using (nurse_id = current_nurse_id());
       create policy nurse_payouts    on payouts       for select to authenticated using (nurse_id = current_nurse_id());
+
+      -- Nurses read the request and patient only while they hold an open offer or an active visit for it
       create policy nurse_requests on requests for select to authenticated using (
         id in (select request_id from offers where nurse_id = current_nurse_id() and status in ('sent','accepted','confirmed')));
       create policy nurse_patients on patients for select to authenticated using (
@@ -585,9 +717,13 @@ configs:
       create policy nurse_care_plans on care_plans for select to authenticated using (
         patient_id in (select r.patient_id from requests r join visits v on v.request_id = r.id
                        where v.nurse_id = current_nurse_id() and v.status not in ('completed','cancelled')));
+
+      -- Partners: their own requests and commissions, no medical details (they cannot read patients)
       create policy partner_self     on partners    for select to authenticated using (id = current_partner_id());
       create policy partner_requests on requests    for select to authenticated using (partner_id = current_partner_id());
       create policy partner_comms    on commissions for select to authenticated using (partner_id = current_partner_id());
+
+      -- Customers: their own patients, requests, visits, reports and invoices
       create policy customer_self     on customers     for select to authenticated using (id = current_customer_id());
       create policy customer_patients on patients      for all    to authenticated using (customer_id = current_customer_id()) with check (customer_id = current_customer_id());
       create policy customer_family   on family_members for all   to authenticated using (patient_id in (select id from patients where customer_id = current_customer_id())) with check (patient_id in (select id from patients where customer_id = current_customer_id()));
@@ -596,22 +732,34 @@ configs:
       create policy customer_reports  on shift_reports for select to authenticated using (visit_id in (select v.id from visits v join requests r on r.id = v.request_id where r.customer_id = current_customer_id()));
       create policy customer_invoices on invoices      for select to authenticated using (request_id in (select id from requests where customer_id = current_customer_id()));
       create policy customer_ratings  on ratings       for insert to authenticated with check (visit_id in (select v.id from visits v join requests r on r.id = v.request_id where r.customer_id = current_customer_id() and v.status = 'completed'));
+
+      -- Table access: RLS decides which rows; these grants only open the door.
+      -- (Self-hosted Supabase no longer grants these by default.)
       grant usage on schema public to anon, authenticated, service_role;
       grant select, insert, update, delete on all tables in schema public to authenticated, service_role;
       grant usage, select on all sequences in schema public to authenticated, service_role;
       grant execute on function quote_price(smallint, smallint, uuid, boolean, date) to authenticated, service_role;
       grant select on zones, services to anon;
+
+      -- Live tracking: send changes on these tables to the apps instantly
       do $$rt$$ begin
         if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
           alter publication supabase_realtime add table requests, offers, visits, visit_events;
         end if;
       end $$rt$$;
+
+      -- RPCs callable by signed-in users (each checks its own permission inside)
       revoke all on function send_offer(uuid, uuid, text), respond_offer(uuid, boolean), confirm_move(uuid),
                              nurse_step(uuid, visit_event_type, double precision, double precision, text), suggest_nurses(uuid, int) from public;
       grant execute on function send_offer(uuid, uuid, text), respond_offer(uuid, boolean), confirm_move(uuid),
                                 nurse_step(uuid, visit_event_type, double precision, double precision, text) to authenticated;
       grant execute on function suggest_nurses(uuid, int) to authenticated;
+
+      -- ---------------------------------------------------------------------
+      -- 14. Starter data
+      -- ---------------------------------------------------------------------
       insert into zones (name_ar, zone_fee) values ('بدر', 0), ('الشروق', 0), ('مدينتي', 0);  -- set real fees in the dashboard
+
       insert into services (name_ar, kind, category, hours, report_form) values
         ('حقن ومحاليل',      'quick',    'technician', 1,  'general'),
         ('تركيب كانيولا',     'quick',    'technician', 1,  'general'),
@@ -622,12 +770,131 @@ configs:
         ('رعاية مسنين 24 ساعة', 'shift_24', 'aide',      24, 'elderly'),
         ('شيفت تمريض 12 ساعة', 'shift_12', 'technician', 12, 'general'),
         ('شيفت تمريض 24 ساعة', 'shift_24', 'technician', 24, 'general');
+      -- Prices are left for the dashboard: insert price_rules once the price list is decided.
+
       insert into violation_types (section, code, name_ar, ladder) values
         ('مواعيد العمل', '1-1', 'التأخير عن الميعاد', '[{"n":1,"action":"warning"},{"n":2,"deduct_shift_ratio":0.5},{"n":3,"deduct_shift_ratio":1},{"n":4,"action":"review"}]'),
         ('مواعيد العمل', '1-3', 'الغياب بدون إذن',     '[{"n":1,"deduct_shift_ratio":2},{"n":2,"deduct_shift_ratio":3},{"n":3,"action":"review"}]'),
         ('مواعيد العمل', '1-4', 'التلاعب في الحضور',  '[{"n":1,"action":"dismissal"}]'),
         ('السلوك',       '3-4', 'التعامل مع العميل من ورا الشركة', '[{"n":1,"action":"dismissal","hold_payout":true}]'),
         ('الاعتذار',     '5-1', 'الاعتذار بعد التأكيد', '[{"n":1,"deduct_shift_ratio":2},{"n":2,"action":"review"}]');
+      -- The deduction ladders above are drafts: review them with a lawyer before use (labour-law limits apply to employees).
+  m_002:
+    content: |
+      -- =========================================================
+      -- 002: notify n8n when a new request is created
+      -- On insert into requests, the database posts the request's details and the
+      -- top 3 suggested nurses to n8n (async, via pg_net). n8n then sends the
+      -- WhatsApp alert to management. n8n needs no database access for this.
+      --
+      -- The shared secret is NOT in this file. The migration runner passes it as the
+      -- psql variable :webhook_secret and it is stored in settings.
+      -- =========================================================
+
+      create extension if not exists pg_net with schema extensions;
+
+      insert into settings (key, value) values
+        ('n8n_new_request_url', to_jsonb('http://n8n-n8n-1:5678/webhook/qareeb-new-request'::text)),
+        ('n8n_webhook_secret',  to_jsonb(:'webhook_secret'::text))
+      on conflict (key) do update set value = excluded.value;
+
+      -- suggest_nurses lists nurses with their points and distance: management only.
+      -- The logic moves to suggest_nurses_internal (callable by nobody but its owner);
+      -- suggest_nurses becomes a staff-checked wrapper. The trigger uses the internal one.
+      alter function suggest_nurses(uuid, int) rename to suggest_nurses_internal;
+      revoke all on function suggest_nurses_internal(uuid, int) from public, anon, authenticated;
+
+      create or replace function suggest_nurses(p_request uuid, p_limit int default 3)
+      returns table (nurse_id uuid, full_name text, category nurse_category, distance_km numeric, available boolean, points int, rating numeric, score numeric)
+      language plpgsql stable security definer set search_path = public as $$$$
+      begin
+        if not is_staff() and coalesce(auth.role(), '') <> 'service_role' then
+          raise exception 'Only management can see nurse suggestions';
+        end if;
+        return query select * from suggest_nurses_internal(p_request, p_limit);
+      end $$$$;
+      revoke all on function suggest_nurses(uuid, int) from public, anon;
+      grant execute on function suggest_nurses(uuid, int) to authenticated, service_role;
+
+      create or replace function notify_new_request()
+      returns trigger language plpgsql security definer set search_path = public, extensions as $$$$
+      declare
+        v_url    text := (select value #>> '{}' from settings where key = 'n8n_new_request_url');
+        v_secret text := (select value #>> '{}' from settings where key = 'n8n_webhook_secret');
+        payload  jsonb;
+      begin
+        if v_url is null or v_url = '' then
+          return new;
+        end if;
+
+        select jsonb_build_object(
+          'event',        'request.created',
+          'request_id',   r.id,
+          'code',         r.code,
+          'status',       r.status,
+          'source',       r.source,
+          'urgent',       r.urgent,
+          'scheduled_at', to_char(r.scheduled_at at time zone 'Africa/Cairo', 'YYYY-MM-DD HH24:MI'),
+          'service',      s.name_ar,
+          'service_kind', s.kind,
+          'hours',        s.hours,
+          'customer',     jsonb_build_object('name', c.full_name, 'phone', c.phone),
+          'patient',      jsonb_build_object('name', p.full_name, 'age', p.age, 'gender', p.gender,
+                                             'diagnosis', p.diagnosis, 'allergies', p.allergies,
+                                             'address', p.address),
+          'zone',         z.name_ar,
+          'partner',      pt.name,
+          'price',        jsonb_build_object('total', r.total, 'nurse', r.nurse_amount,
+                                             'partner', r.partner_amount, 'company', r.company_amount),
+          'suggestions',  coalesce((
+                            select jsonb_agg(jsonb_build_object(
+                                     'nurse_id', sn.nurse_id, 'name', sn.full_name, 'category', sn.category,
+                                     'distance_km', sn.distance_km, 'available', sn.available,
+                                     'points', sn.points, 'rating', sn.rating))
+                            from suggest_nurses_internal(r.id, 3) sn), '[]'::jsonb)
+        ) into payload
+        from requests r
+        join services s  on s.id = r.service_id
+        join customers c on c.id = r.customer_id
+        join patients p  on p.id = r.patient_id
+        left join zones z    on z.id = p.zone_id
+        left join partners pt on pt.id = r.partner_id
+        where r.id = new.id;
+
+        perform net.http_post(
+          url     := v_url,
+          body    := payload,
+          headers := jsonb_build_object('Content-Type', 'application/json', 'x-qareeb-secret', coalesce(v_secret, '')),
+          timeout_milliseconds := 5000
+        );
+        return new;
+      exception when others then
+        -- never block a booking because the alert failed
+        raise warning 'notify_new_request failed: %', sqlerrm;
+        return new;
+      end $$$$;
+
+      drop trigger if exists requests_notify_new on requests;
+      create trigger requests_notify_new after insert on requests
+        for each row execute function notify_new_request();
+
+      -- Tighten what the public (anon) key can do. Self-hosted Supabase grants new
+      -- tables and functions to anon by default; RLS already blocks the rows, but
+      -- functions such as suggest_nurses would still answer. Keep anon to the catalogue.
+      revoke all on all tables    in schema public from anon;
+      revoke all on all functions in schema public from anon;
+      revoke all on all sequences in schema public from anon;
+      grant select on zones, services to anon;
+      alter default privileges for role postgres in schema public revoke all on tables    from anon;
+      alter default privileges for role postgres in schema public revoke all on functions from anon;
+      alter default privileges for role postgres in schema public revoke all on sequences from anon;
+
+
+      -- The booking website (not signed in) can read the zones and active services
+      drop policy if exists anon_read_zones on zones;
+      drop policy if exists anon_read_services on services;
+      create policy anon_read_zones    on zones    for select to anon using (active);
+      create policy anon_read_services on services for select to anon using (active);
 networks:
   qareeb_internal:
     external: true
