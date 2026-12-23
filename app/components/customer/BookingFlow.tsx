@@ -10,7 +10,7 @@ import { PKG_GROUPS, cadence, pct } from "@/lib/packages";
 import type { PublicPkg } from "@/lib/public-data";
 
 type Zone = { id: number; name_ar: string };
-type Service = { id: number; name_ar: string; kind: "quick" | "shift_12" | "shift_24"; hours: number };
+type Service = { id: number; name_ar: string; kind: "quick" | "shift_12" | "shift_24"; hours: number; description: string | null };
 
 const GROUPS: { kind: Service["kind"] | "shift"; title: string; sub: string }[] = [
   { kind: "quick", title: "زيارة سريعة", sub: "الممرض بيجيلك، يعمل المطلوب ويمشي" },
@@ -66,7 +66,7 @@ export default function BookingFlow() {
 
   useEffect(() => {
     supabase.from("zones").select("id, name_ar").eq("active", true).order("id").then(({ data }: { data: Zone[] | null }) => setZones(data || []));
-    supabase.from("services").select("id, name_ar, kind, hours").eq("active", true).order("id").then(({ data }: { data: Service[] | null }) => setServices(data || []));
+    supabase.from("services").select("id, name_ar, kind, hours, description").eq("active", true).order("id").then(({ data }: { data: Service[] | null }) => setServices(data || []));
   }, [supabase]);
 
   const service = services.find((s) => s.id === f.serviceId);
@@ -135,7 +135,8 @@ export default function BookingFlow() {
                     <button key={s.id} type="button" onClick={() => set("serviceId", s.id)}
                       className={"m-card row-between" + (f.serviceId === s.id ? " picked" : "")}
                       style={{ textAlign: "right", cursor: "pointer", borderColor: f.serviceId === s.id ? "var(--brand)" : undefined, background: f.serviceId === s.id ? "var(--brand-tint)" : undefined }}>
-                      <div><b>{s.name_ar}</b>{s.kind !== "quick" && <div className="small muted">{Number(s.hours)} ساعة</div>}</div>
+                      <div><b>{s.name_ar}</b>{s.kind !== "quick" && <span className="small muted"> · {Number(s.hours)} ساعة</span>}
+                        {s.description && <div className="small muted" style={{ fontWeight: 400, marginTop: 2, lineHeight: 1.6 }}>{s.description}</div>}</div>
                     </button>
                   ))}
                 </div>

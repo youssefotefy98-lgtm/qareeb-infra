@@ -37,7 +37,7 @@ export default function PartnersBoard() {
 
   useEffect(() => {
     load();
-    supabase.from("zones").select("id, name_ar").order("id").then(({ data }: { data: Zone[] | null }) => setZones(data || []));
+    supabase.from("zones").select("id, name_ar").eq("active", true).order("id").then(({ data }: { data: Zone[] | null }) => setZones(data || []));
   }, [supabase, load]);
 
   async function act(fn: () => Promise<{ error: unknown }>, ok: string) {

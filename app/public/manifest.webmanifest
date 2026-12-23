@@ -1,16 +1,43 @@
 {
-  "name": "قريب",
+  "id": "/",
+  "name": "قريب: تمريض منزلي",
   "short_name": "قريب",
-  "description": "تطبيق قريب للتمريض المنزلي",
+  "description": "اطلب ممرض لحد البيت وتابع زيارتك",
   "lang": "ar",
   "dir": "rtl",
-  "start_url": "/nurse",
-  "scope": "/",
   "display": "standalone",
   "background_color": "#F6F8F7",
+  "start_url": "/?source=app",
+  "scope": "/",
   "theme_color": "#087F6B",
   "icons": [
-    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
-    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+    {
+      "src": "/icons/customer-any-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/customer-any-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/customer-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "اطلب ممرض",
+      "url": "/book?source=app"
+    },
+    {
+      "name": "الباقات",
+      "url": "/packages"
+    }
   ]
 }

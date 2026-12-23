@@ -213,7 +213,7 @@ h3 { font-size: 15px; font-weight: 600; }
 .m-actions .btn { min-height: 48px; font-size: 15px; }
 .m-btn-main { width: 100%; min-height: 54px; font-size: 16px; margin-top: 12px; }
 .tabbar { position: fixed; bottom: 0; left: 0; right: 0; background: var(--surface-raised); border-top: 1px solid var(--border); display: flex; justify-content: center; z-index: 20; padding-bottom: env(safe-area-inset-bottom); }
-.tabbar nav { display: grid; grid-template-columns: repeat(4, 1fr); width: 100%; max-width: 520px; }
+.tabbar nav { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; width: 100%; max-width: 520px; }
 .tabbar a { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 0; color: var(--ink-muted); font-size: 12px; font-weight: 600; position: relative; }
 .tabbar a.active { color: var(--brand); }
 .tabbar .dot { position: absolute; top: 6px; margin-inline-start: 22px; background: var(--danger); color: #fff; border-radius: 999px; font-size: 10.5px; padding: 0 6px; }
@@ -511,3 +511,6 @@ button { -webkit-tap-highlight-color: transparent; }
 .lp-crumbs { font-size: 13px; color: rgba(255,255,255,.85); margin-bottom: 8px; }
 .lp-crumbs a { color: #fff; }
 @media (max-width: 760px) { .lp-discharge { grid-template-columns: 1fr; padding: 18px; } }
+/* long chip labels (service names) wrap instead of pushing the page sideways on phones */
+.lp .chip { max-width: 100%; white-space: normal; text-align: start; line-height: 1.5; }
+.install-card { border: 1px solid var(--brand); background: var(--brand-tint); }

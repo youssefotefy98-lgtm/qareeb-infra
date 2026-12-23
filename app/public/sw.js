@@ -8,8 +8,8 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title || "قريب", {
       body: data.body || "",
-      icon: "/icon.svg",
-      badge: "/icon.svg",
+      icon: "/icons/nurse-any-192.png",
+      badge: "/icons/nurse-any-192.png",
       dir: "rtl",
       lang: "ar",
       tag: data.tag || undefined,

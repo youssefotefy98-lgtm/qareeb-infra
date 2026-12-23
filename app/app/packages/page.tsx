@@ -2,7 +2,7 @@ import Link from "next/link";
 import ChatWidget from "@/components/customer/ChatWidget";
 import ChatButton from "@/components/customer/ChatButton";
 import PackageCards from "@/components/customer/PackageCards";
-import { PKG_GROUPS, pct } from "@/lib/packages";
+import { PKG_GROUPS, cadence, pct } from "@/lib/packages";
 import { publicPackages } from "@/lib/public-data";
 import { SITE_URL } from "@/lib/site";
 
@@ -20,7 +20,7 @@ export default async function PackagesPage({ searchParams }: { searchParams: Pro
     "@context": "https://schema.org", "@type": "OfferCatalog", name: "باقات قريب للتمريض المنزلي", url: `${SITE_URL}/packages`,
     itemListElement: list.map((p) => ({
       "@type": "Offer", name: p.name_ar, url: `${SITE_URL}/book?package=${p.slug}`,
-      description: `${p.sessions} ${p.kind === "quick" ? "جلسة" : "يوم"} بخصم ${pct(p.discount)}`,
+      description: `${cadence(p)} بخصم ${pct(p.discount)}`,
       itemOffered: { "@type": "Service", name: p.service, provider: { "@id": `${SITE_URL}/#org` } },
     })),
   };

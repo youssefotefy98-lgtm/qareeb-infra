@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   description: "رعاية تمريضية في البيت بممرضين مرخصين: حقن ومحاليل، غيار جروح، كانيولا وقسطرة، مساعد تمريض، ورعاية مسنين ورعاية مركزة في البيت. القاهرة والجيزة.",
   openGraph: { siteName: "قريب", locale: "ar_EG", type: "website", images: ["/icon.svg"] },
   formatDetection: { telephone: false },
-  icons: { icon: "/icon.svg", apple: "/icon.svg" },
+  icons: { icon: [{ url: "/icon.svg", type: "image/svg+xml" }, { url: "/icons/customer-any-192.png", sizes: "192x192" }], apple: "/icons/customer-apple-180.png" },
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, title: "قريب", statusBarStyle: "default" },
 };

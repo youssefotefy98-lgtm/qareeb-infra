@@ -49,7 +49,7 @@ export default function AdminNav({ name, role, isOwner = false }: { name: string
 
   async function logout() {
     await supabaseBrowser().auth.signOut();
-    router.replace("/login");
+    router.replace("/admin/login");
     router.refresh();
   }
 

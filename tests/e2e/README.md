@@ -1,0 +1,16 @@
+# End-to-end tests (real database + real API + production build)
+
+Runs the three apps against a local copy of the stack: the test database (built by `tests/run.sh`), the same
+PostgREST version the server runs, and `gateway.py` standing in for Supabase's login and file storage.
+
+1. `tests/run.sh` (builds `qareeb_test`), then copy it: `createdb -T qareeb_test qareeb_e2e`, add the `authenticator`
+   role and the default Supabase grants (see the top of `gateway.py`).
+2. Start PostgREST on 3010 with `jwt-secret` = the secret in `jwt.py`, then `python3 gateway.py` (port 54321).
+3. Build and start the app with `NEXT_PUBLIC_SUPABASE_URL=http://localhost:54321`, the anon/service keys from
+   `python3 jwt.py anon` / `python3 jwt.py service_role`, on port 3100.
+4. `python3 crawl.py` visits every page as visitor, nurse, admin and owner on phone and desktop, and reports
+   JS errors, failed API calls, broken text ("undefined", "NaN"), sideways scrolling and prices shown to visitors.
+5. `python3 flows.py` clicks through booking → final price → payment → approval → nurse accepts → admin confirms →
+   nurse on the way / arrived → family sees it, and an applicant booking an interview.
+
+Screenshots go to `$E2E_OUT` (default `/tmp/qareeb-e2e`). Never point these at the production database.

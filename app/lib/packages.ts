@@ -15,5 +15,7 @@ export const PKG_GROUPS: { key: Pkg["grp"]; title: string; sub: string }[] = [
 ];
 
 export const pct = (d: number) => `${Math.round(Number(d) * 100)}%`;
+/** Arabic counting: 3 to 10 take the plural (5 جلسات، 7 أيام), 11 and up the singular (12 جلسة، 30 يوم) */
+export const count = (n: number, one: string, few: string) => `${n} ${n >= 3 && n <= 10 ? few : one}`;
 export const cadence = (p: Pick<Pkg, "sessions" | "every_days" | "kind">) =>
-  `${p.sessions} ${p.kind === "quick" ? "جلسة" : "يوم"}${p.every_days > 1 ? " · يوم بعد يوم" : p.kind === "quick" ? " · كل يوم" : ""}`;
+  `${p.kind === "quick" ? count(p.sessions, "جلسة", "جلسات") : count(p.sessions, "يوم", "أيام")}${p.every_days > 1 ? " · يوم بعد يوم" : p.kind === "quick" ? " · كل يوم" : ""}`;

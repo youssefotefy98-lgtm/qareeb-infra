@@ -39,8 +39,11 @@ export default function PointsBoard() {
     setUploading(false);
     if (set.error) setMsg(errorText(set.error)); else load();
   }
-  const avatar = (r: Row, size: number) => url(r.avatar_path)
-    ? <img src={url(r.avatar_path)!} alt="" width={size} height={size} className="lb-av" style={{ width: size, height: size }} />
+  // a photo that fails to load falls back to the first letter instead of a broken image
+  const [broken, setBroken] = useState<Record<string, true>>({});
+  const avatar = (r: Row, size: number) => url(r.avatar_path) && !broken[r.nurse_id]
+    ? <img src={url(r.avatar_path)!} alt="" width={size} height={size} className="lb-av" style={{ width: size, height: size }}
+        onError={() => setBroken((b) => ({ ...b, [r.nurse_id]: true }))} />
     : <span className="lb-av lb-initial" style={{ width: size, height: size, fontSize: size / 2.4 }}>{r.name.slice(0, 1)}</span>;
 
   return (

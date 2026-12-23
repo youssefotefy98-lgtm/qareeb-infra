@@ -2,6 +2,7 @@ import { publicCatalog, publicPackages } from "@/lib/public-data";
 import { GENERAL_FAQ, SERVICE_PAGES } from "@/lib/services-content";
 import { SITE_URL } from "@/lib/site";
 import { AREAS } from "@/lib/areas";
+import { cadence } from "@/lib/packages";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +25,7 @@ export async function GET() {
     "",
     "## الباقات",
     `- كل الباقات: ${SITE_URL}/packages`,
-    ...packages.map((p) => `- ${p.name_ar}: ${p.sessions} ${p.kind === "quick" ? "جلسة" : "يوم"} بخصم ${Math.round(p.discount * 100)}% عن الجلسات المنفصلة`),
+    ...packages.map((p) => `- ${p.name_ar}: ${cadence(p)} بخصم ${Math.round(p.discount * 100)}% عن الجلسات المنفصلة`),
     "- الباقة بتتدفع أسبوع بأسبوع.",
     "",
     "## خارج من المستشفى",

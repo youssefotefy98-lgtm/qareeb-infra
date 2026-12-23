@@ -18,17 +18,27 @@ export async function middleware(request: NextRequest) {
       },
     },
   );
-  const { data: { user } } = await supabase.auth.getUser();
   const path = request.nextUrl.pathname;
-  if (!user && (path.startsWith("/admin") || path.startsWith("/nurse"))) {
+  // each installed app (nurse, admin) keeps its sign-in inside its own address, so the app never opens a browser bar
+  const app = path.startsWith("/nurse") ? "nurse" : path.startsWith("/admin") ? "admin" : null;
+  if (app && path === `/${app}/login`) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
-    url.searchParams.set("next", request.nextUrl.pathname);
+    const headers = new Headers(request.headers);
+    headers.set("x-qareeb-app", app);
+    return NextResponse.rewrite(url, { request: { headers } });
+  }
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user && app) {
+    const url = request.nextUrl.clone();
+    url.pathname = `/${app}/login`;
+    url.search = "";
+    url.searchParams.set("next", path);
     return NextResponse.redirect(url);
   }
   return response;
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|api/push|sw.js|manifest.webmanifest|favicon.ico|icon.svg|logo-mark.svg|.*\\.(?:png|jpg|svg|webp)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|api/push|sw.js|favicon.ico|icon.svg|logo-mark.svg|.*\\.(?:png|jpg|svg|webp|webmanifest)$).*)"],
 };

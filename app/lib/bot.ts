@@ -98,8 +98,8 @@ function hourOptions(date: string) {
 const fmtWhen = (d: Data) => d.asap ? "في أقرب وقت" : new Date(d.at!).toLocaleString("ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" });
 
 async function services() {
-  const { data } = await supabaseAdmin().from("services").select("id, name_ar, kind").eq("active", true).order("id");
-  return (data || []) as { id: number; name_ar: string; kind: string }[];
+  const { data } = await supabaseAdmin().from("services").select("id, name_ar, kind, description").eq("active", true).order("id");
+  return (data || []) as { id: number; name_ar: string; kind: string; description: string | null }[];
 }
 type BotPkg = { id: number; name_ar: string; service_id: number; total: number; unit_price: number; discount: number; sessions: number; kind: string; first_payment: number };
 async function packagesFor(serviceId?: number) {
@@ -240,8 +240,10 @@ export async function botTurn(sessionId: string, channel: "web" | "whatsapp", te
         return again("اختار الخدمة اللي محتاجها من القايمة:");
       }
       s.data = { ...s.data, service_id: list[i].id, service_name: list[i].name_ar, service_kind: list[i].kind, package_id: null, package_name: undefined };
-      if ((await packagesFor(list[i].id)).length) return go("plan", [`تمام: ${list[i].name_ar} ✓`]);
-      return afterPlan([`تمام: ${list[i].name_ar} ✓`]);
+      // say what the service includes, so the family knows they picked the right one
+      const picked = [`تمام: ${list[i].name_ar} ✓${list[i].description ? `\n${list[i].description}` : ""}`];
+      if ((await packagesFor(list[i].id)).length) return go("plan", picked);
+      return afterPlan(picked);
     }
     case "plan": {
       const pk = await packagesFor(s.data.service_id);

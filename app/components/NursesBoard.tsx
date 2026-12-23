@@ -37,7 +37,7 @@ export default function NursesBoard() {
 
   useEffect(() => {
     load();
-    supabase.from("zones").select("id, name_ar").order("id").then(({ data }: { data: Zone[] | null }) => setZones(data || []));
+    supabase.from("zones").select("id, name_ar").eq("active", true).order("id").then(({ data }: { data: Zone[] | null }) => setZones(data || []));
   }, [supabase, load]);
 
   async function add(e: React.FormEvent) {
@@ -131,7 +131,7 @@ export default function NursesBoard() {
               <select className="select" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>
                 <option value="specialist">أخصائي (غيار جروح، قسطرة، وكل حاجة)</option>
                 <option value="technician">فني (حقن، كانيولا، شيفتات تمريض)</option>
-                <option value="aide">مساعد (كير ورعاية مسنين)</option>
+                <option value="aide">مساعد تمريض</option>
               </select></div>
             <div className="field"><label>مكان السكن (من جوجل ماب، اختياري)</label>
               <input className="input ltr" style={{ display: "block" }} value={f.location} onChange={(e) => setF({ ...f, location: e.target.value })} placeholder="30.1201, 31.6102" />

@@ -6,6 +6,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { dateTime, errorText, money, waLink } from "@/lib/format";
 import PaymentCard, { type Payment } from "./PaymentCard";
 import CancelBox, { type Quote } from "./CancelBox";
+import InstallApp from "@/components/InstallApp";
 
 type Track = {
   code: number; status: string; service: string; hours: number; scheduled_at: string; zone: string | null;
@@ -141,6 +142,8 @@ export default function TrackView({ token }: { token: string }) {
         )}
 
         {t.payment && !depositFirst && !reviewing && <PaymentCard token={token} code={t.code} p={t.payment} requestStatus={t.status} onDone={load} sessions={Number(t.sessions) || 1} />}
+
+        {!cancelled && <InstallApp name="قريب" why="تتابع طلبك وتطلب الزيارة الجاية بلمسة من شاشة موبايلك." />}
 
         {!cancelled && t.status !== "completed" && (
           <div className="m-card">

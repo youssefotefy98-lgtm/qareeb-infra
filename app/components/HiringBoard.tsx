@@ -33,7 +33,7 @@ export default function HiringBoard() {
   }, [supabase]);
   useEffect(() => {
     load();
-    supabase.from("zones").select("id, name_ar").order("id").then(({ data }: { data: Zone[] | null }) => setZones(data || []));
+    supabase.from("zones").select("id, name_ar").eq("active", true).order("id").then(({ data }: { data: Zone[] | null }) => setZones(data || []));
     const ch = supabase.channel("hiring").on("postgres_changes", { event: "*", schema: "public", table: "applicants" }, () => load()).subscribe();
     return () => { supabase.removeChannel(ch); };
   }, [supabase, load]);

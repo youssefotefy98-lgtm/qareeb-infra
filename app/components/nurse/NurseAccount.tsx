@@ -31,7 +31,7 @@ export default function NurseAccount() {
 
   async function logout() {
     await supabase.auth.signOut();
-    router.replace("/login");
+    router.replace("/nurse/login");
     router.refresh();
   }
 

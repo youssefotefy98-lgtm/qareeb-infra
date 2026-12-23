@@ -1,0 +1,43 @@
+{
+  "id": "/admin",
+  "name": "إدارة قريب",
+  "short_name": "إدارة قريب",
+  "description": "لوحة إدارة قريب",
+  "lang": "ar",
+  "dir": "rtl",
+  "display": "standalone",
+  "background_color": "#F6F8F7",
+  "start_url": "/admin/requests?source=app",
+  "scope": "/admin",
+  "theme_color": "#1E293B",
+  "icons": [
+    {
+      "src": "/icons/admin-any-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/admin-any-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/admin-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "الطلبات",
+      "url": "/admin/requests"
+    },
+    {
+      "name": "الروستر",
+      "url": "/admin/roster"
+    }
+  ]
+}

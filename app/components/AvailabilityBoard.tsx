@@ -36,7 +36,7 @@ export default function AvailabilityBoard() {
   const load = useCallback(async () => {
     const [n, z, a] = await Promise.all([
       supabase.from("nurses").select("id, code, full_name, phone, category, status, zone_ids").in("status", ["approved", "due_payment", "onboarding"]).order("code"),
-      supabase.from("zones").select("id, name_ar").order("id"),
+      supabase.from("zones").select("id, name_ar").eq("active", true).order("id"),
       supabase.from("availability").select("nurse_id, day, quick, quick_slots, shift_12, shift_24, submitted_at").gte("day", today).lte("day", lastDayOfNextMonth(today)),
     ]);
     setNurses((n.data as Nurse[]) || []);

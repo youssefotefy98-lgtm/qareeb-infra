@@ -2,14 +2,21 @@ import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 import NurseTabs from "@/components/nurse/NurseTabs";
 
-export const metadata = { robots: { index: false, follow: false } };
+// the nurse app installs as its own app ("قريب ممرض") with its own icon and start page
+export const metadata = {
+  robots: { index: false, follow: false },
+  manifest: "/nurse.webmanifest",
+  icons: { icon: "/icons/nurse-any-192.png", apple: "/icons/nurse-apple-180.png" },
+  appleWebApp: { capable: true, title: "قريب ممرض", statusBarStyle: "default" as const },
+};
+export const viewport = { themeColor: "#064E42" };
 
 export default async function NurseLayout({ children }: { children: React.ReactNode }) {
   const supabase = await supabaseServer();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/login?next=/nurse");
+  if (!user) redirect("/nurse/login?next=/nurse");
   const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single();
-  if (profile?.role !== "nurse") redirect(["admin", "ops"].includes(profile?.role) ? "/admin/requests" : "/login");
+  if (profile?.role !== "nurse") redirect(["admin", "ops"].includes(profile?.role) ? "/admin/requests" : "/nurse/login");
   return (
     <div className="m-shell">
       {children}

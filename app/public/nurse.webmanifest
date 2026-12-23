@@ -1,0 +1,43 @@
+{
+  "id": "/nurse",
+  "name": "قريب للممرضين",
+  "short_name": "قريب ممرض",
+  "description": "طلباتك وزياراتك وإتاحتك ومستحقاتك",
+  "lang": "ar",
+  "dir": "rtl",
+  "display": "standalone",
+  "background_color": "#F6F8F7",
+  "start_url": "/nurse?source=app",
+  "scope": "/nurse",
+  "theme_color": "#064E42",
+  "icons": [
+    {
+      "src": "/icons/nurse-any-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/nurse-any-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/nurse-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "زياراتي",
+      "url": "/nurse/visits"
+    },
+    {
+      "name": "إتاحتي",
+      "url": "/nurse/availability"
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 "use client";
 
+import { count } from "@/lib/packages";
 import OpenShifts from "@/components/nurse/OpenShifts";
 import ContractBanner from "@/components/nurse/ContractBanner";
 import { useCallback, useEffect, useState } from "react";
@@ -10,6 +11,7 @@ import NurseDocs from "@/components/nurse/NurseDocs";
 import NurseLocation from "@/components/nurse/NurseLocation";
 import PushCard from "@/components/nurse/PushCard";
 import WeekStrip from "@/components/nurse/WeekStrip";
+import InstallApp from "@/components/InstallApp";
 
 export type Summary = {
   full_name: string; gender: string | null; points: number; rating: number | null;
@@ -85,6 +87,7 @@ export default function NurseHome() {
       </header>
 
       <div className="m-body">
+        <InstallApp name="قريب ممرض" why="الطلبات الجديدة توصلك إشعار حتى لو الموبايل مقفول، وتفتح التطبيق بلمسة." />
         <ContractBanner />
         <NurseDocs compact />
         <NurseLocation compact />
@@ -106,9 +109,9 @@ export default function NurseHome() {
           return (
             <div key={o.offer_id} className="m-card">
               <div className="row-between">
-                <b>{o.package || o.service}</b>
+                <b>{o.package || o.service} <span className="small muted" style={{ fontWeight: 400 }}>طلب #{o.request_code}</span></b>
                 {o.urgent && <span className="chip chip-danger">عاجل</span>}
-                {Number(o.sessions) > 1 && <span className="chip chip-brand">📦 {o.sessions} {o.service_kind === "quick" ? "جلسة" : "يوم"}</span>}
+                {Number(o.sessions) > 1 && <span className="chip chip-brand">📦 {o.service_kind === "quick" ? count(Number(o.sessions), "جلسة", "جلسات") : count(Number(o.sessions), "يوم", "أيام")}</span>}
               </div>
               <dl className="kv" style={{ marginTop: 8 }}>
                 <dt>{Number(o.sessions) > 1 ? "أول يوم" : "الميعاد"}</dt><dd>{dateTime(o.scheduled_at)}</dd>
