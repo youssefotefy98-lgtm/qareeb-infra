@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { botTurn } from "@/lib/bot";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import { SITE_URL } from "@/lib/site";
 
 /**
  * POST { channel: "web" | "whatsapp", session: string, text: string, lat?, lng?, phone? }
@@ -14,6 +16,17 @@ export async function POST(req: Request) {
   }
   const session = String(b.session || "").replace(/[^a-zA-Z0-9-]/g, "").slice(0, 64);
   if (session.length < 8) return NextResponse.json({ error: "session" }, { status: 400 });
+  // the same WhatsApp number sends nurse and management alerts: their replies must not start a booking
+  if (channel === "whatsapp") {
+    const local = String(b.phone || session).replace(/[^0-9]/g, "").replace(/^20/, "0");
+    const db = supabaseAdmin();
+    const [{ data: nurse }, { data: staff }] = await Promise.all([
+      db.from("nurses").select("full_name").eq("phone", local).maybeSingle(),
+      db.from("profiles").select("full_name, role").eq("phone", local).in("role", ["admin", "ops"]).maybeSingle(),
+    ]);
+    if (staff) return NextResponse.json({ messages: [] });
+    if (nurse) return NextResponse.json({ messages: [`أهلاً ${nurse.full_name.split(" ")[0]} 👋 الرقم ده للحجز والإشعارات بس. ردك على الطلبات وخطوات الزيارة من تطبيق قريب: ${SITE_URL}/nurse\nولو محتاج الإدارة كلمنا على طول.`] });
+  }
   try {
     const reply = await botTurn(`${channel === "whatsapp" ? "wa" : "web"}:${session}`, channel, String(b.text || ""), {
       lat: typeof b.lat === "number" ? b.lat : undefined, lng: typeof b.lng === "number" ? b.lng : undefined,
