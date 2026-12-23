@@ -3,10 +3,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { CATEGORY_LABEL, errorText } from "@/lib/format";
+import DocsReview from "@/components/DocsReview";
+import { DOCS_STATUS } from "@/components/nurse/NurseDocs";
 
 type Nurse = {
   id: string; code: number; full_name: string; phone: string; gender: string | null; category: string;
-  status: string; zone_ids: number[]; points: number; rating_avg: number | null; profile_id: string | null;
+  status: string; zone_ids: number[]; points: number; docs_status: string; rating_avg: number | null; profile_id: string | null;
 };
 type Zone = { id: number; name_ar: string };
 type Creds = { name: string; phone: string; password: string };
@@ -21,13 +23,14 @@ export default function NursesBoard() {
   const [zones, setZones] = useState<Zone[]>([]);
   const [showAdd, setShowAdd] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [reviewing, setReviewing] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ kind: "danger" | "success"; text: string } | null>(null);
   const [creds, setCreds] = useState<Creds | null>(null);
   const [f, setF] = useState({ full_name: "", phone: "", gender: "female", category: "technician", zone_ids: [] as number[], location: "" });
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.from("nurses")
-      .select("id, code, full_name, phone, gender, category, status, zone_ids, points, rating_avg, profile_id").order("code");
+      .select("id, code, full_name, phone, gender, category, status, zone_ids, points, rating_avg, profile_id, docs_status").order("code");
     if (error) setMsg({ kind: "danger", text: errorText(error) });
     setRows((data as Nurse[]) || []);
   }, [supabase]);
@@ -81,8 +84,10 @@ export default function NursesBoard() {
     `أهلاً ${c.name} 👋\nده حسابك في تطبيق قريب:\n${appUrl}/login\nرقم الموبايل: ${c.phone}\nالباسورد: ${c.password}\n\nافتح اللينك من الموبايل، وادخل، وبعدين اختار "إضافة للشاشة الرئيسية" وشغّل الإشعارات عشان توصلك الطلبات.`;
   const waLink = (c: Creds) => `https://wa.me/2${c.phone}?text=${encodeURIComponent(waText(c))}`;
 
+  const pendingDocs = rows.filter((n) => n.docs_status === "pending").length;
   return (
     <>
+      {reviewing && <DocsReview nurseId={reviewing} onClose={() => setReviewing(null)} onDone={load} />}
       <div className="page-head">
         <div>
           <h1>الممرضين</h1>
@@ -91,6 +96,7 @@ export default function NursesBoard() {
         <button className="btn btn-primary" onClick={() => setShowAdd((v) => !v)}>+ ممرض جديد</button>
       </div>
       {msg && <div className={"alert alert-" + msg.kind} style={{ marginBottom: 12 }}>{msg.text}</div>}
+      {pendingDocs > 0 && <div className="alert alert-warning" style={{ marginBottom: 12 }}>فيه <b>{pendingDocs}</b> ممرض مستني مراجعة ورقه. مش هتقدر تبعتلهم طلبات قبل ما توافق.</div>}
 
       {creds && (
         <div className="card card-pad stack" style={{ marginBottom: 16, borderColor: "var(--brand)" }}>
@@ -150,9 +156,9 @@ export default function NursesBoard() {
 
       <div className="card" style={{ overflowX: "auto" }}>
         <table className="table">
-          <thead><tr><th>#</th><th>الاسم</th><th>الموبايل</th><th>الفئة</th><th>المناطق</th><th>النقاط</th><th>الحالة</th><th></th></tr></thead>
+          <thead><tr><th>#</th><th>الاسم</th><th>الموبايل</th><th>الفئة</th><th>المناطق</th><th>النقاط</th><th>الورق</th><th>الحالة</th><th></th></tr></thead>
           <tbody>
-            {rows.length === 0 && <tr><td colSpan={8} className="empty">لسه مفيش ممرضين</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={9} className="empty">لسه مفيش ممرضين</td></tr>}
             {rows.map((n) => (
               <tr key={n.id} style={{ opacity: n.status === "approved" ? 1 : 0.6 }}>
                 <td className="muted">{n.code}</td>
@@ -168,6 +174,9 @@ export default function NursesBoard() {
                   </div>
                 </td>
                 <td>{n.points}</td>
+                <td><button className={"chip " + (DOCS_STATUS[n.docs_status]?.chip || "")} style={{ cursor: "pointer" }} onClick={() => setReviewing(n.id)}>
+                  {{ missing: "مترفعش", pending: "راجعه ←", approved: "متراجع ✓", rejected: "مرفوض" }[n.docs_status] || n.docs_status}
+                </button></td>
                 <td>
                   <select className="select" style={{ minHeight: 34, width: 130 }} value={n.status} onChange={(e) => setStatus(n, e.target.value)}>
                     {Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}

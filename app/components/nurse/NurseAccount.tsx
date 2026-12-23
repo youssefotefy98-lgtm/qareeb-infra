@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { dateTime } from "@/lib/format";
+import NurseDocs from "@/components/nurse/NurseDocs";
 import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { money } from "@/lib/format";
@@ -37,6 +38,7 @@ export default function NurseAccount() {
     <>
       <header className="m-head"><h1>{s?.full_name || "حسابي"}</h1><div className="sub">{s?.rating ? `⭐ ${s.rating} · ` : ""}{s?.points ?? 0} نقطة</div></header>
       <div className="m-body">
+        <NurseDocs />
         <div className="m-card">
           <div className="small muted">الدورة الحالية (القبض كل أسبوعين)</div>
           <div className="small">{s?.cycle_start} ← {s?.cycle_end}</div>

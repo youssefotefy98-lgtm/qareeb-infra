@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { cairoLocalToIso, errorText, money } from "@/lib/format";
@@ -30,8 +31,9 @@ export default function BookingFlow() {
   const [step, setStep] = useState(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [agree, setAgree] = useState(false);
   const [f, setF] = useState({
-    serviceId: 0, zoneId: 0, address: "", when: "asap" as "asap" | "later", at: localNowPlus(180),
+    serviceId: Number(params.get("service")) || 0, zoneId: 0, address: "", when: "asap" as "asap" | "later", at: localNowPlus(180),
     patientName: "", age: "", gender: "", diagnosis: "", allergies: "",
     name: "", phone: "", note: "", promo: "", ref: (params.get("ref") || "").toUpperCase(),
   });
@@ -79,7 +81,7 @@ export default function BookingFlow() {
       p_age: f.age ? Number(f.age) : null, p_gender: f.gender || null, p_address: f.address, p_zone: f.zoneId,
       p_service: f.serviceId, p_scheduled_at: at, p_urgent: urgent,
       p_diagnosis: f.diagnosis || null, p_allergies: f.allergies || null, p_note: f.note || null,
-      p_promo: f.promo || null, p_partner_code: f.ref || null,
+      p_promo: f.promo || null, p_partner_code: f.ref || null, p_accept_terms: agree,
     });
     setBusy(false);
     if (error) { setError(errorText(error)); return; }
@@ -91,7 +93,7 @@ export default function BookingFlow() {
       <header className="m-head">
         <div className="row-between">
           <div>
-            <h1 style={{ fontSize: 24 }}>قريب</h1>
+            <Link href={f.ref ? `/?ref=${encodeURIComponent(f.ref)}` : "/"} style={{ color: "#fff" }}><h1 style={{ fontSize: 24 }}>قريب</h1></Link>
             <div className="sub">تمريض في بيتك، من ناس قريبين منك</div>
           </div>
           <img src="/logo-mark.svg" alt="" width={44} height={44} style={{ background: "#fff", borderRadius: 12, padding: 4 }} />
@@ -207,6 +209,10 @@ export default function BookingFlow() {
               {f.promo && <div className="small muted">خصم الكود بيتحسب بعد ما تأكد</div>}
               <div className="small muted" style={{ marginTop: 6 }}>الدفع بعد الزيارة، كاش أو إنستاباي.</div>
             </div>
+            <label className="check" style={{ alignItems: "flex-start", gap: 10 }}>
+              <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} style={{ marginTop: 5 }} />
+              <span className="small">موافق على <a href="/terms" target="_blank">شروط الخدمة</a> و<a href="/privacy" target="_blank">سياسة الخصوصية</a>، وإن أي دوا أو محلول هيكون بروشتة طبيب.</span>
+            </label>
           </>
         )}
 
@@ -214,7 +220,7 @@ export default function BookingFlow() {
           {step > 1 ? <button type="button" className="btn" onClick={() => setStep(step - 1)}>رجوع</button> : <span />}
           {step < 5
             ? <button type="button" className="btn btn-primary" disabled={!canNext} onClick={() => setStep(step + 1)}>التالي</button>
-            : <button type="button" className="btn btn-primary" disabled={busy} onClick={submit}>{busy ? "بيسجل..." : "أكّد الطلب"}</button>}
+            : <button type="button" className="btn btn-primary" disabled={busy || !agree} onClick={submit}>{busy ? "بيسجل..." : "أكّد الطلب"}</button>}
         </div>
         <div className="small muted" style={{ textAlign: "center", marginTop: 8 }}>بعد ما تأكد، هنختارلك أقرب ممرض متاح ونبعتلك لينك تتابع منه.</div>
       </div>

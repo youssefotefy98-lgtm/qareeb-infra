@@ -62,6 +62,24 @@ export function timeOnly(v: string | null | undefined) {
   return new Date(v).toLocaleTimeString("ar-EG-u-nu-latn", { ...cairo, hour: "numeric", minute: "2-digit" });
 }
 
+/** "45 دقيقة" or "3 ساعات و10 دقايق" */
+export function durationText(mins: number) {
+  const m = Math.max(0, Math.round(mins));
+  if (m < 60) return `${m} دقيقة`;
+  const h = Math.floor(m / 60), r = m % 60;
+  const hs = h === 1 ? "ساعة" : h === 2 ? "ساعتين" : `${h} ساعات`;
+  return r ? `${hs} و${r} دقيقة` : hs;
+}
+
+/** wa.me link from an Egyptian number in any common form */
+export function waLink(phone: string | null | undefined, text?: string) {
+  if (!phone) return null;
+  let d = phone.replace(/[^0-9]/g, "");
+  if (d.startsWith("0")) d = "2" + d;
+  if (!d.startsWith("20")) d = "20" + d;
+  return `https://wa.me/${d}${text ? `?text=${encodeURIComponent(text)}` : ""}`;
+}
+
 export function minutesLeft(v: string | null | undefined) {
   if (!v) return null;
   return Math.round((new Date(v).getTime() - Date.now()) / 60000);

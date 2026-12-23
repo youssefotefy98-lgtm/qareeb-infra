@@ -1,0 +1,75 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { supabaseBrowser } from "@/lib/supabase/client";
+import { errorText } from "@/lib/format";
+import { DOC_KINDS, DOCS_STATUS } from "@/components/nurse/NurseDocs";
+
+type Doc = { id: string; kind: string; file_path: string; url?: string };
+type N = { id: string; full_name: string; docs_status: string; docs_note: string | null; license_number: string | null; license_expires_on: string | null };
+
+/** Management reviews a nurse's licence and ID. Approving unlocks requests for that nurse. */
+export default function DocsReview({ nurseId, onClose, onDone }: { nurseId: string; onClose: () => void; onDone: () => void }) {
+  const supabase = supabaseBrowser();
+  const [n, setN] = useState<N | null>(null);
+  const [docs, setDocs] = useState<Doc[]>([]);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    (async () => {
+      const { data } = await supabase.from("nurses").select("id, full_name, docs_status, docs_note, license_number, license_expires_on").eq("id", nurseId).single();
+      setN(data as N); setNote((data as N)?.docs_note || "");
+      const { data: d } = await supabase.from("nurse_documents").select("id, kind, file_path").eq("nurse_id", nurseId).order("uploaded_at");
+      const list = (d as Doc[]) || [];
+      if (list.length) {
+        const { data: signed } = await supabase.storage.from("nurse-docs").createSignedUrls(list.map((x) => x.file_path), 600);
+        list.forEach((x, i) => { x.url = signed?.[i]?.signedUrl; });
+      }
+      setDocs(list);
+    })();
+  }, [supabase, nurseId]);
+
+  async function review(approve: boolean) {
+    setBusy(true); setError("");
+    const { error } = await supabase.rpc("review_nurse_docs", { p_nurse: nurseId, p_approve: approve, p_note: note || null });
+    setBusy(false);
+    if (error) setError(errorText(error)); else { onDone(); onClose(); }
+  }
+
+  const expired = n?.license_expires_on && n.license_expires_on < new Date().toISOString().slice(0, 10);
+
+  return (
+    <div className="backdrop" onClick={onClose}>
+      <div className="card card-pad modal stack" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 720 }}>
+        <div className="row-between">
+          <h2>ورق {n?.full_name}</h2>
+          {n && <span className={"chip " + DOCS_STATUS[n.docs_status]?.chip}>{DOCS_STATUS[n.docs_status]?.label.replace("ورقك", "الورق")}</span>}
+        </div>
+        <dl className="kv">
+          <dt>رقم الترخيص</dt><dd className="ltr">{n?.license_number || "—"}</dd>
+          <dt>بينتهي</dt><dd>{n?.license_expires_on || "—"} {expired && <b style={{ color: "var(--danger)" }}>منتهي</b>}</dd>
+        </dl>
+        {docs.length === 0 && <div className="alert alert-warning small">مفيش ورق مرفوع. ممكن توافق لو شفت الورق الأصلي بنفسك.</div>}
+        <div className="docs-grid">
+          {DOC_KINDS.map((k) => docs.filter((d) => d.kind === k.key).map((d) => (
+            <a key={d.id} href={d.url} target="_blank" rel="noreferrer" className="doc-tile">
+              {d.file_path.endsWith(".pdf") ? <div className="doc-pdf">PDF</div> : d.url ? <img src={d.url} alt={k.label} /> : null}
+              <span className="small">{k.label}</span>
+            </a>
+          )))}
+        </div>
+        <div className="small muted">اتأكد إن الاسم في الكارنيه زي البطاقة، والترخيص ساري، والصورة واضحة.</div>
+        <div className="field"><label>ملاحظة للممرض (مطلوبة لو هترفض)</label>
+          <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="مثلاً: صورة الكارنيه مش واضحة، صوّرها تاني" /></div>
+        {error && <div className="alert alert-danger small">{error}</div>}
+        <div className="row" style={{ justifyContent: "flex-end" }}>
+          <button className="btn btn-ghost" onClick={onClose}>إغلاق</button>
+          <button className="btn btn-danger" disabled={busy} onClick={() => review(false)}>ارفض واطلب تعديل</button>
+          <button className="btn btn-primary" disabled={busy} onClick={() => review(true)}>الورق تمام ✓</button>
+        </div>
+      </div>
+    </div>
+  );
+}

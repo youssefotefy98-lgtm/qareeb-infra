@@ -174,6 +174,7 @@ function RequestDetail({ r, onChanged }: { r: Req; onChanged: () => void }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: "danger" | "success"; text: string } | null>(null);
   const [suggestions, setSuggestions] = useState<Suggestion[] | null>(null);
+  const [docs, setDocs] = useState<Record<string, string>>({});
   const [picked, setPicked] = useState<string | null>(null);
   const [note, setNote] = useState(r.admin_note || "");
   const [discount, setDiscount] = useState("");
@@ -187,7 +188,12 @@ function RequestDetail({ r, onChanged }: { r: Req; onChanged: () => void }) {
     if (!canOffer) return;
     supabase.rpc("suggest_nurses", { p_request: r.id, p_limit: 5 }).then(({ data, error }: { data: Suggestion[] | null; error: unknown }) => {
       if (error) setMsg({ kind: "danger", text: errorText(error) });
-      else setSuggestions(data || []);
+      else {
+        setSuggestions(data || []);
+        const ids = (data || []).map((x) => x.nurse_id);
+        if (ids.length) supabase.from("nurses").select("id, docs_status").in("id", ids)
+          .then(({ data: d }: { data: { id: string; docs_status: string }[] | null }) => setDocs(Object.fromEntries((d || []).map((x) => [x.id, x.docs_status]))));
+      }
     });
   }, [supabase, r.id, canOffer]);
 
@@ -330,6 +336,7 @@ function RequestDetail({ r, onChanged }: { r: Req; onChanged: () => void }) {
                     <input type="radio" name="nurse" checked={picked === s.nurse_id} onChange={() => setPicked(s.nurse_id)} />
                     <b>{s.full_name}</b>
                     <span className="chip">{CATEGORY_LABEL[s.category] || s.category}</span>
+                    {docs[s.nurse_id] && docs[s.nurse_id] !== "approved" && <span className="chip chip-danger">ورقه مش متراجع</span>}
                   </div>
                   <div className="small muted">
                     {s.distance_km !== null ? `${s.distance_km} كم` : "المسافة مش معروفة"} · {s.points} نقطة{s.rating ? ` · ⭐ ${s.rating}` : ""}

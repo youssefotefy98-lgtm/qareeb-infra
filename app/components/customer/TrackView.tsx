@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { dateTime, errorText, money } from "@/lib/format";
+import { dateTime, errorText, money, waLink } from "@/lib/format";
 
 type Track = {
   code: number; status: string; service: string; hours: number; scheduled_at: string; zone: string | null;
@@ -20,6 +20,8 @@ export default function TrackView({ token }: { token: string }) {
   const [comment, setComment] = useState("");
   const [msg, setMsg] = useState<{ kind: "danger" | "success"; text: string } | null>(null);
   const [copied, setCopied] = useState(false);
+  const [wa, setWa] = useState<string | null>(null);
+  useEffect(() => { supabase.rpc("public_contact").then(({ data }: { data: { whatsapp: string | null } | null }) => setWa(data?.whatsapp || null)); }, [supabase]);
 
   const load = useCallback(async () => {
     const { data } = await supabase.rpc("public_track", { p_token: token });
@@ -98,6 +100,23 @@ export default function TrackView({ token }: { token: string }) {
           <div className="price-row total" style={{ borderTop: 0, marginTop: 0 }}><span>الحساب</span><span>{money(t.total)}</span></div>
           <div className="small muted">الدفع بعد الزيارة، كاش أو إنستاباي.</div>
         </div>
+
+        {!cancelled && t.status !== "completed" && (
+          <div className="m-card">
+            <b>جهّز قبل ما الممرض يوصل</b>
+            <ul className="small" style={{ margin: "8px 0 0", paddingInlineStart: 18, lineHeight: 1.9 }}>
+              <li>الروشتة والأدوية أو المحاليل المطلوبة</li>
+              <li>مكان نضيف ومنوّر جنب المريض</li>
+              <li>حد من الأهل يكون موجود</li>
+              <li>لو حالة المريض اتدهورت فجأة، كلم الإسعاف <a href="tel:123"><b>123</b></a></li>
+            </ul>
+          </div>
+        )}
+
+        {waLink(wa) && (
+          <a className="btn" style={{ width: "100%" }} target="_blank" rel="noreferrer"
+             href={waLink(wa, `بخصوص طلب رقم ${t.code}`)!}>محتاج حاجة؟ كلمنا على واتساب</a>
+        )}
 
         {t.can_rate && (
           <div className="m-card stack">

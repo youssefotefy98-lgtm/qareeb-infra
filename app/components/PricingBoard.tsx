@@ -15,6 +15,7 @@ export default function PricingBoard() {
   const [services, setServices] = useState<Service[]>([]);
   const [rules, setRules] = useState<Rule[]>([]);
   const [tax, setTax] = useState("0");
+  const [wa, setWa] = useState("");
   const [edit, setEdit] = useState<Record<number, { price: string; share: string; urgent: string }>>({});
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: "danger" | "success"; text: string } | null>(null);
@@ -54,6 +55,18 @@ export default function PricingBoard() {
   async function toggle(s: Service) {
     const { error } = await supabase.from("services").update({ active: !s.active }).eq("id", s.id);
     if (error) setMsg({ kind: "danger", text: errorText(error) }); else load();
+  }
+
+  useEffect(() => {
+    supabase.from("settings").select("value").eq("key", "support_whatsapp").maybeSingle()
+      .then(({ data }: { data: { value: unknown } | null }) => setWa(String(data?.value ?? "")));
+  }, [supabase]);
+
+  async function saveWa() {
+    const clean = wa.replace(/[^0-9]/g, "");
+    if (clean && !/^(20)?0?1[0125][0-9]{8}$/.test(clean)) { setMsg({ kind: "danger", text: "رقم الموبايل مش صحيح" }); return; }
+    const { error } = await supabase.from("settings").upsert({ key: "support_whatsapp", value: clean });
+    setMsg(error ? { kind: "danger", text: errorText(error) } : { kind: "success", text: clean ? "الرقم اتحفظ وهيظهر على موقع العميل وفي زرار الطوارئ." : "اتشال الرقم من الموقع." });
   }
 
   async function saveTax() {
@@ -104,6 +117,14 @@ export default function PricingBoard() {
         </div>
         <button className="btn" onClick={saveTax}>حفظ الضريبة</button>
         <span className="small muted">دلوقتي 0 لحد ما المحاسب يأكد.</span>
+      </div>
+      <div className="card card-pad row" style={{ alignItems: "flex-end", marginTop: 12 }}>
+        <div className="field" style={{ width: 220 }}>
+          <label>رقم واتساب خدمة العملاء</label>
+          <input className="input ltr" style={{ display: "block" }} inputMode="tel" placeholder="01xxxxxxxxx" value={wa} onChange={(e) => setWa(e.target.value)} />
+        </div>
+        <button className="btn" onClick={saveWa}>حفظ الرقم</button>
+        <span className="small muted">بيظهر للعملاء على الموقع ولينك المتابعة، وللممرضين في زرار الطوارئ. سيبه فاضي لحد ما يبقى فيه رقم لقريب.</span>
       </div>
     </>
   );

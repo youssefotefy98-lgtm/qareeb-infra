@@ -1,0 +1,66 @@
+# قريب: نسخة احتياطية كل ليلة الساعة 3 الفجر بتوقيت القاهرة
+# - قاعدة البيانات كاملة (pg_dump) + ملفات التخزين (صور الأبواب والتقارير وورق الممرضين)
+# - الملفات متشفرة بـ BACKUP_KEY، وبتتحفظ 14 يوم في volume اسمه qareeb_backups
+# - النسخة دي على نفس السيرفر: بتحمي من غلطة أو مسح بالغلط، مش من ضياع السيرفر نفسه
+name: qareeb-backup
+services:
+  qareeb-backup:
+    container_name: qareeb-backup
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      PGHOST: qareeb-db
+      PGUSER: postgres
+      PGDATABASE: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      BACKUP_KEY: ${BACKUP_KEY}
+      KEEP_DAYS: "14"
+    volumes:
+      - qareeb_backups:/backups
+      - qareeb_storage:/storage:ro
+    networks: [qareeb_internal]
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -u
+        apk add --no-cache openssl tzdata >/dev/null 2>&1 || true
+        run_backup() {
+          ts=$$(TZ=Africa/Cairo date +%Y-%m-%d_%H%M)
+          tmp=/backups/.tmp-$$ts
+          mkdir -p "$$tmp"
+          if pg_dump -Fc -f "$$tmp/db.dump" && tar -C /storage -czf "$$tmp/storage.tgz" . ; then
+            tar -C "$$tmp" -cf - db.dump storage.tgz \
+              | openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:BACKUP_KEY -out "/backups/qareeb-$$ts.tar.enc" \
+              && echo "BACKUP_OK qareeb-$$ts.tar.enc $$(du -h /backups/qareeb-$$ts.tar.enc | cut -f1)"
+          else
+            echo "BACKUP_FAILED $$ts"
+          fi
+          rm -rf "$$tmp"
+          find /backups -name 'qareeb-*.tar.enc' -mtime +$${KEEP_DAYS} -delete
+          ls -1 /backups | grep -c enc | sed 's/^/BACKUPS_KEPT /'
+        }
+        # one right away so we know it works, then every night at 03:00 Cairo
+        run_backup
+        while true; do
+          now=$$(TZ=Africa/Cairo date +%s)
+          target=$$(TZ=Africa/Cairo date -d "$$(TZ=Africa/Cairo date +%Y-%m-%d) 03:00" +%s 2>/dev/null || echo 0)
+          [ "$$target" -le "$$now" ] && target=$$((target + 86400))
+          [ "$$target" -le 86400 ] && target=$$((now + 86400))
+          sleep $$((target - now))
+          run_backup
+        done
+
+volumes:
+  qareeb_backups:
+    name: qareeb_backups
+  qareeb_storage:
+    external: true
+    name: qareeb-supabase_qareeb_storage
+
+networks:
+  qareeb_internal:
+    external: true

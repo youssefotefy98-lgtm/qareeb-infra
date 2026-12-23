@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { dateTime, errorText, money } from "@/lib/format";
 import VisitReport from "@/components/nurse/VisitReport";
+import EmergencyButton from "@/components/nurse/EmergencyButton";
 
 type Visit = {
   visit_id: string; status: string; request_code: number; service: string; service_kind: string;
@@ -54,6 +55,8 @@ export default function NurseVisits() {
   const fileRef = useRef<HTMLInputElement>(null);
   const photoFor = useRef<Visit | null>(null);
   const [reportFor, setReportFor] = useState<Visit | null>(null);
+  const [adminPhone, setAdminPhone] = useState<string | null>(null);
+  useEffect(() => { supabase.rpc("public_contact").then(({ data }: { data: { whatsapp: string | null } | null }) => setAdminPhone(data?.whatsapp || null)); }, [supabase]);
 
   const load = useCallback(async () => {
     const { data } = await supabase.rpc("my_visits", { p_include_recent: true });
@@ -162,6 +165,7 @@ export default function NurseVisits() {
                   {busy === v.visit_id ? "..." : next.label}
                 </button>
               )}
+              {["on_the_way", "arrived", "started"].includes(v.status) && <EmergencyButton visitId={v.visit_id} adminPhone={adminPhone} />}
             </div>
           );
         })}

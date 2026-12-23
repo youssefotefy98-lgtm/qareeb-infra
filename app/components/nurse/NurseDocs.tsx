@@ -1,0 +1,138 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { supabaseBrowser } from "@/lib/supabase/client";
+import { errorText } from "@/lib/format";
+
+type Doc = { id: string; kind: string; file_path: string; uploaded_at: string };
+type Me = { id: string; docs_status: string; docs_note: string | null; license_number: string | null; license_expires_on: string | null };
+
+export const DOC_KINDS: { key: string; label: string; required: boolean }[] = [
+  { key: "syndicate_card", label: "كارنيه النقابة", required: true },
+  { key: "national_id", label: "البطاقة (الوش والضهر)", required: true },
+  { key: "license", label: "ترخيص مزاولة المهنة", required: false },
+  { key: "criminal_record", label: "الفيش والتشبيه", required: false },
+  { key: "photo", label: "صورة شخصية", required: false },
+];
+export const DOCS_STATUS: Record<string, { label: string; chip: string }> = {
+  missing: { label: "ورقك لسه مترفعش", chip: "chip-warning" },
+  pending: { label: "ورقك بيتراجع", chip: "chip-brand" },
+  approved: { label: "ورقك اتراجع ✓", chip: "chip-success" },
+  rejected: { label: "محتاج تعدّل ورقك", chip: "chip-danger" },
+};
+
+/** Paperwork section for the nurse's account page. `compact` = banner for the home screen. */
+export default function NurseDocs({ compact = false }: { compact?: boolean }) {
+  const supabase = supabaseBrowser();
+  const [me, setMe] = useState<Me | null>(null);
+  const [docs, setDocs] = useState<Doc[]>([]);
+  const [lic, setLic] = useState("");
+  const [exp, setExp] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ kind: "danger" | "success"; text: string } | null>(null);
+
+  const load = useCallback(async () => {
+    const { data: { user } } = await supabase.auth.getUser();
+    const { data: n } = await supabase.from("nurses").select("id, docs_status, docs_note, license_number, license_expires_on").eq("profile_id", user?.id).single();
+    setMe(n as Me | null);
+    if (n) {
+      setLic((n as Me).license_number || "");
+      setExp((n as Me).license_expires_on || "");
+      const { data } = await supabase.from("nurse_documents").select("id, kind, file_path, uploaded_at").eq("nurse_id", (n as Me).id).order("uploaded_at");
+      setDocs((data as Doc[]) || []);
+    }
+  }, [supabase]);
+  useEffect(() => { load(); }, [load]);
+
+  if (!me) return null;
+  const st = DOCS_STATUS[me.docs_status] || DOCS_STATUS.missing;
+
+  if (compact) {
+    if (me.docs_status === "approved") return null;
+    return (
+      <a href="/nurse/account#docs" className={"alert " + (me.docs_status === "rejected" ? "alert-danger" : me.docs_status === "pending" ? "alert-info" : "alert-warning")} style={{ display: "block", color: "inherit" }}>
+        <b>{st.label}</b>
+        <div className="small">
+          {me.docs_status === "pending" ? "الإدارة بتراجع ورقك، وأول ما يتقبل هتبدأ توصلك طلبات." :
+           me.docs_status === "rejected" ? (me.docs_note || "افتح حسابي وشوف المطلوب.") :
+           "مش هتوصلك طلبات قبل ما ترفع كارنيه النقابة والبطاقة. اضغط هنا."}
+        </div>
+      </a>
+    );
+  }
+
+  const locked = me.docs_status === "approved";
+  const has = (k: string) => docs.some((d) => d.kind === k);
+
+  async function upload(kind: string, files: FileList | null) {
+    if (!files?.length || !me) return;
+    setBusy(kind); setMsg(null);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      for (const f of Array.from(files).slice(0, 2)) {
+        if (f.size > 8 * 1024 * 1024) throw new Error("الصورة أكبر من 8 ميجا");
+        const ext = (f.name.split(".").pop() || "jpg").toLowerCase();
+        const path = `${user?.id}/${kind}-${Date.now()}-${Math.round(Math.random() * 1e4)}.${ext}`;
+        const up = await supabase.storage.from("nurse-docs").upload(path, f, { contentType: f.type || "image/jpeg" });
+        if (up.error) throw up.error;
+        const ins = await supabase.from("nurse_documents").insert({ nurse_id: me.id, kind, file_path: path });
+        if (ins.error) throw ins.error;
+      }
+      await load();
+    } catch (e) { setMsg({ kind: "danger", text: errorText(e) }); }
+    setBusy(null);
+  }
+
+  async function remove(d: Doc) {
+    setBusy(d.id);
+    await supabase.storage.from("nurse-docs").remove([d.file_path]);
+    await supabase.from("nurse_documents").delete().eq("id", d.id);
+    await load(); setBusy(null);
+  }
+
+  async function submit() {
+    setBusy("submit"); setMsg(null);
+    const { error } = await supabase.rpc("submit_my_docs", { p_license_number: lic, p_license_expires_on: exp || null });
+    setBusy(null);
+    if (error) setMsg({ kind: "danger", text: errorText(error) });
+    else { setMsg({ kind: "success", text: "اتبعت للمراجعة. هنبلغك أول ما يتقبل." }); load(); }
+  }
+
+  return (
+    <div className="m-card stack" id="docs">
+      <div className="row-between"><b>ورقي</b><span className={"chip " + st.chip}>{st.label}</span></div>
+      {me.docs_status === "rejected" && me.docs_note && <div className="alert alert-danger small">ملاحظة الإدارة: {me.docs_note}</div>}
+      {msg && <div className={"alert alert-" + msg.kind + " small"}>{msg.text}</div>}
+      {DOC_KINDS.map((k) => (
+        <div key={k.key} className="row-between" style={{ borderBottom: "1px solid var(--border)", paddingBottom: 8 }}>
+          <div>
+            <div>{k.label} {k.required && <span className="small" style={{ color: "var(--danger)" }}>*</span>}</div>
+            {docs.filter((d) => d.kind === k.key).map((d) => (
+              <div key={d.id} className="small muted">
+                ✓ اترفعت {!locked && <button className="btn btn-ghost btn-sm" disabled={busy === d.id} onClick={() => remove(d)}>امسح</button>}
+              </div>
+            ))}
+          </div>
+          {!locked && (
+            <label className={"btn btn-sm" + (has(k.key) ? "" : " btn-primary")} style={{ cursor: "pointer" }}>
+              {busy === k.key ? "بيرفع..." : has(k.key) ? "ضيف" : "ارفع"}
+              <input type="file" accept="image/*,application/pdf" multiple hidden onChange={(e) => upload(k.key, e.target.files)} />
+            </label>
+          )}
+        </div>
+      ))}
+      <div className="grid-2">
+        <div className="field"><label>رقم ترخيص المزاولة</label>
+          <input className="input ltr" style={{ display: "block" }} value={lic} disabled={locked} onChange={(e) => setLic(e.target.value)} /></div>
+        <div className="field"><label>بينتهي في</label>
+          <input className="input" type="date" value={exp} disabled={locked} onChange={(e) => setExp(e.target.value)} /></div>
+      </div>
+      {!locked && (
+        <button className="btn btn-primary m-btn-main" disabled={busy === "submit" || !has("syndicate_card") || !has("national_id") || !lic.trim()} onClick={submit}>
+          {me.docs_status === "pending" ? "ابعت التعديل للمراجعة" : "ابعت ورقي للمراجعة"}
+        </button>
+      )}
+      <div className="small muted">الصور بتتحفظ في مكان خاص، والإدارة بس اللي بتشوفها.</div>
+    </div>
+  );
+}

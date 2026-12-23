@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { dateTime, errorText, minutesLeft, money } from "@/lib/format";
+import { dateTime, durationText, errorText, minutesLeft, money } from "@/lib/format";
+import NurseDocs from "@/components/nurse/NurseDocs";
 import PushCard from "@/components/nurse/PushCard";
 import WeekStrip from "@/components/nurse/WeekStrip";
 
@@ -73,13 +74,14 @@ export default function NurseHome() {
           <img src="/logo-mark.svg" alt="" width={40} height={40} style={{ background: "#fff", borderRadius: 12, padding: 4 }} />
         </div>
         <div className="m-stats">
-          <div><b>{money(summary?.cycle_earnings ?? 0)}</b><span>مستحقك الدورة دي</span></div>
+          <div><b>{money(summary?.cycle_earnings ?? 0)}</b><span>مستحقك</span></div>
           <div><b>{summary?.cycle_visits ?? 0}</b><span>زيارة خلصت</span></div>
           <div><b>{summary?.points ?? 0}</b><span>نقطة</span></div>
         </div>
       </header>
 
       <div className="m-body">
+        <NurseDocs compact />
         <PushCard />
         <WeekStrip />
         {msg && <div className={"alert alert-" + msg.kind}>{msg.text}</div>}
@@ -109,7 +111,7 @@ export default function NurseHome() {
               </dl>
               <div className="row-between" style={{ marginTop: 10 }}>
                 <div><span className="small muted">مبلغك</span><div className="big">{money(o.amount)}</div></div>
-                {left !== null && <div className="small">رد خلال <span className="countdown">{Math.max(left, 0)} دقيقة</span></div>}
+                {left !== null && <div className="small">رد خلال <span className="countdown">{durationText(left)}</span></div>}
               </div>
               <div className="small muted" style={{ marginTop: 6 }}>العنوان وبيانات المريض بتوصلك بعد ما الإدارة تأكد عليك.</div>
               <div className="m-actions">

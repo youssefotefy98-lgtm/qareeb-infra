@@ -1,12 +1,15 @@
 import { Suspense } from "react";
-import BookingFlow from "@/components/customer/BookingFlow";
+import Landing from "@/components/customer/Landing";
 
-export const metadata = { title: "قريب · تمريض في بيتك", description: "اطلب ممرض لحد البيت في بدر والشروق ومدينتي" };
+export const metadata = {
+  title: "قريب · ممرض لحد بيتك في بدر والشروق ومدينتي",
+  description: "ممرضين مرخصين من النقابة لزيارات الحقن والمحاليل والغيار والكانيولا والقسطرة ومرافقة المرضى في البيت. الحساب بعد الزيارة.",
+};
 
 export default function Home() {
   return (
     <Suspense>
-      <BookingFlow />
+      <Landing />
     </Suspense>
   );
 }
