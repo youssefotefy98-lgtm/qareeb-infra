@@ -1,23 +1,18 @@
 import Link from "next/link";
-import { PKG_GROUPS, pct, type Pkg } from "@/lib/packages";
+import { PKG_GROUPS, pct } from "@/lib/packages";
 import ChatWidget from "@/components/customer/ChatWidget";
-import { money, waLink } from "@/lib/format";
+import ChatButton from "@/components/customer/ChatButton";
+import { waLink } from "@/lib/format";
 import { GENERAL_FAQ, SERVICE_PAGES } from "@/lib/services-content";
-import type { PublicService } from "@/lib/public-data";
+import type { PublicPkg, PublicService, Review, Stats } from "@/lib/public-data";
+import { ADVANTAGES, DISCHARGE, WORRIES } from "@/lib/marketing";
+import { AREAS } from "@/lib/areas";
 import { SITE_URL } from "@/lib/site";
 
-const STANDARDS = [
-  { t: "اختيار صارم للممرضين", d: "ترخيص مزاولة وكارنيه نقابة ساري، وانترفيو واختبار عملي قبل أول زيارة. ومحدش بيستلم طلب قبل ما ورقه يتراجع." },
-  { t: "أقرب ممرض متاح ليك", d: "السيستم بيختار الممرض الأقرب لعنوانك والمتاح في ميعادك، فبيوصل أسرع ومن غير لف." },
-  { t: "متابعة لحد باب البيت", d: "لينك واحد تعرف منه مين جاي، وإمتى اتحرك، وإمتى وصل، وإمتى خلص." },
-  { t: "تقرير لكل زيارة", d: "القياسات والعلاج والملاحظات بتتسجل في ملف المريض بعد كل زيارة، والشيفتات بتتسلّم مكتوب." },
-  { t: "أسعار واضحة", d: "السعر بيظهر قبل ما تأكد، وبتأكد حجزك بعربون بسيط بالإنستاباي أو المحفظة، من غير رسوم مخفية." },
-  { t: "فريق إدارة معاك", d: "فريق قريب بيتابع كل زيارة من أولها لآخرها، والممرض عنده زرار طوارئ بيوصلنا في ثانية." },
-];
 const STEPS = [
-  { t: "اطلب في دقيقتين", d: "من الموقع أو الشات: الخدمة، والعنوان، والميعاد. من غير تسجيل حساب." },
-  { t: "بنبعت لأقرب ممرض", d: "الطلب بيروح لأقرب ممرضين متاحين، وأول ما واحد يأكد بنبلغك مين جاي." },
-  { t: "الزيارة والتقرير", d: "تتابع الممرض لحد بابك، وبعد الزيارة بيتسجل التقرير وتقيّم الخدمة." },
+  { t: "احكيلنا الحالة", d: "من الموقع أو الشات في دقيقتين: الخدمة، والعنوان، والميعاد، وحالة المريض. من غير تسجيل حساب." },
+  { t: "بنراجعها ونبعتلك السعر", d: "مختص بيراجع الحالة ويبعتلك السعر النهائي على واتساب، وبعد موافقتك بتأكد الحجز بعربون بسيط." },
+  { t: "أقرب ممرض مناسب بيجيلك", d: "تعرف مين جاي وتتابعه لحد بابك، وبعد الزيارة بيوصلك التقرير وتقيّم الخدمة." },
 ];
 const WHEN = [
   "بعد الخروج من المستشفى والمريض محتاج حقن أو محاليل أو غيار",
@@ -28,19 +23,20 @@ const WHEN = [
   "متابعة بعد عملية كبيرة بشيفت 12 أو 24 ساعة",
 ];
 
-export default function Landing({ services, whatsapp, refCode, packages = [] }: { services: PublicService[]; whatsapp: string | null; refCode?: string | null; packages?: Pkg[] }) {
+// real numbers are shown only once they say something (a launch-week "12 visits" hurts more than it helps)
+const SHOW_STATS_FROM = 100;
+const SHOW_REVIEWS_FROM = 3;
+
+export default function Landing({ services, whatsapp, refCode, packages = [], reviews = [], stats = null }: {
+  services: PublicService[]; whatsapp: string | null; refCode?: string | null; packages?: PublicPkg[]; reviews?: Review[]; stats?: Stats | null;
+}) {
   const book = (extra = "") => {
     const q = [refCode ? `ref=${encodeURIComponent(refCode)}` : "", extra].filter(Boolean).join("&");
     return `/book${q ? `?${q}` : ""}`;
   };
-  const pages = SERVICE_PAGES.map((p) => {
-    const list = services.filter((s) => p.match(s.name_ar));
-    const prices = list.map((s) => s.price).filter((x): x is number => x != null && x > 0);
-    return { ...p, list, from: prices.length ? Math.min(...prices) : null };
-  });
+  const pages = SERVICE_PAGES.map((p) => ({ ...p, list: services.filter((s) => p.match(s.name_ar)) }));
   const shown = pages.some((p) => p.list.length) ? pages.filter((p) => p.list.length) : pages;
-  const quickPrices = services.filter((s) => s.kind === "quick" && s.price).map((s) => s.price!);
-  const minQuick = quickPrices.length ? Math.min(...quickPrices) : null;
+  const showStats = !!stats && stats.visits >= SHOW_STATS_FROM;
   const waHref = waLink(whatsapp, "السلام عليكم، عايز أستفسر عن خدمة تمريض في البيت");
 
   const jsonLd = [
@@ -48,13 +44,13 @@ export default function Landing({ services, whatsapp, refCode, packages = [] }: 
       "@context": "https://schema.org", "@type": ["MedicalBusiness", "LocalBusiness"], "@id": `${SITE_URL}/#org`,
       name: "قريب", alternateName: "Qareeb Home Nursing", url: SITE_URL, logo: `${SITE_URL}/icon.svg`, image: `${SITE_URL}/icon.svg`,
       description: "خدمة تمريض منزلي: ممرضين مرخصين لحقن ومحاليل، غيار جروح، تركيب كانيولا وقسطرة، مساعد تمريض، ورعاية مسنين وشيفتات تمريض 12 و24 ساعة في البيت.",
-      medicalSpecialty: "Nursing", priceRange: "EGP", currenciesAccepted: "EGP", paymentAccepted: "Cash, InstaPay",
+      medicalSpecialty: "Nursing", currenciesAccepted: "EGP", paymentAccepted: "Cash, InstaPay",
       areaServed: [{ "@type": "City", name: "القاهرة" }, { "@type": "City", name: "الجيزة" }],
       ...(whatsapp ? { telephone: whatsapp } : {}),
       hasOfferCatalog: {
         "@type": "OfferCatalog", name: "خدمات التمريض المنزلي",
-        itemListElement: services.filter((s) => s.price).map((s) => ({
-          "@type": "Offer", price: s.price, priceCurrency: "EGP",
+        itemListElement: services.map((s) => ({
+          "@type": "Offer",
           itemOffered: { "@type": "Service", name: s.name_ar, url: `${SITE_URL}/services/${SERVICE_PAGES.find((p) => p.match(s.name_ar))?.slug ?? ""}` },
         })),
       },
@@ -79,32 +75,56 @@ export default function Landing({ services, whatsapp, refCode, packages = [] }: 
             </div>
           </nav>
           <h1>رعاية تمريضية في بيتك<br />بمعايير احترافية</h1>
-          <p className="lp-lead">ممرضين مرخصين ومتراجعين بيجولك البيت: حقن ومحاليل، غيار جروح، كانيولا وقسطرة، ومرافقة المرضى وكبار السن. بتحجز في دقيقتين، وتأكده بعربون بسيط، وتتابع الممرض لحد بابك.</p>
+          <p className="lp-lead">ممرضين مرخصين ومتراجعين بيجولك البيت: حقن ومحاليل، غيار جروح، كانيولا وقسطرة، ورعاية مركزة، ومرافقة المرضى وكبار السن. بتحجز في دقيقتين، وتتابع الممرض لحد بابك، وتقرير بعد كل زيارة.</p>
           <div className="lp-cta">
             <Link href={book()} className="btn btn-primary lp-big">اطلب ممرض دلوقتي</Link>
-            <Link href="#services" className="btn lp-big lp-ghost">الخدمات والأسعار</Link>
+            <ChatButton className="btn lp-big lp-ghost" text="عايز أعرف السعر">اعرف السعر في الشات</ChatButton>
           </div>
-          {minQuick && <div className="lp-hint">الزيارة تبدأ من {money(minQuick)} · تأكيد الحجز بعربون</div>}
+          <div className="lp-hint">السعر على حسب حالة المريض · مراجعة الحالة مجاناً قبل أي دفع</div>
         </div>
       </header>
 
-      <section className="lp-wrap lp-section" aria-label="معايير قريب">
+      <section className="lp-wrap lp-section" aria-label="ليه قريب">
         <div className="lp-grid3">
-          {STANDARDS.map((x) => <div key={x.t} className="lp-card"><b>{x.t}</b><p>{x.d}</p></div>)}
+          {ADVANTAGES.map((x) => <div key={x.t} className="lp-card"><span className="lp-icon" aria-hidden>{x.icon}</span><b>{x.t}</b><p>{x.d}</p></div>)}
         </div>
       </section>
 
+      {showStats && (
+        <section className="lp-wrap lp-section" aria-label="قريب بالأرقام">
+          <div className="lp-stats">
+            <div><b>{stats!.visits.toLocaleString("en-US")}</b><span>زيارة خلصت</span></div>
+            {stats!.ratings >= 10 && stats!.rating && <div><b>{stats!.rating} ★</b><span>متوسط تقييم العملاء</span></div>}
+            <div><b>{stats!.nurses}</b><span>ممرض ومساعد متراجعين</span></div>
+          </div>
+        </section>
+      )}
+
       <section className="lp-wrap lp-section" id="services">
         <h2>خدمات التمريض المنزلي</h2>
-        <p className="muted">كل خدمة بسعر ثابت بيظهر قبل ما تأكد الطلب.</p>
+        <p className="muted">اختار الخدمة واعرف بتشمل إيه، ومناسبة لمين، وتجهّز إيه قبل الزيارة.</p>
         <div className="lp-svc">
           {shown.map((p) => (
             <Link key={p.slug} href={`/services/${p.slug}`} className="lp-svc-card">
               <b>{p.title}</b>
               <p>{p.summary}</p>
-              <span className="lp-price">{p.from ? `يبدأ من ${money(p.from)}` : "اعرف التفاصيل"} ←</span>
+              <span className="lp-price">اعرف التفاصيل ←</span>
             </Link>
           ))}
+        </div>
+      </section>
+
+      <section className="lp-wrap lp-section" id="after-hospital">
+        <div className="lp-discharge">
+          <div>
+            <span className="pk-save" style={{ alignSelf: "flex-start" }}>خارج من المستشفى؟</span>
+            <h2>من أول يوم في البيت، الرعاية مكمّلة</h2>
+            <p className="muted">ابعتلنا تقرير الخروج، وإحنا نرتب الممرض المناسب لخطة الطبيب قبل ما توصلوا.</p>
+            <Link href="/after-hospital" className="btn btn-primary">إزاي بنرتبها ←</Link>
+          </div>
+          <ol className="lp-steps lp-steps-sm">
+            {DISCHARGE.slice(0, 3).map((x, i) => <li key={x.t}><span className="lp-num">{i + 1}</span><div><b>{x.t}</b><p>{x.d}</p></div></li>)}
+          </ol>
         </div>
       </section>
 
@@ -116,13 +136,12 @@ export default function Landing({ services, whatsapp, refCode, packages = [] }: 
             {PKG_GROUPS.filter((g) => packages.some((p) => p.grp === g.key)).map((g) => {
               const items = packages.filter((p) => p.grp === g.key);
               const best = Math.max(...items.map((p) => p.discount));
-              const from = Math.min(...items.map((p) => p.unit_price));
               return (
                 <Link key={g.key} href={`/packages${refCode ? `?ref=${encodeURIComponent(refCode)}` : ""}#${g.key}`} className="lp-svc-card">
                   <span className="pk-save" style={{ alignSelf: "flex-start" }}>خصم لحد {pct(best)}</span>
                   <b>{g.title}</b>
                   <p>{g.sub}</p>
-                  <span className="lp-price">من {money(from)} {items.every((p) => p.kind === "quick") ? "للجلسة" : "لليوم"} ←</span>
+                  <span className="lp-price">شوف الباقات ←</span>
                 </Link>
               );
             })}
@@ -138,9 +157,40 @@ export default function Landing({ services, whatsapp, refCode, packages = [] }: 
       </section>
 
       <section className="lp-wrap lp-section">
+        <h2>قبل ما تدخّل حد غريب بيتك</h2>
+        <p className="muted">الأسئلة اللي في بال كل عيلة، وإجابتها بالظبط.</p>
+        <div className="lp-faq">
+          {WORRIES.map((f, i) => <details key={f.q} className="lp-q" open={i === 0}><summary>{f.q}</summary><p>{f.a}</p></details>)}
+        </div>
+      </section>
+
+      {reviews.length >= SHOW_REVIEWS_FROM && (
+        <section className="lp-wrap lp-section" id="reviews">
+          <h2>قالوا عن قريب</h2>
+          <p className="muted">تقييمات حقيقية من عملاء بعد زياراتهم.</p>
+          <div className="lp-reviews">
+            {reviews.map((r, i) => (
+              <figure key={i} className="lp-review">
+                <div className="lp-stars" aria-label={`${r.stars} من 5`}>{"★".repeat(r.stars)}<span>{"★".repeat(5 - r.stars)}</span></div>
+                <blockquote>{r.comment}</blockquote>
+                <figcaption>{r.name}{r.area ? ` · ${r.area}` : ""} · <span className="muted">{r.service}</span></figcaption>
+              </figure>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section className="lp-wrap lp-section">
         <h2>إمتى تحتاج ممرض في البيت؟</h2>
         <ul className="lp-when">{WHEN.map((w) => <li key={w}>{w}</li>)}</ul>
         <p className="muted small">قريب مش خدمة طوارئ. لو المريض في خطر كلم الإسعاف 123 فوراً.</p>
+      </section>
+
+      <section className="lp-wrap lp-section" id="areas">
+        <h2>بنغطي القاهرة والجيزة</h2>
+        <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
+          {AREAS.map((a) => <Link key={a.slug} href={`/areas/${a.slug}`} className="chip" style={{ padding: "8px 12px" }}>{a.name}</Link>)}
+        </div>
       </section>
 
       <section className="lp-wrap lp-section">
@@ -154,7 +204,7 @@ export default function Landing({ services, whatsapp, refCode, packages = [] }: 
 
       <section className="lp-wrap lp-section">
         <div className="lp-band">
-          <div><b>محتاج ممرض النهارده؟</b><p>اطلب دلوقتي، وأقرب ممرض متاح هيأكد معاك.</p></div>
+          <div><b>محتاج ممرض النهارده؟</b><p>احكيلنا الحالة، وهنبعتلك السعر وأقرب ممرض مناسب.</p></div>
           <Link href={book()} className="btn btn-primary lp-big">اطلب ممرض</Link>
         </div>
       </section>
@@ -163,7 +213,7 @@ export default function Landing({ services, whatsapp, refCode, packages = [] }: 
         <div className="lp-wrap lp-foot-grid">
           <div><b>قريب</b><p className="small">رعاية تمريضية منزلية بممرضين مرخصين.</p></div>
           <div><b className="small">الخدمات</b>{shown.map((p) => <Link key={p.slug} href={`/services/${p.slug}`}>{p.title}</Link>)}</div>
-          <div><b className="small">قريب</b><Link href="/book">اطلب ممرض</Link><Link href="/packages">الباقات</Link><Link href="/join">اشتغل معانا</Link><Link href="/terms">الشروط</Link><Link href="/privacy">الخصوصية</Link><Link href="/login">دخول فريق قريب</Link></div>
+          <div><b className="small">قريب</b><Link href="/book">اطلب ممرض</Link><Link href="/packages">الباقات</Link><Link href="/after-hospital">خارج من المستشفى</Link><Link href="/#areas">المناطق</Link><Link href="/join">اشتغل معانا</Link><Link href="/terms">الشروط</Link><Link href="/privacy">الخصوصية</Link><Link href="/login">دخول فريق قريب</Link></div>
         </div>
         <div className="lp-wrap small" style={{ marginTop: 14 }}>© قريب {new Date().getFullYear()}</div>
       </footer>

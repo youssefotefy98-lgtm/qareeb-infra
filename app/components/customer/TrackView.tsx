@@ -15,6 +15,7 @@ type Track = {
   payment: Payment;
   package: string | null; sessions: number; every_days: number; unit_price: number | null; sessions_done: number; next_session: string | null;
   can_cancel: boolean; cancel_quote: Quote | null; cancelled_by: string | null; refund_due: number; refunded: number;
+  price_confirmed?: boolean; price_note?: string | null;
 };
 
 export default function TrackView({ token }: { token: string }) {
@@ -44,9 +45,12 @@ export default function TrackView({ token }: { token: string }) {
 
   const female = t.nurse?.gender === "female";
   const who = t.nurse ? `${female ? "الممرضة" : "الممرض"} ${t.nurse.name}` : "الممرض";
+  // the price depends on the case: until management sets it, nothing is due and no amount is shown
+  const reviewing = t.price_confirmed === false && t.status !== "cancelled";
   const STEPS = [
     { key: "received", label: "استلمنا طلبك", done: true, at: null as string | null },
-    ...(t.payment?.required && Number(t.payment.deposit_due) > 0 && t.payment.status !== "waived"
+    { key: "price", label: reviewing ? "بنراجع الحالة ونحدد السعر" : "السعر النهائي اتحدد ✓", done: !reviewing, at: null as string | null },
+    ...(!reviewing && t.payment?.required && Number(t.payment.deposit_due) > 0 && t.payment.status !== "waived"
       ? [{ key: "paid", label: Number(t.payment.deposit_left) > 0 ? `مستنيين ${Number(t.sessions) > 1 ? "دفع أول أسبوع" : "العربون"} (${money(t.payment.deposit_left)})` : `${Number(t.sessions) > 1 ? "أول أسبوع اتدفع" : "العربون وصل"} ✓`, done: Number(t.payment.deposit_left) <= 0, at: null as string | null }]
       : []),
     { key: "admin_confirmed", label: t.nurse ? `${who} هي اللي جاية` : "بنختارلك أقرب ممرض", done: !!t.steps.admin_confirmed, at: t.steps.admin_confirmed },
@@ -54,10 +58,11 @@ export default function TrackView({ token }: { token: string }) {
     { key: "arrived", label: "وصل", done: !!t.steps.arrived, at: t.steps.arrived },
     { key: "completed", label: "الزيارة خلصت", done: !!t.steps.completed, at: t.steps.completed },
   ];
-  if (!female && t.nurse) STEPS[1].label = `${who} هو اللي جاي`;
+  const confirmStep = STEPS.find((x) => x.key === "admin_confirmed");
+  if (!female && t.nurse && confirmStep) confirmStep.label = `${who} هو اللي جاي`;
   const cancelled = t.status === "cancelled";
   // the deposit is what the customer must do now, so it goes first
-  const depositFirst = !cancelled && !!t.payment?.required && Number(t.payment.deposit_left) > 0 && t.payment.status !== "waived";
+  const depositFirst = !cancelled && !reviewing && !!t.payment?.required && Number(t.payment.deposit_left) > 0 && t.payment.status !== "waived";
 
   async function rate() {
     setMsg(null);
@@ -119,15 +124,23 @@ export default function TrackView({ token }: { token: string }) {
           <div className="m-card small">⭐ تقييم {who}: {t.nurse.rating} من 5</div>
         )}
 
+        {reviewing ? (
+          <div className="m-card">
+            <b>بنراجع حالة المريض</b>
+            <p className="small" style={{ margin: "6px 0 0", lineHeight: 1.8 }}>مختص من قريب بيراجع الحالة دلوقتي، والسعر النهائي هيوصلك على واتساب خلال دقايق. مش مطلوب منك أي دفع قبل كده.</p>
+          </div>
+        ) : (
         <div className="m-card">
+          {t.price_note && <div className="small muted" style={{ marginBottom: 6 }}>{t.price_note}</div>}
           {Number(t.discount) > 0 && <div className="price-row"><span>السعر</span><span>{money(t.list_price)}</span></div>}
           {Number(t.discount) > 0 && <div className="price-row" style={{ color: "var(--success)" }}><span>خصم</span><span>-{money(t.discount)}</span></div>}
           <div className="price-row total" style={{ borderTop: 0, marginTop: 0 }}><span>الحساب</span><span>{money(t.total)}</span></div>
           {Number(t.payment?.paid) > 0 && <div className="price-row" style={{ color: "var(--success)" }}><span>اتدفع</span><span>{money(t.payment.paid)}</span></div>}
           {Number(t.payment?.paid) > 0 && Number(t.payment.left) > 0 && <div className="price-row"><span>الباقي</span><span>{money(t.payment.left)}</span></div>}
         </div>
+        )}
 
-        {t.payment && !depositFirst && <PaymentCard token={token} code={t.code} p={t.payment} requestStatus={t.status} onDone={load} sessions={Number(t.sessions) || 1} />}
+        {t.payment && !depositFirst && !reviewing && <PaymentCard token={token} code={t.code} p={t.payment} requestStatus={t.status} onDone={load} sessions={Number(t.sessions) || 1} />}
 
         {!cancelled && t.status !== "completed" && (
           <div className="m-card">

@@ -1,4 +1,5 @@
 import "server-only";
+import { errorText } from "@/lib/format";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { SITE_URL } from "@/lib/site";
 
@@ -34,8 +35,10 @@ type PayInfo = { required: boolean; deposit_due: number; deposit_left: number; l
 /** How much to transfer now and where; null when nothing is due before the visit */
 export async function paymentText(token: string, code: number, channel: string): Promise<string | null> {
   const { data } = await supabaseAdmin().rpc("public_track", { p_token: token });
-  const t = data as { payment?: PayInfo; sessions?: number } | null;
+  const t = data as { payment?: PayInfo; sessions?: number; price_confirmed?: boolean } | null;
   const p = t?.payment;
+  // the final price is set by management after reviewing the case; nothing is asked for before that
+  if (t?.price_confirmed === false) return null;
   if (!p || !p.required || Number(p.deposit_left) <= 0 || p.status === "waived") return null;
   const what = Number(t?.sessions) > 1 ? (Number(p.deposit_left) >= Number(p.left) ? "قيمة الباقة" : "أول أسبوع من الباقة")
     : Number(p.deposit_left) >= Number(p.left) ? "المبلغ" : "العربون";
@@ -103,7 +106,8 @@ async function packagesFor(serviceId?: number) {
   const { data } = await supabaseAdmin().rpc("public_packages", {});
   return ((data || []) as BotPkg[]).filter((p) => p.service_id === serviceId);
 }
-const pkgLabel = (p: BotPkg) => `${p.name_ar} — ${Number(p.total).toLocaleString("en-US")} ج (وفّر ${Math.round(Number(p.discount) * 100)}%)`;
+// prices in the chat are estimates: the final price depends on the case
+const pkgLabel = (p: BotPkg) => `${p.name_ar} — حوالي ${Number(p.total).toLocaleString("en-US")} ج (وفّر ${Math.round(Number(p.discount) * 100)}%)`;
 
 async function zones() {
   const { data } = await supabaseAdmin().from("zones").select("id, name_ar").eq("active", true).order("id");
@@ -125,7 +129,7 @@ async function prompt(step: string, d: Data, channel: string): Promise<BotReply>
       const pk = await packagesFor(d.service_id);
       const { data } = await supabaseAdmin().rpc("public_quote", { p_service: d.service_id, p_zone: d.zone_id ?? null, p_urgent: false });
       const one = Number((data as { price: number }[] | null)?.[0]?.price ?? 0);
-      return { messages: [`محتاجها مرة واحدة ولا كذا يوم؟ الباقات أوفر.`], options: [`مرة واحدة — ${one.toLocaleString("en-US")} ج`, ...pk.map(pkgLabel)] };
+      return { messages: [`محتاجها مرة واحدة ولا كذا يوم؟ الباقات أوفر.`, "الأسعار دي مبدئية، والسعر النهائي بيتحدد على حسب حالة المريض."], options: [`مرة واحدة — من ${one.toLocaleString("en-US")} ج`, ...pk.map(pkgLabel)] };
     }
     case "zone": return { messages: ["المريض في أنهي محافظة؟"], options: (await zones()).map((z) => z.name_ar) };
     case "district": return { messages: ["في أنهي حي أو منطقة؟ (مثلاً: مدينة نصر، المعادي، الدقي)"] };
@@ -162,8 +166,9 @@ async function prompt(step: string, d: Data, channel: string): Promise<BotReply>
           d.note ? `• ملاحظة: ${d.note}` : "",
           "",
           d.package_id
-            ? `الباقة كاملة: ${price.toLocaleString("en-US")} ج، وبتدفع أول أسبوع بس (${first.toLocaleString("en-US")} ج) عشان الحجز يتأكد.`
-            : `الحساب: ${price.toLocaleString("en-US")} ج${urgent ? " (طلب عاجل)" : ""}، والحجز بيتأكد بعربون بالإنستاباي أو المحفظة.`,
+            ? `السعر المبدئي للباقة: حوالي ${price.toLocaleString("en-US")} ج (أول أسبوع حوالي ${first.toLocaleString("en-US")} ج).`
+            : `السعر المبدئي: من ${price.toLocaleString("en-US")} ج${urgent ? " (طلب عاجل)" : ""}.`,
+          "السعر النهائي بيتحدد بعد ما مختص يراجع حالة المريض، وهيوصلك على واتساب قبل أي دفع.",
           `بتأكيدك انت موافق على الشروط وسياسة الخصوصية: ${SITE_URL}/terms`,
         ].filter((x) => x !== "").join("\n")],
         options: ["أكّد الطلب", "ابدأ من الأول"],
@@ -309,7 +314,7 @@ export async function botTurn(sessionId: string, channel: "web" | "whatsapp", te
         p_district: d.district ?? null, p_lat: d.lat ?? null, p_lng: d.lng ?? null, p_source: channel === "whatsapp" ? "whatsapp" : "bot",
         p_package: d.package_id ?? null,
       });
-      if (error) return again(`ماقدرناش نسجل الطلب: ${error.message}`);
+      if (error) return again(`ماقدرناش نسجل الطلب: ${errorText(error)}`);
       const res = data as { code: number; token: string };
       s.data.code = res.code; s.data.token = res.token;
       await save("done");
@@ -317,8 +322,8 @@ export async function botTurn(sessionId: string, channel: "web" | "whatsapp", te
       return {
         messages: [
           `✅ طلبك اتسجل برقم #${res.code}`,
-          "بنكلم أقرب ممرض متاح دلوقتي، وأول ما يتأكد هتعرف مين جاي.",
-          ...(pay ? [pay] : []),
+          ...(pay ? ["بنكلم أقرب ممرض متاح دلوقتي، وأول ما يتأكد هتعرف مين جاي.", pay]
+            : ["هنراجع حالة المريض ونبعتلك السعر النهائي على واتساب خلال دقايق، وبعدها تأكد الحجز."]),
           `تابع طلبك من هنا: ${SITE_URL}/t/${res.token}`,
           "جهّز الروشتة والأدوية أو المحاليل المطلوبة. ولو حالة المريض اتدهورت فجأة كلم الإسعاف 123.",
         ],

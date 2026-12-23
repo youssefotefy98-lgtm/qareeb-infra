@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { money } from "@/lib/format";
-import { cadence, pct, type Pkg } from "@/lib/packages";
+import { cadence, pct } from "@/lib/packages";
+import type { PublicPkg } from "@/lib/public-data";
 
-/** Package offer cards (server-rendered, so prices sit in the HTML search engines read) */
-export default function PackageCards({ list, refCode }: { list: Pkg[]; refCode?: string | null }) {
+/** Package offer cards for public pages: what the package covers and its discount, never the amount */
+export default function PackageCards({ list, refCode }: { list: PublicPkg[]; refCode?: string | null }) {
   return (
     <div className="pk-grid">
       {list.map((p) => (
@@ -14,11 +14,7 @@ export default function PackageCards({ list, refCode }: { list: Pkg[]; refCode?:
           </div>
           <b className="pk-name">{p.name_ar}</b>
           {p.blurb && <p>{p.blurb}</p>}
-          <div className="pk-price">
-            <span className="pk-total">{money(p.total)}</span>
-            <s className="small muted">{money(p.list_total)}</s>
-          </div>
-          <div className="small muted">{money(p.unit_price)} {p.kind === "quick" ? "للجلسة" : "لليوم"} بدل {money(p.single_price)} · بتدفع أول أسبوع {money(p.first_payment)}</div>
+          <div className="small muted">خصم {pct(p.discount)} عن الجلسات المنفصلة · بتدفع أسبوع بأسبوع</div>
           <span className="lp-price">احجز الباقة ←</span>
         </Link>
       ))}

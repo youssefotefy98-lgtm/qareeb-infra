@@ -2,12 +2,14 @@
 \set admin '00000000-0000-0000-0000-00000000000d'
 \set hoda '00000000-0000-0000-0000-0000000000b3'
 select t.anon();
--- the price list
+-- the price list (management only: visitors never see prices)
+select t.login('00000000-0000-0000-0000-00000000000d');
 select t.eq((select count(*)::int from public_packages(null)), 18, '18 باقة معروضة');
 select t.ok((select bool_and(unit_price = round(single_price * (1 - discount), 2)) from public_packages(null)), 'سعر الجلسة في كل باقة = السعر العادي بعد الخصم');
 select t.ok((select bool_and(total = unit_price * sessions) from public_packages(null)), 'إجمالي كل باقة = سعر الجلسة × عدد الجلسات');
 select t.ok((select bool_and(discount > 0 and discount <= 0.25) from public_packages(null)), 'كل الخصومات بين 1% و 25%');
 select t.eq((select first_payment from public_packages(null) where slug='wound-6'), (select unit_price * 4 from public_packages(null) where slug='wound-6'), 'جروح 6 جلسات كل يومين: أول دفعة = أول أسبوع (4 جلسات)');
+select t.anon();
 -- promo codes do not stack on a package
 select t.throws($$select public_book('هالة','01077776666','الحاج سيد',80::smallint,'male','شارع الهرم',(select id from zones where name_ar='الجيزة'),10::smallint,now()+interval '1 day',false,null,null,null,'WELCOME50',null,true,'الهرم',30.04,31.23,null,(select id from packages where slug='aide-visits-week'))$$, 'كود|promo|خصم', 'كود الخصم مايتجمعش مع الباقة');
 -- book a week of aide visits

@@ -1,29 +1,37 @@
 import { publicCatalog, publicPackages } from "@/lib/public-data";
 import { GENERAL_FAQ, SERVICE_PAGES } from "@/lib/services-content";
 import { SITE_URL } from "@/lib/site";
+import { AREAS } from "@/lib/areas";
 
 export const dynamic = "force-dynamic";
 
-/** A plain summary for AI assistants (llms.txt convention), built from the live prices */
+/** A plain summary for AI assistants (llms.txt convention). No prices: they depend on the case. */
 export async function GET() {
   const [{ services }, packages] = await Promise.all([publicCatalog(), publicPackages()]);
   const lines = [
     "# قريب (Qareeb) - تمريض منزلي",
     "",
-    "> قريب خدمة تمريض منزلي في القاهرة والجيزة. ممرضين مرخصين من نقابة التمريض بيجوا البيت للحقن والمحاليل وغيار الجروح وتركيب الكانيولا والقسطرة، ومساعدين تمريض، ورعاية مسنين وشيفتات تمريض 12 و24 ساعة، ورعاية مركزة ICU في البيت، وباقات أسبوعية وشهرية بخصم. الحجز أونلاين من غير حساب، والحجز بيتأكد بعربون بإنستاباي أو محفظة إلكترونية والباقي بعد الزيارة؛ الشيفتات والرعاية بتتدفع مقدماً.",
+    "> قريب خدمة تمريض منزلي في القاهرة والجيزة. ممرضين مرخصين من نقابة التمريض بيجوا البيت للحقن والمحاليل وغيار الجروح وتركيب الكانيولا والقسطرة، ومساعدين تمريض، ورعاية مسنين وشيفتات تمريض 12 و24 ساعة، ورعاية مركزة ICU في البيت، وباقات أسبوعية وشهرية بخصم. الحجز أونلاين أو من الشات من غير حساب. السعر بيتحدد على حسب حالة المريض: الشات بيدي سعر مبدئي، ومختص بيراجع الحالة ويبعت السعر النهائي على واتساب قبل أي دفع.",
     "",
     "## الحجز",
     `- احجز من الموقع: ${SITE_URL}/book`,
     "- الطلب بيتبعت لأقرب ممرضين متاحين، وفريق الإدارة بيأكد الممرض، والعميل بيتابع من لينك متابعة.",
     "- قريب مش خدمة طوارئ: في الحالات الخطيرة كلم الإسعاف 123.",
     "",
-    "## الخدمات والأسعار (جنيه مصري، الطلب العادي)",
-    ...services.filter((s) => s.price).map((s) => `- ${s.name_ar}: ${s.price} جنيه`),
+    "## الخدمات",
+    ...services.map((s) => `- ${s.name_ar}`),
+    "- السعر على حسب حالة المريض؛ اعرفه من الشات على الموقع أو واتساب.",
     "",
-    "## الباقات (السعر الكلي بالجنيه)",
+    "## الباقات",
     `- كل الباقات: ${SITE_URL}/packages`,
-    ...packages.map((p) => `- ${p.name_ar}: ${p.total} جنيه بدل ${p.list_total} (خصم ${Math.round(p.discount * 100)}%، ${p.unit_price} جنيه ${p.kind === "quick" ? "للجلسة" : "لليوم"})`),
-    "- الباقة بتتدفع أسبوع بأسبوع، وأول أسبوع مقدماً عشان الحجز يتأكد.",
+    ...packages.map((p) => `- ${p.name_ar}: ${p.sessions} ${p.kind === "quick" ? "جلسة" : "يوم"} بخصم ${Math.round(p.discount * 100)}% عن الجلسات المنفصلة`),
+    "- الباقة بتتدفع أسبوع بأسبوع.",
+    "",
+    "## خارج من المستشفى",
+    `- [رعاية بعد الخروج من المستشفى](${SITE_URL}/after-hospital): ممرض أو مساعد تمريض أو رعاية مركزة في البيت بخطة الطبيب، من أول يوم.`,
+    "",
+    "## المناطق",
+    ...AREAS.map((a) => `- [تمريض منزلي في ${a.name}](${SITE_URL}/areas/${a.slug})`),
     "",
     "## صفحات الخدمات",
     ...SERVICE_PAGES.map((p) => `- [${p.title}](${SITE_URL}/services/${p.slug}): ${p.summary}`),

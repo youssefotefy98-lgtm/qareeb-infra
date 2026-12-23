@@ -4,6 +4,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { SITE_URL } from "@/lib/site";
 import { saveReceipt } from "@/lib/receipts";
 import { hiringTurn } from "@/lib/hiring-bot";
+import { errorText } from "@/lib/format";
 
 /**
  * POST { channel: "web" | "whatsapp", session: string, text: string, lat?, lng?, phone? }
@@ -80,6 +81,6 @@ async function whatsappReceipt(phone: string, base64: string, mime: string): Pro
     p_token: r.token, p_amount: guess, p_method: "instapay", p_reference: "صورة على واتساب",
     p_receipt: saved.path, p_source: "whatsapp",
   });
-  if (error) { await db.storage.from("payment-receipts").remove([saved.path]); return error.message; }
+  if (error) { await db.storage.from("payment-receipts").remove([saved.path]); return errorText(error); }
   return `✅ استلمنا صورة التحويل لطلب #${r.code}. هنراجعها ونأكدلك هنا خلال دقايق.`;
 }

@@ -37,7 +37,22 @@ export default function ChatWidget({ startOpen = false, mode = "booking" }: { st
     setBusy(false);
   }
 
-  useEffect(() => { if (open && msgs.length === 0) send("ابدأ", false); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  // other buttons on the page open the chat, optionally with a first question ("عايز أعرف سعر غيار الجروح")
+  const pending = useRef<string | null>(null);
+  useEffect(() => {
+    const onOpen = (e: Event) => { pending.current = (e as CustomEvent<{ text?: string }>).detail?.text || null; setOpen(true); };
+    window.addEventListener("qareeb:chat", onOpen);
+    if (window.location.hash === "#chat") setOpen(true);
+    return () => window.removeEventListener("qareeb:chat", onOpen);
+  }, []);
+  useEffect(() => {
+    if (!open) return;
+    (async () => {
+      if (msgs.length === 0) await send("ابدأ", false);
+      const t = pending.current; pending.current = null;
+      if (t) await send(t);
+    })();
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth" }); }, [msgs, options]);
 
   const linkify = (t: string) => t.split(/(https?:\/\/\S+)/g).map((p, i) => (/^https?:\/\//.test(p) ? <a key={i} href={p} target="_blank" rel="noreferrer">{p.includes("/t/") ? "لينك متابعة طلبك" : p.includes("/join/") ? "لينك تقديمك" : p.endsWith("/join") ? "صفحة التقديم" : p}</a> : p));

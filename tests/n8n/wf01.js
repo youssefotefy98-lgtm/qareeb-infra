@@ -37,7 +37,8 @@ if (price.total != null) {
     line += '\n🏷️ ' + (reasons[price.discount_reason] || 'خصم') + (price.promo_code ? ' ' + price.promo_code : '') + ': -' + price.discount + ' ج (السعر الأصلي ' + price.list + ' ج)';
   }
   lines.push(line);
-  if (needDeposit) lines.push('💳 ' + (Number(r.sessions) > 1 ? (deposit >= Number(price.total) ? 'الباقة مقدماً' : 'أول أسبوع مقدماً') : deposit >= Number(price.total) ? 'مطلوب مقدماً' : 'العربون') + ': ' + deposit + ' ج (ماتأكدش الحركة قبل ما يوصل)');
+  if (r.price_confirmed === false) lines.push('🔍 ده سعر مبدئي من الجدول. راجع الحالة وحدد السعر النهائي من لوحة الإدارة (الطلب ← السعر النهائي)، والعميل هيوصله تلقائياً.');
+  else if (needDeposit) lines.push('💳 ' + (Number(r.sessions) > 1 ? (deposit >= Number(price.total) ? 'الباقة مقدماً' : 'أول أسبوع مقدماً') : deposit >= Number(price.total) ? 'مطلوب مقدماً' : 'العربون') + ': ' + deposit + ' ج (ماتأكدش الحركة قبل ما يوصل)');
 } else {
   lines.push('السعر: لسه متحسبش (راجع جدول الأسعار)');
 }
@@ -70,13 +71,19 @@ const out = String(cfg.adminWhatsapp || '').split(',').map((x) => x.trim()).filt
 // (bot and WhatsApp bookings already got them in the chat)
 if (cfg.notifyCustomers && ['website', 'partner', 'admin', 'phone'].includes(r.source) && wa(c.phone)) {
   const L = ['أهلاً ' + (c.name || '') + ' 👋', 'استلمنا طلبك #' + r.code + ' (' + (r.package || r.service || '') + (Number(r.sessions) > 1 ? '، أول يوم ' : ' - ') + (r.scheduled_at || '') + ').'];
-  if (needDeposit) {
+  if (r.price_confirmed === false) {
+    // the price depends on the case: management reviews it and the final price comes in the next message
+    L.push('', 'هنراجع حالة المريض ونبعتلك السعر النهائي هنا خلال دقايق، وبعدها تأكد الحجز.');
+  } else if (needDeposit) {
     L.push('');
-    L.push('💳 عشان الحجز يتأكد والممرض يتحرك، حوّل ' + (Number(r.sessions) > 1 ? (deposit >= Number(price.total) ? 'قيمة الباقة ' : 'أول أسبوع ') : deposit >= Number(price.total) ? 'المبلغ ' : 'العربون ') + deposit + ' ج' + (deposit < Number(price.total) ? ' (أو المبلغ كامل ' + price.total + ' ج)' : '') + ':');
+    L.push('💳 عشان الحجز يتأكد والممرض يتحرك، حوّل ' + (Number(r.sessions) > 1 ? (deposit >= Number(price.total) ? 'قيمة الباقة ' : 'أول أسبوع ') : deposit >= Number(price.total) ? 'المبلغ ' : 'العربون ') + deposit + ' ج' + (deposit < Number(price.total) ? ' (أو المبلغ كامل ' + price.total + ' ج)' : '') + ' على:');
     if (pay.instapay) L.push('إنستاباي: ' + pay.instapay);
     if (pay.wallet) L.push('محفظة: ' + pay.wallet);
-    if (pay.account_name) L.push('باسم: ' + pay.account_name);
-    L.push('واكتب في ملاحظة التحويل: طلب #' + r.code);
+    if (!pay.instapay && !pay.wallet) L.push('(بيانات التحويل هتوصلك من فريق قريب في رسالة حالاً)');
+    else {
+      if (pay.account_name) L.push('باسم: ' + pay.account_name);
+      L.push('واكتب في ملاحظة التحويل: طلب #' + r.code);
+    }
     L.push('وبعدها ابعت صورة التحويل هنا.');
   } else {
     L.push('بنكلم أقرب ممرض متاح، وهنبلغك أول ما يتأكد.');

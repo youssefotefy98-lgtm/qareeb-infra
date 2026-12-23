@@ -21,6 +21,7 @@ const GROUPS: { title?: string; links: { href: string; label: string; icon: Reac
   ] },
   { title: "الفريق", links: [
     { href: "/admin/nurses", label: "الممرضين", icon: icon("M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM19 8v6M22 11h-6") },
+    { href: "/admin/reviews", label: "التقييمات", icon: icon("M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z") },
     { href: "/admin/hiring", label: "التوظيف", icon: icon("M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM16 11l2 2 4-4") },
     { href: "/admin/partners", label: "الشركاء والعمولات", icon: icon("M3 21V8l9-5 9 5v13M9 21v-6h6v6M3 21h18") },
   ] },

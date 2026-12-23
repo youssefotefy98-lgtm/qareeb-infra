@@ -120,6 +120,22 @@ switch (e.event) {
     customer(L.join('\n'));
     break;
   }
+  case 'price_set': {
+    // management reviewed the case: the final price, then how to pay
+    const dep = Number(r.deposit_due) - Number(r.paid || 0);
+    const what = Number(r.sessions) > 1 ? (dep >= Number(r.total) ? 'قيمة الباقة' : 'أول أسبوع') : dep >= Number(r.total) ? 'المبلغ' : 'العربون';
+    const L = ['✅ راجعنا الحالة' + (c.name ? ' يا ' + c.name : '') + '.', 'السعر النهائي لـ ' + (r.package || r.service || 'طلبك') + ' (طلب #' + r.code + '): ' + ج(r.total)];
+    if (dep > 0 && r.payment_status !== 'waived') {
+      L.push('', '💳 عشان الحجز يتأكد والممرض يتحرك، حوّل ' + what + ' ' + ج(dep) + (dep < Number(r.total) ? ' (أو المبلغ كامل ' + ج(r.total) + ')' : '') + ' على:');
+      L.push(...payLines());
+      L.push('وبعدها ابعت صورة التحويل هنا' + (track ? '، أو ارفعها من هنا: ' + track : '.'));
+    } else {
+      L.push('بنأكد مع الممرض دلوقتي وهنبلغك أول ما يتحرك.' + (track ? '\nتابع من هنا: ' + track : ''));
+    }
+    L.push('— قريب');
+    customer(L.join('\n'));
+    break;
+  }
   case 'payment_submitted':
     admin('💳 تحويل جديد ' + ج(e.note) + ' على ' + head + '\nاتأكد إن الفلوس وصلت الحساب، وبعدين أكّده من لوحة الإدارة (الطلبات ← تحويلات).');
     break;

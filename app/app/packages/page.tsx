@@ -1,5 +1,6 @@
 import Link from "next/link";
 import ChatWidget from "@/components/customer/ChatWidget";
+import ChatButton from "@/components/customer/ChatButton";
 import PackageCards from "@/components/customer/PackageCards";
 import { PKG_GROUPS, pct } from "@/lib/packages";
 import { publicPackages } from "@/lib/public-data";
@@ -9,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "باقات تمريض منزلي ومساعد تمريض ورعاية مركزة في البيت بخصم | قريب",
-  description: "باقات أسبوعية وشهرية لمساعد تمريض، وهوم شيفت تمريض 12 و24 ساعة، ورعاية مركزة ICU في البيت، وكورسات حقن وغيار جروح، بخصم يوصل لـ 20% وأسعار معلنة.",
+  description: "باقات أسبوعية وشهرية لمساعد تمريض، وهوم شيفت تمريض 12 و24 ساعة، ورعاية مركزة ICU في البيت، وكورسات حقن وغيار جروح، بخصم يوصل لـ 20%. السعر على حسب حالة المريض، اعرفه من الشات.",
   alternates: { canonical: `${SITE_URL}/packages` },
 };
 
@@ -18,7 +19,7 @@ export default async function PackagesPage({ searchParams }: { searchParams: Pro
   const jsonLd = {
     "@context": "https://schema.org", "@type": "OfferCatalog", name: "باقات قريب للتمريض المنزلي", url: `${SITE_URL}/packages`,
     itemListElement: list.map((p) => ({
-      "@type": "Offer", name: p.name_ar, price: p.total, priceCurrency: "EGP", url: `${SITE_URL}/book?package=${p.slug}`,
+      "@type": "Offer", name: p.name_ar, url: `${SITE_URL}/book?package=${p.slug}`,
       description: `${p.sessions} ${p.kind === "quick" ? "جلسة" : "يوم"} بخصم ${pct(p.discount)}`,
       itemOffered: { "@type": "Service", name: p.service, provider: { "@id": `${SITE_URL}/#org` } },
     })),
@@ -34,7 +35,7 @@ export default async function PackagesPage({ searchParams }: { searchParams: Pro
             </Link>
           </nav>
           <h1>باقات الرعاية في البيت</h1>
-          <p className="lp-lead">لما المريض محتاج رعاية كذا يوم، الباقة بتوفّر عليك لحد {pct(Math.max(0, ...list.map((p) => p.discount)))}، ونفس الممرض بيكمل معاك على قد ما نقدر. بتدفع أول أسبوع بس عشان الحجز يتأكد.</p>
+          <p className="lp-lead">لما المريض محتاج رعاية كذا يوم، الباقة بتوفّر عليك لحد {pct(Math.max(0, ...list.map((p) => p.discount)))}، ونفس الممرض بيكمل معاك على قد ما نقدر. السعر بيتحدد على حسب حالة المريض، وبتدفع أسبوع بأسبوع.</p>
           <div className="lp-cta">
             {PKG_GROUPS.filter((g) => list.some((p) => p.grp === g.key)).map((g) => (
               <a key={g.key} href={`#${g.key}`} className="btn btn-sm lp-ghost">{g.title}</a>
@@ -57,10 +58,11 @@ export default async function PackagesPage({ searchParams }: { searchParams: Pro
         <h2>إزاي الباقة بتشتغل؟</h2>
         <ol className="lp-steps">
           <li><span className="lp-num">1</span><div><b>تختار الباقة وأول يوم</b><p>الجلسات أو الشيفتات بتتوزع تلقائياً على الأيام اللي بعده بنفس الميعاد.</p></div></li>
-          <li><span className="lp-num">2</span><div><b>تدفع أول أسبوع</b><p>بالإنستاباي أو المحفظة، والحجز بيتأكد أول ما التحويل يوصل. والباقي أسبوع بأسبوع، وهنفكرك قبلها.</p></div></li>
+          <li><span className="lp-num">2</span><div><b>بنراجع الحالة ونبعتلك السعر</b><p>مختص بيراجع حالة المريض ويبعتلك السعر النهائي على واتساب. بعدها تدفع أول أسبوع بالإنستاباي أو المحفظة، والباقي أسبوع بأسبوع وهنفكرك قبلها.</p></div></li>
           <li><span className="lp-num">3</span><div><b>تتابع كل جلسة</b><p>من لينك المتابعة: الممرض اتحرك ووصل، وتقرير مكتوب بعد كل جلسة.</p></div></li>
         </ol>
-        <p className="small muted">لو حبيت توقف الباقة، الجلسات اللي ماتنفذتش فلوسها بترجعلك حسب <Link href="/terms#refunds">سياسة الإلغاء والاسترداد</Link>. الأدوية والمستلزمات بتكون عند المريض.</p>
+        <ChatButton text="عايز أعرف سعر باقة">اعرف سعر الباقة في الشات</ChatButton>
+        <p className="small muted" style={{ marginTop: 12 }}>لو حبيت توقف الباقة، الجلسات اللي ماتنفذتش فلوسها بترجعلك حسب <Link href="/terms#refunds">سياسة الإلغاء والاسترداد</Link>. الأدوية والمستلزمات بتكون عند المريض.</p>
       </section>
       <ChatWidget />
     </div>

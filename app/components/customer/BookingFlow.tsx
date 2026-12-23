@@ -4,9 +4,10 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { cairoLocalToIso, errorText, money } from "@/lib/format";
+import { cairoLocalToIso, errorText } from "@/lib/format";
 import { DISTRICTS } from "@/lib/districts";
-import { PKG_GROUPS, cadence, pct, type Pkg } from "@/lib/packages";
+import { PKG_GROUPS, cadence, pct } from "@/lib/packages";
+import type { PublicPkg } from "@/lib/public-data";
 
 type Zone = { id: number; name_ar: string };
 type Service = { id: number; name_ar: string; kind: "quick" | "shift_12" | "shift_24"; hours: number };
@@ -29,7 +30,6 @@ export default function BookingFlow() {
   const params = useSearchParams();
   const [zones, setZones] = useState<Zone[]>([]);
   const [services, setServices] = useState<Service[]>([]);
-  const [prices, setPrices] = useState<Record<number, number>>({});
   const [step, setStep] = useState(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -51,15 +51,14 @@ export default function BookingFlow() {
     name: "", phone: "", note: "", promo: "", ref: (params.get("ref") || "").toUpperCase(),
   });
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
-  const [packages, setPackages] = useState<Pkg[]>([]);
+  const [packages, setPackages] = useState<PublicPkg[]>([]);
   const [pkgSlug, setPkgSlug] = useState<string>(params.get("package") || "");
   const [mode, setMode] = useState<"single" | "package">(params.get("package") ? "package" : "single");
   const pkg = packages.find((x) => x.slug === pkgSlug) || null;
   useEffect(() => {
-    supabase.rpc("public_packages", { p_zone: f.zoneId || null }).then(({ data }: { data: Pkg[] | null }) => {
-      const list = (data || []).map((r) => ({ ...r, total: Number(r.total), unit_price: Number(r.unit_price), single_price: Number(r.single_price),
-        list_total: Number(r.list_total), saving: Number(r.saving), first_payment: Number(r.first_payment), discount: Number(r.discount) }));
-      setPackages(list);
+    // no amounts here: the price depends on the case and is sent after management reviews it
+    supabase.rpc("public_package_list", { p_zone: f.zoneId || null }).then(({ data }: { data: PublicPkg[] | null }) => {
+      setPackages((data || []).map((r) => ({ ...r, discount: Number(r.discount) })));
     });
   }, [supabase, f.zoneId]);
   // a package link preselects its service
@@ -70,26 +69,8 @@ export default function BookingFlow() {
     supabase.from("services").select("id, name_ar, kind, hours").eq("active", true).order("id").then(({ data }: { data: Service[] | null }) => setServices(data || []));
   }, [supabase]);
 
-  // Prices for the chosen area (all areas share prices today, but the quote decides)
-  useEffect(() => {
-    if (!services.length) return;
-    const zone = f.zoneId || zones[0]?.id;
-    if (!zone) return;
-    Promise.all(services.map((s) =>
-      supabase.rpc("public_quote", { p_service: s.id, p_zone: zone, p_urgent: false })
-        .then(({ data }: { data: { price: number }[] | null }) => [s.id, Number(data?.[0]?.price ?? 0)] as const),
-    )).then((pairs) => setPrices(Object.fromEntries(pairs)));
-  }, [supabase, services, zones, f.zoneId]);
-
   const service = services.find((s) => s.id === f.serviceId);
   const urgent = f.when === "asap" && service?.kind === "quick" && !pkg;
-  const [urgentPrice, setUrgentPrice] = useState<number | null>(null);
-  useEffect(() => {
-    if (!service || !f.zoneId || !urgent) { setUrgentPrice(null); return; }
-    supabase.rpc("public_quote", { p_service: service.id, p_zone: f.zoneId, p_urgent: true })
-      .then(({ data }: { data: { price: number }[] | null }) => setUrgentPrice(Number(data?.[0]?.price ?? 0)));
-  }, [supabase, service, f.zoneId, urgent]);
-  const shownPrice = urgent && urgentPrice ? urgentPrice : service ? prices[service.id] : undefined;
 
   const canNext = useMemo(() => {
     if (step === 1) return mode === "package" ? !!pkg : !!f.serviceId;
@@ -155,7 +136,6 @@ export default function BookingFlow() {
                       className={"m-card row-between" + (f.serviceId === s.id ? " picked" : "")}
                       style={{ textAlign: "right", cursor: "pointer", borderColor: f.serviceId === s.id ? "var(--brand)" : undefined, background: f.serviceId === s.id ? "var(--brand-tint)" : undefined }}>
                       <div><b>{s.name_ar}</b>{s.kind !== "quick" && <div className="small muted">{Number(s.hours)} ساعة</div>}</div>
-                      <b style={{ color: "var(--brand-deep)" }}>{prices[s.id] ? money(prices[s.id]) : "…"}</b>
                     </button>
                   ))}
                 </div>
@@ -179,10 +159,7 @@ export default function BookingFlow() {
                         <b>{x.name_ar}</b>
                         <span className="pk-save">-{pct(x.discount)}</span>
                       </div>
-                      <div className="row-between small" style={{ width: "100%" }}>
-                        <span className="muted">{cadence(x)} · {money(x.unit_price)} {x.kind === "quick" ? "للجلسة" : "لليوم"}</span>
-                        <span><b style={{ color: "var(--brand-deep)" }}>{money(x.total)}</b> <s className="muted">{money(x.list_total)}</s></span>
-                      </div>
+                      <div className="small muted" style={{ width: "100%" }}>{cadence(x)} · خصم {pct(x.discount)} عن الجلسات المنفصلة</div>
                     </button>
                   ))}
                 </div>
@@ -221,7 +198,7 @@ export default function BookingFlow() {
               <div className="small muted">الجلسات الباقية بتتحدد تلقائياً {pkg.every_days > 1 ? "يوم بعد يوم" : "كل يوم"} بنفس الساعة. لو حبيت تغيّر يوم كلمنا.</div>
             )}
             {f.when === "asap" && service?.kind === "quick" && !(pkg && mode === "package") && (
-              <div className="alert alert-warning small">الطلب العاجل بيتعامل معاه الأول، وسعره بيزيد شوية ({urgentPrice ? money(urgentPrice) : "…"}).</div>
+              <div className="alert alert-warning small">الطلب العاجل بيتعامل معاه الأول، وممكن سعره يزيد شوية.</div>
             )}
           </>
         )}
@@ -239,8 +216,9 @@ export default function BookingFlow() {
                   <option value="">—</option><option value="male">ذكر</option><option value="female">أنثى</option>
                 </select></div>
             </div>
-            <div className="field"><label>الحالة أو التشخيص (اختياري)</label>
-              <input className="input" value={f.diagnosis} onChange={(e) => set("diagnosis", e.target.value)} placeholder="مثلاً: سكر، بعد عملية، جفاف" /></div>
+            <div className="field"><label>حالة المريض باختصار</label>
+              <textarea className="textarea" value={f.diagnosis} onChange={(e) => set("diagnosis", e.target.value)} placeholder="مثلاً: جرح سكر في القدم، بعد عملية قلب، على أكسجين، طريح الفراش" />
+              <div className="small muted">بتساعدنا نختار الممرض المناسب ونحدد السعر صح.</div></div>
             <div className="field"><label>عنده حساسية من أي دوا؟ (اختياري)</label>
               <input className="input" value={f.allergies} onChange={(e) => set("allergies", e.target.value)} /></div>
           </>
@@ -277,20 +255,11 @@ export default function BookingFlow() {
                 <dt>المريض</dt><dd>{f.patientName}{f.age ? `، ${f.age} سنة` : ""}</dd>
                 <dt>الموبايل</dt><dd className="ltr">{f.phone}</dd>
               </dl>
-              {mode === "package" && pkg ? (
-                <>
-                  <div className="price-row" style={{ marginTop: 10 }}><span>السعر من غير باقة</span><s>{money(pkg.list_total)}</s></div>
-                  <div className="price-row" style={{ color: "var(--success)" }}><span>خصم الباقة {pct(pkg.discount)}</span><span>-{money(pkg.saving)}</span></div>
-                  <div className="price-row total"><span>الباقة كاملة</span><span>{money(pkg.total)}</span></div>
-                  <div className="small muted" style={{ marginTop: 6 }}>بتدفع أول أسبوع بس دلوقتي ({money(pkg.first_payment)}) عشان الحجز يتأكد، والباقي أسبوع بأسبوع.</div>
-                </>
-              ) : (
-                <>
-                  <div className="price-row total" style={{ marginTop: 10 }}><span>الحساب</span><span>{money(shownPrice)}</span></div>
-                  {f.promo && <div className="small muted">خصم الكود بيتحسب بعد ما تأكد</div>}
-                  <div className="small muted" style={{ marginTop: 6 }}>الحجز بيتأكد بعربون بالإنستاباي أو المحفظة، وبيظهرلك بعد ما تبعت الطلب.</div>
-                </>
-              )}
+              <div className="alert alert-info small" style={{ marginTop: 10 }}>
+                <b>السعر على حسب حالة المريض.</b> بعد ما تبعت الطلب، مختص هيراجع الحالة ويبعتلك السعر النهائي على واتساب خلال دقايق، وقبل أي دفع.
+                {mode === "package" && pkg ? ` والباقة عليها خصم ${pct(pkg.discount)} عن الجلسات المنفصلة، وبتدفع أسبوع بأسبوع.` : " والحجز بيتأكد بعربون بسيط بعد ما توافق على السعر."}
+                {f.promo && mode !== "package" ? " وكود الخصم هيتحسب في السعر النهائي." : ""}
+              </div>
             </div>
             <label className="check" style={{ alignItems: "flex-start", gap: 10 }}>
               <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} style={{ marginTop: 5 }} />
@@ -303,9 +272,9 @@ export default function BookingFlow() {
           {step > 1 ? <button type="button" className="btn" onClick={() => setStep(step - 1)}>رجوع</button> : <span />}
           {step < 5
             ? <button type="button" className="btn btn-primary" disabled={!canNext} onClick={() => setStep(step + 1)}>التالي</button>
-            : <button type="button" className="btn btn-primary" disabled={busy || !agree} onClick={submit}>{busy ? "بيسجل..." : "أكّد الطلب"}</button>}
+            : <button type="button" className="btn btn-primary" disabled={busy || !agree} onClick={submit}>{busy ? "بيسجل..." : "ابعت الطلب"}</button>}
         </div>
-        <div className="small muted" style={{ textAlign: "center", marginTop: 8 }}>بعد ما تأكد، هنختارلك أقرب ممرض متاح ونبعتلك لينك تتابع منه.</div>
+        <div className="small muted" style={{ textAlign: "center", marginTop: 8 }}>بعد ما تبعت الطلب، هنراجع الحالة ونبعتلك السعر النهائي، ولينك تتابع منه.</div>
       </div>
     </div>
   );

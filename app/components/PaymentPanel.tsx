@@ -12,7 +12,7 @@ export type PaymentRow = {
 export type PayState = {
   id: string; code: number; status: string; total: number | null; deposit_due: number; paid_amount: number;
   payment_status: string; deposit_waived_note?: string | null; payments: PaymentRow[];
-  refund_due?: number; refunded_amount?: number;
+  refund_due?: number; refunded_amount?: number; price_confirmed_at?: string | null;
 };
 
 export const METHOD_LABEL: Record<string, string> = {
@@ -25,6 +25,8 @@ export function payChip(r: PayState): { cls: string; text: string } | null {
   if (Number(r.refund_due || 0) > Number(r.refunded_amount || 0)) return { cls: "chip-danger", text: "💸 مستحق استرداد" };
   if ((r.payments || []).some((p) => p.status === "pending")) return { cls: "chip-warning", text: "💳 تحويل مستني مراجعة" };
   if (r.status === "cancelled") return null;
+  // nothing is owed before management sets the final price
+  if (r.price_confirmed_at === null) return null;
   if (r.payment_status === "paid") return { cls: "chip-success", text: "متدفع" };
   if (r.payment_status === "waived") return { cls: "chip", text: "معفي من العربون" };
   if (r.payment_status === "deposit_paid") return { cls: "chip-success", text: "العربون وصل" };

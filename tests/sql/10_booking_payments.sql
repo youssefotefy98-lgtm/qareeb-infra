@@ -14,6 +14,15 @@ select t.ok(exists (select 1 from net.sent where body->>'event'='request.created
 select t.ok((select c.full_name from requests r join customers c on c.id=r.customer_id where r.id=:'rid') = 'أم أحمد', 'اسم العميل اتحفظ مع الرقم');
 -- booking without accepting the terms
 select t.throws($$select public_book('س','01011113333','م',50::smallint,'male','عنوان',(select id from zones where name_ar='القاهرة'),3::smallint,now()+interval '1 day',false,null,null,null,null,null,false,'الدقي',null,null,null,null)$$, 'شروط|terms|موافق', 'مفيش حجز من غير الموافقة على الشروط');
+-- case-based price: the booking is an estimate until management sets the final price
+select t.eq((select price_confirmed_at is null from requests where id=:'rid'), true, 'حجز الموقع: السعر مبدئي لحد ما الإدارة تراجع');
+select t.eq(((public_track(:'tok'))->>'price_confirmed')::boolean, false, 'صفحة التتبع بتقول السعر لسه بيتراجع');
+select t.throws(format('select submit_payment(%L, 100, %L, %L)', :'tok', 'instapay', 'ref0'), 'بنراجع', 'مفيش تحويل قبل السعر النهائي');
+select t.ok(exists (select 1 from net.sent where body->>'event'='request.created' and (body->>'price_confirmed')::boolean = false), 'الإدارة اتبلغت إن السعر محتاج مراجعة');
+select t.login('00000000-0000-0000-0000-00000000000d');
+select t.lives(format('select set_request_price(%L, 450, %L)', :'rid', 'غيار عادي'), 'الإدارة تحدد السعر النهائي');
+select t.ok(exists (select 1 from visit_events where request_id=:'rid' and type='price_set'), 'العميل اتبعتله السعر النهائي');
+select t.anon();
 -- customer payment
 select t.throws(format('select submit_payment(%L, 100, %L)', :'tok', 'instapay'), 'إيصال|رقم|reference|receipt', 'دفع من غير إيصال أو رقم عملية مرفوض');
 select t.throws(format('select submit_payment(%L, 5000, %L, %L)', :'tok', 'instapay', 'ref1'), 'أكبر|المتبقي|اكتر|more', 'مبلغ أكبر من الحساب مرفوض');

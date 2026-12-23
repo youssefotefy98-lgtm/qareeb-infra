@@ -35,6 +35,7 @@ export type Req = {
   refund_due: number; refunded_amount: number; cancelled_by: string | null; cancel_reason: string | null;
   packages: { name_ar: string } | null;
   visits: Session[];
+  price_confirmed_at: string | null; price_note: string | null; estimate_total: number | null;
 };
 type Suggestion = {
   nurse_id: string; full_name: string; category: string; distance_km: number | null;
@@ -45,6 +46,7 @@ const SELECT = `id, code, status, urgent, scheduled_at, source, admin_note, list
   promo_code, subtotal, nurse_amount, partner_amount, company_amount, total, created_at,
   deposit_due, paid_amount, payment_status, deposit_waived_note,
   package_id, sessions, every_days, unit_price, refund_due, refunded_amount, cancelled_by, cancel_reason,
+  price_confirmed_at, price_note, estimate_total,
   packages(name_ar), visits(id, status, starts_at, ends_at, session_no, nurse_amount, nurse_id, open_since,
     nurses!visits_nurse_id_fkey(full_name, phone), shift_claims(id, status, created_at, nurses!shift_claims_nurse_id_fkey(full_name, phone))),
   payments(id, amount, method, status, source, reference, receipt_path, note, created_at, collected_by_nurse, kind),
@@ -57,6 +59,8 @@ const SELECT = `id, code, status, urgent, scheduled_at, source, admin_note, list
 const hasPending = (r: Req) => (r.payments || []).some((p) => p.status === "pending") || Number(r.refund_due) > Number(r.refunded_amount);
 const TABS: { key: string; label: string; statuses: RequestStatus[]; only?: (r: Req) => boolean }[] = [
   { key: "pay", label: "💳 تحويلات واسترداد", statuses: ["new", "offered", "nurse_accepted", "confirmed", "in_progress", "completed", "cancelled"], only: hasPending },
+  // the price depends on the case: these wait for management to set the final price
+  { key: "price", label: "🔍 محتاجة سعر", statuses: ["new", "offered", "nurse_accepted"], only: (r) => !r.price_confirmed_at },
   { key: "new", label: "جديدة", statuses: ["new"] },
   { key: "offered", label: "مستنية رد الممرض", statuses: ["offered"] },
   { key: "accepted", label: "مستنية تأكيدك", statuses: ["nurse_accepted"] },
@@ -174,6 +178,7 @@ function RequestRow({ r, selected, onClick }: { r: Req; selected: boolean; onCli
           {Number(r.sessions) > 1 && <span className="chip chip-brand">📦 {(r.visits || []).filter((v) => v.status === "completed").length}/{r.sessions}</span>}
           {r.urgent && <span className="chip chip-danger">عاجل</span>}
           {r.partners && <span className="chip">🤝 {r.partners.name}</span>}
+          {!r.price_confirmed_at && r.status !== "cancelled" && <span className="chip chip-warning">🔍 سعر مبدئي</span>}
           {payChip(r) && <span className={"chip " + payChip(r)!.cls}>{payChip(r)!.text}</span>}
         </div>
         <div className="muted small">
@@ -207,6 +212,9 @@ function RequestDetail({ r, onChanged }: { r: Req; onChanged: () => void }) {
   const [note, setNote] = useState(r.admin_note || "");
   const [discount, setDiscount] = useState("");
   const [discountReason, setDiscountReason] = useState<"nearby" | "manual">("nearby");
+  const [finalPrice, setFinalPrice] = useState(String(Math.round(Number(r.total || 0))));
+  const [priceNote, setPriceNote] = useState(r.price_note || "");
+  const canPrice = ["new", "offered", "nurse_accepted"].includes(r.status);
   const o = latestOffer(r);
   const canOffer = r.status === "new" || (r.status === "offered" && o?.status === "sent");
   const canDiscount = ["new", "offered", "nurse_accepted"].includes(r.status) && !r.promo_code && !r.package_id;
@@ -255,8 +263,24 @@ function RequestDetail({ r, onChanged }: { r: Req; onChanged: () => void }) {
     () => supabase.rpc("apply_discount", { p_request: r.id, p_amount: Number(discount || 0), p_reason: discountReason }),
     Number(discount || 0) > 0 ? "اتعمل الخصم واتحسب السعر من جديد." : "اتشال الخصم.",
   );
+  const setPrice = () => run(
+    () => supabase.rpc("set_request_price", { p_request: r.id, p_total: Number(finalPrice || 0), p_note: priceNote || null }),
+    "السعر النهائي اتسجل واتبعت للعميل على واتساب مع العربون المطلوب.",
+  );
   const cancel = () => setCancelOpen(true);
 
+  const priceForm = (
+    <>
+      <div className="grid-2">
+        <div className="field"><label>السعر النهائي{Number(r.sessions) > 1 ? ` (للباقة كلها، ${r.sessions} ${r.services?.kind === "quick" ? "جلسة" : "يوم"})` : ""}</label>
+          <input className="input" type="number" min={1} value={finalPrice} onChange={(e) => setFinalPrice(e.target.value)} /></div>
+        <div className="field"><label>السبب (بيظهر للعميل)</label>
+          <input className="input" value={priceNote} onChange={(e) => setPriceNote(e.target.value)} placeholder="مثلاً: جرحين سكر، الغيار بياخد وقت أطول" /></div>
+      </div>
+      <div className="small muted" style={{ margin: "4px 0 8px" }}>لو السعر زاد، أجر الممرض بيزيد بنفس النسبة. لو قل، أجره مابيقلش والفرق من نصيب قريب.</div>
+      <button className="btn btn-sm btn-primary" disabled={busy || !Number(finalPrice)} onClick={setPrice}>{r.price_confirmed_at ? "عدّل السعر وابعته للعميل" : "ابعت السعر النهائي للعميل"}</button>
+    </>
+  );
   const step = FLOW.indexOf(r.status);
   const mapsUrl = p?.lat && p?.lng ? `https://maps.google.com/?q=${p.lat},${p.lng}` : null;
 
@@ -288,6 +312,18 @@ function RequestDetail({ r, onChanged }: { r: Req; onChanged: () => void }) {
 
       <div className="divider" />
       <h3 className="section-title">الحساب</h3>
+      {canPrice && !r.price_confirmed_at && (
+        <div className="alert alert-warning" style={{ marginBottom: 10 }}>
+          <div className="small" style={{ marginBottom: 8 }}><b>السعر ده مبدئي ({money(r.estimate_total)}).</b> راجع حالة المريض وحدد السعر النهائي، والعميل هيوصله على واتساب ومش هيدفع قبله.</div>
+          {priceForm}
+        </div>
+      )}
+      {canPrice && r.price_confirmed_at && (
+        <details style={{ marginBottom: 10 }}>
+          <summary className="small" style={{ cursor: "pointer", color: "var(--brand)", fontWeight: 600 }}>عدّل السعر النهائي</summary>
+          <div style={{ marginTop: 10 }}>{priceForm}</div>
+        </details>
+      )}
       {Number(r.discount_amount) > 0 && (
         <>
           <div className="price-row"><span>السعر الأساسي</span><span>{money(r.list_price)}</span></div>

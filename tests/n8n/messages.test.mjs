@@ -35,7 +35,7 @@ for (const { url, body } of payloads) {
     // an open-shift notice goes to many nurses: never the patient's address or the customer's phone
     if (ev === 'shift_open' && body.patient && ((body.patient.address && text.includes(body.patient.address)) || (body.customer?.phone && text.includes(body.customer.phone)))) { fails.push(`${who} leaks the address/phone to all nurses`); continue; }
     // "transfer to:" must be followed by where to transfer
-    if (/على:\s*\n\s*واكتب في ملاحظة/.test(text)) { fails.push(`${who} says "transfer to:" with no InstaPay/wallet after it`); continue; }
+    if (/(على|ج\)?):\s*\n\s*واكتب في ملاحظة/.test(text)) { fails.push(`${who} says "transfer to:" with no InstaPay/wallet after it`); continue; }
     // a customer never gets the nurse's phone number
     if (m.to === 'customer' && body.nurse?.phone && text.includes(body.nurse.phone)) { fails.push(`${who} gives the nurse's phone to the customer`); continue; }
     pass++;

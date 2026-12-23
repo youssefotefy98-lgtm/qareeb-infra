@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import ChatWidget from "@/components/customer/ChatWidget";
-import { money } from "@/lib/format";
+import ChatButton from "@/components/customer/ChatButton";
 import { publicCatalog, publicPackages } from "@/lib/public-data";
 import PackageCards from "@/components/customer/PackageCards";
-import { GENERAL_FAQ, SERVICE_PAGES } from "@/lib/services-content";
+import { GENERAL_FAQ, NOT_INCLUDED, SERVICE_PAGES } from "@/lib/services-content";
 import { SITE_URL } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
@@ -38,8 +38,6 @@ export default async function ServicePage({ params }: { params: Promise<{ slug: 
       "@context": "https://schema.org", "@type": "Service", name: p.title, description: p.summary, url,
       serviceType: "Home nursing", provider: { "@id": `${SITE_URL}/#org`, "@type": "MedicalBusiness", name: "قريب", url: SITE_URL },
       areaServed: [{ "@type": "City", name: "القاهرة" }, { "@type": "City", name: "الجيزة" }],
-      offers: [...list.filter((s) => s.price).map((s) => ({ "@type": "Offer", name: s.name_ar, price: s.price, priceCurrency: "EGP", url: `${SITE_URL}/book?service=${s.id}` })),
-        ...pkgs.map((x) => ({ "@type": "Offer", name: x.name_ar, price: x.total, priceCurrency: "EGP", url: `${SITE_URL}/book?package=${x.slug}` }))],
     },
     { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) },
     { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [
@@ -68,14 +66,14 @@ export default async function ServicePage({ params }: { params: Promise<{ slug: 
       </header>
 
       <section className="lp-wrap lp-section">
-        <h2>السعر</h2>
-        {list.length === 0 && <p className="muted">السعر بيظهر لك وانت بتطلب.</p>}
-        {list.map((s) => (
-          <Link key={s.id} href={`/book?service=${s.id}`} className="lp-row">
-            <span>{s.name_ar} <span className="muted small">· {KIND[s.kind] || ""}</span></span><b>{s.price ? money(s.price) : "…"}</b>
-          </Link>
-        ))}
-        <p className="muted small">الحجز بيتأكد بعربون بسيط بالإنستاباي أو المحفظة، والباقي بعد الزيارة. الطلب العاجل في نفس اليوم ممكن سعره يزيد، وبيظهر لك قبل ما تأكد.</p>
+        <h2>السعر على حسب حالة المريض</h2>
+        <p className="muted">مفيش حالتين زي بعض: نوع العلاج، والمدة، والأجهزة اللي عند المريض بتفرق. احكيلنا الحالة في الشات وهتعرف السعر المبدئي على طول، والسعر النهائي بيوصلك على واتساب بعد ما مختص يراجع الحالة، وقبل أي دفع.</p>
+        {list.length > 0 && (
+          <div className="row" style={{ flexWrap: "wrap", gap: 8, margin: "10px 0" }}>
+            {list.map((s) => <Link key={s.id} href={`/book?service=${s.id}`} className="chip" style={{ padding: "8px 12px" }}>{s.name_ar} · {KIND[s.kind] || ""}</Link>)}
+          </div>
+        )}
+        <ChatButton text={`عايز أعرف سعر ${p.title}`}>اعرف السعر في الشات</ChatButton>
       </section>
 
       {pkgs.length > 0 && (
@@ -91,9 +89,9 @@ export default async function ServicePage({ params }: { params: Promise<{ slug: 
         <div><h2>مناسبة لمين</h2><ul className="lp-when">{p.forWho.map((x) => <li key={x}>{x}</li>)}</ul></div>
       </section>
 
-      <section className="lp-wrap lp-section">
-        <h2>جهّز قبل الزيارة</h2>
-        <ul className="lp-when">{p.prepare.map((x) => <li key={x}>{x}</li>)}</ul>
+      <section className="lp-wrap lp-section lp-cols">
+        <div><h2>جهّز قبل الزيارة</h2><ul className="lp-when">{p.prepare.map((x) => <li key={x}>{x}</li>)}</ul></div>
+        {NOT_INCLUDED[p.slug] && <div><h2>الخدمة دي مش بتشمل</h2><ul className="lp-when lp-not">{NOT_INCLUDED[p.slug].map((x) => <li key={x}>{x}</li>)}</ul></div>}
       </section>
 
       <section className="lp-wrap lp-section">
