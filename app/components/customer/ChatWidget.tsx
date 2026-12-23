@@ -46,7 +46,7 @@ export default function ChatWidget({ startOpen = false, mode = "booking" }: { st
     <>
       {!open && <button className="chat-fab" onClick={() => setOpen(true)} aria-label={mode === "hiring" ? "اسأل عن الشغل" : "احجز بالشات"}>💬 {mode === "hiring" ? "اسأل عن الشغل" : "احجز بالشات"}</button>}
       {open && (
-        <div className="chat-box" role="dialog" aria-label="حجز بالشات">
+        <div className="chat-box" role="dialog" aria-label={mode === "hiring" ? "أسئلة الشغل" : "حجز بالشات"}>
           <div className="chat-head">
             <div className="row" style={{ gap: 8 }}><img src="/logo-mark.svg" alt="" width={28} height={28} style={{ background: "#fff", borderRadius: 8, padding: 2 }} /><div><b>قريب</b><div className="small" style={{ opacity: .85 }}>بنرد في ثواني</div></div></div>
             <div className="row" style={{ gap: 4 }}>
