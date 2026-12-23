@@ -1,5 +1,6 @@
 "use client";
 
+import OpenShifts from "@/components/nurse/OpenShifts";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { supabaseBrowser } from "@/lib/supabase/client";
@@ -127,6 +128,8 @@ export default function NurseHome() {
             </div>
           );
         })}
+
+        <OpenShifts female={female} />
 
         {waiting.length > 0 && (
           <>

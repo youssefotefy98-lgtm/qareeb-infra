@@ -15,6 +15,7 @@ const GROUPS: { title?: string; links: { href: string; label: string; icon: Reac
   { links: [{ href: "/admin", label: "الرئيسية", icon: icon("M3 12l9-8 9 8M5 10v10h5v-6h4v6h5V10") }] },
   { title: "التشغيل", links: [
     { href: "/admin/requests", label: "الطلبات", icon: icon("M9 4h6M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2M8 11h8M8 15h5") },
+    { href: "/admin/roster", label: "الروستر", icon: icon("M3 4h18v18H3zM3 10h18M9 4v18M15 4v18") },
     { href: "/admin/live", label: "التتبع المباشر", icon: icon("M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z") },
     { href: "/admin/availability", label: "إتاحة الممرضين", icon: icon("M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM9 15l2 2 4-4") },
   ] },

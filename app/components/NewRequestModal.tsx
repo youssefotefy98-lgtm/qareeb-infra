@@ -8,12 +8,13 @@ type Zone = { id: number; name_ar: string };
 type Service = { id: number; name_ar: string; kind: string };
 type Partner = { id: string; name: string; code: string };
 type Patient = { id: string; full_name: string; address: string; zone_id: number | null };
+type PkgOpt = { id: number; name_ar: string; service_id: number; sessions: number; total: number; discount: number };
 type Customer = { id: string; full_name: string; partner_id: string | null; patients: Patient[] };
 
 const empty = {
   phone: "", customerName: "", source: "phone", partnerId: "",
   patientId: "new", patientName: "", age: "", gender: "", diagnosis: "", allergies: "", address: "", zoneId: "",
-  serviceId: "", when: "", urgent: false, promo: "", note: "",
+  serviceId: "", packageId: "", when: "", urgent: false, promo: "", note: "",
 };
 
 export default function NewRequestModal({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string) => void }) {
@@ -21,6 +22,7 @@ export default function NewRequestModal({ onClose, onCreated }: { onClose: () =>
   const [zones, setZones] = useState<Zone[]>([]);
   const [services, setServices] = useState<Service[]>([]);
   const [partners, setPartners] = useState<Partner[]>([]);
+  const [pkgs, setPkgs] = useState<PkgOpt[]>([]);
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [f, setF] = useState(empty);
   const [busy, setBusy] = useState(false);
@@ -31,6 +33,7 @@ export default function NewRequestModal({ onClose, onCreated }: { onClose: () =>
     supabase.from("zones").select("id, name_ar").eq("active", true).order("id").then(({ data }: { data: Zone[] | null }) => setZones(data || []));
     supabase.from("services").select("id, name_ar, kind").eq("active", true).order("kind").order("id").then(({ data }: { data: Service[] | null }) => setServices(data || []));
     supabase.from("partners").select("id, name, code").eq("active", true).order("name").then(({ data }: { data: Partner[] | null }) => setPartners(data || []));
+    supabase.rpc("public_packages", {}).then(({ data }: { data: PkgOpt[] | null }) => setPkgs(data || []));
   }, [supabase]);
 
   async function lookup() {
@@ -74,8 +77,9 @@ export default function NewRequestModal({ onClose, onCreated }: { onClose: () =>
       const { data, error } = await supabase.from("requests").insert({
         customer_id: customerId, patient_id: patientId, service_id: Number(f.serviceId),
         source: f.partnerId ? "partner" : f.source, partner_id: f.partnerId || null,
-        scheduled_at: cairoLocalToIso(f.when), urgent: f.urgent,
-        promo_code: f.promo.trim() || null, admin_note: f.note.trim() || null,
+        scheduled_at: cairoLocalToIso(f.when), urgent: f.packageId ? false : f.urgent,
+        promo_code: f.packageId ? null : f.promo.trim() || null, admin_note: f.note.trim() || null,
+        package_id: f.packageId ? Number(f.packageId) : null,
       }).select("id").single();
       if (error) throw error;
       onCreated(data.id);
@@ -184,30 +188,41 @@ export default function NewRequestModal({ onClose, onCreated }: { onClose: () =>
         <div className="grid-2">
           <div className="field">
             <label>الخدمة</label>
-            <select className="select" required value={f.serviceId} onChange={(e) => set("serviceId", e.target.value)}>
+            <select className="select" required value={f.serviceId} onChange={(e) => { set("serviceId", e.target.value); set("packageId", ""); }}>
               <option value="">اختار</option>
               {services.map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
             </select>
           </div>
+          {pkgs.some((p) => String(p.service_id) === f.serviceId) && (
+            <div className="field">
+              <label>مرة واحدة ولا باقة؟</label>
+              <select className="select" value={f.packageId} onChange={(e) => set("packageId", e.target.value)}>
+                <option value="">مرة واحدة</option>
+                {pkgs.filter((p) => String(p.service_id) === f.serviceId).map((p) => (
+                  <option key={p.id} value={p.id}>{p.name_ar} · {Number(p.total).toLocaleString("en-US")} ج (-{Math.round(Number(p.discount) * 100)}%)</option>
+                ))}
+              </select>
+            </div>
+          )}
           <div className="field">
-            <label>الميعاد</label>
+            <label>{f.packageId ? "أول يوم" : "الميعاد"}</label>
             <input className="input" type="datetime-local" required value={f.when} onChange={(e) => set("when", e.target.value)} />
           </div>
         </div>
         <div className="grid-2">
-          <div className="field">
+          {!f.packageId && <div className="field">
             <label>كود خصم (اختياري)</label>
             <input className="input ltr" style={{ display: "block" }} value={f.promo} onChange={(e) => set("promo", e.target.value.toUpperCase())} />
-          </div>
+          </div>}
           <div className="field">
             <label>ملاحظة للممرض (اختياري)</label>
             <input className="input" value={f.note} onChange={(e) => set("note", e.target.value)} />
           </div>
         </div>
-        <label className="check">
+        {!f.packageId && <label className="check">
           <input type="checkbox" checked={f.urgent} onChange={(e) => set("urgent", e.target.checked)} />
           طلب عاجل (الزيارات السريعة بتزيد 30%)
-        </label>
+        </label>}
 
         <div className="row" style={{ justifyContent: "flex-end" }}>
           <button type="button" className="btn" onClick={onClose}>إلغاء</button>

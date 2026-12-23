@@ -9,6 +9,7 @@ import {
 import NewRequestModal from "@/components/NewRequestModal";
 import PaymentPanel, { type PaymentRow, depositMissing, payChip } from "@/components/PaymentPanel";
 import CancelModal from "@/components/CancelModal";
+import SessionPanel, { type Session } from "@/components/SessionPanel";
 
 type Nurse = { full_name: string; phone: string; gender: string | null };
 type Offer = {
@@ -33,7 +34,7 @@ export type Req = {
   package_id: number | null; sessions: number; every_days: number; unit_price: number | null;
   refund_due: number; refunded_amount: number; cancelled_by: string | null; cancel_reason: string | null;
   packages: { name_ar: string } | null;
-  visits: { id: string; status: string; starts_at: string; session_no: number | null; nurse_amount: number | null }[];
+  visits: Session[];
 };
 type Suggestion = {
   nurse_id: string; full_name: string; category: string; distance_km: number | null;
@@ -44,7 +45,8 @@ const SELECT = `id, code, status, urgent, scheduled_at, source, admin_note, list
   promo_code, subtotal, nurse_amount, partner_amount, company_amount, total, created_at,
   deposit_due, paid_amount, payment_status, deposit_waived_note,
   package_id, sessions, every_days, unit_price, refund_due, refunded_amount, cancelled_by, cancel_reason,
-  packages(name_ar), visits(id, status, starts_at, session_no, nurse_amount),
+  packages(name_ar), visits(id, status, starts_at, ends_at, session_no, nurse_amount, nurse_id, open_since,
+    nurses!visits_nurse_id_fkey(full_name, phone), shift_claims(id, status, created_at, nurses!shift_claims_nurse_id_fkey(full_name, phone))),
   payments(id, amount, method, status, source, reference, receipt_path, note, created_at, collected_by_nurse, kind),
   services(name_ar, kind, hours),
   patients(full_name, age, gender, diagnosis, allergies, address, lat, lng, district, zones(name_ar)),
@@ -209,6 +211,11 @@ function RequestDetail({ r, onChanged }: { r: Req; onChanged: () => void }) {
   const canOffer = r.status === "new" || (r.status === "offered" && o?.status === "sent");
   const canDiscount = ["new", "offered", "nurse_accepted"].includes(r.status) && !r.promo_code && !r.package_id;
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [sessionOpen, setSessionOpen] = useState<Session | null>(null);
+  const renew = () => {
+    if (!confirm(`تعمل باقة جديدة لنفس الحالة تبدأ بعد آخر جلسة، وتتبعت لنفس الممرض؟`)) return;
+    run(() => supabase.rpc("renew_package", { p_request: r.id }), "اتعمل طلب التجديد واتبعت لنفس الممرض. هتلاقيه في الطلبات الجديدة.");
+  };
   const p = r.patients;
 
   useEffect(() => {
@@ -361,6 +368,9 @@ function RequestDetail({ r, onChanged }: { r: Req; onChanged: () => void }) {
               </div>
             </div>
           )}
+          {Number(r.sessions) <= 1 && (r.visits || []).length === 1 && ["scheduled", "confirmed"].includes(r.visits[0].status) && (
+            <button className="btn btn-sm" style={{ marginTop: 10 }} onClick={() => setSessionOpen(r.visits[0])}>🔁 بدّل الممرض أو اعرضها على الممرضين</button>
+          )}
           {r.status === "nurse_accepted" && o.status === "accepted" && depositMissing(r) && (
             <div className="alert alert-warning small" style={{ marginTop: 12 }}>
               العربون ({money(Number(r.deposit_due) - Number(r.paid_amount))}) لسه ماوصلش. أكّد التحويل من قسم الدفع فوق، أو اعفي العميل من العربون.
@@ -411,11 +421,17 @@ function RequestDetail({ r, onChanged }: { r: Req; onChanged: () => void }) {
       {Number(r.sessions) > 1 && (r.visits || []).length > 0 && (
         <>
           <div className="divider" />
-          <h3 className="section-title">الجلسات</h3>
+          <div className="row-between">
+            <h3 className="section-title" style={{ margin: 0 }}>الجلسات</h3>
+            {r.package_id && r.status !== "cancelled" && <button className="btn btn-sm" disabled={busy} onClick={renew}>↻ جدّد الباقة</button>}
+          </div>
+          <div className="small muted" style={{ margin: "4px 0" }}>دوس على أي جلسة تغيّر ممرضها أو تعرضها على الممرضين.</div>
           <div className="sessions-list">
             {[...r.visits].sort((a, b) => a.starts_at.localeCompare(b.starts_at)).map((v) => (
-              <div key={v.id} className="row-between small">
-                <span>جلسة {v.session_no ?? "—"} · {dateTime(v.starts_at)}</span>
+              <div key={v.id} className="row-between small" role="button" tabIndex={0} style={{ cursor: "pointer" }}
+                onClick={() => setSessionOpen(v)} onKeyDown={(e) => { if (e.key === "Enter") setSessionOpen(v); }}>
+                <span>جلسة {v.session_no ?? "—"} · {dateTime(v.starts_at)} · {v.nurses?.full_name || (v.open_since ? "معروضة 📣" : "⚠️ من غير ممرض")}
+                  {(v.shift_claims || []).some((c) => c.status === "pending") && <span className="chip chip-warning" style={{ marginInlineStart: 6 }}>🙋 {(v.shift_claims || []).filter((c) => c.status === "pending").length}</span>}</span>
                 <span className={"chip " + (v.status === "completed" ? "chip-success" : v.status === "cancelled" ? "chip-danger" : ["on_the_way", "arrived", "started"].includes(v.status) ? "chip-warning" : "")}>
                   {VISIT_LABEL[v.status] || v.status}
                 </span>
@@ -431,6 +447,8 @@ function RequestDetail({ r, onChanged }: { r: Req; onChanged: () => void }) {
           <button className="btn btn-danger btn-sm" disabled={busy} onClick={cancel}>{Number(r.sessions) > 1 && r.status === "in_progress" ? "إيقاف الباقة" : "إلغاء الطلب"}</button>
         </>
       )}
+      {sessionOpen && <SessionPanel s={sessionOpen} title={`${r.patients?.full_name} · #${r.code}`} sessions={Number(r.sessions)}
+        onClose={() => setSessionOpen(null)} onDone={onChanged} />}
       {cancelOpen && <CancelModal requestId={r.id} code={r.code} onClose={() => setCancelOpen(false)}
         onDone={(m) => { setCancelOpen(false); setMsg({ kind: "success", text: m }); onChanged(); }} />}
     </div>
