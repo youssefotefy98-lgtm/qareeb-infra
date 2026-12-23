@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PKG_GROUPS, pct, type Pkg } from "@/lib/packages";
 import ChatWidget from "@/components/customer/ChatWidget";
 import { money, waLink } from "@/lib/format";
 import { GENERAL_FAQ, SERVICE_PAGES } from "@/lib/services-content";
@@ -27,7 +28,7 @@ const WHEN = [
   "متابعة بعد عملية كبيرة بشيفت 12 أو 24 ساعة",
 ];
 
-export default function Landing({ services, whatsapp, refCode }: { services: PublicService[]; whatsapp: string | null; refCode?: string | null }) {
+export default function Landing({ services, whatsapp, refCode, packages = [] }: { services: PublicService[]; whatsapp: string | null; refCode?: string | null; packages?: Pkg[] }) {
   const book = (extra = "") => {
     const q = [refCode ? `ref=${encodeURIComponent(refCode)}` : "", extra].filter(Boolean).join("&");
     return `/book${q ? `?${q}` : ""}`;
@@ -73,6 +74,7 @@ export default function Landing({ services, whatsapp, refCode }: { services: Pub
             </Link>
             <div className="row" style={{ gap: 8 }}>
               <Link href="#services" className="btn btn-sm lp-ghost lp-hide-m">الخدمات</Link>
+              <Link href="/packages" className="btn btn-sm lp-ghost lp-hide-m">الباقات</Link>
               {waHref && <a className="btn btn-sm lp-ghost" href={waHref} target="_blank" rel="noreferrer">واتساب</a>}
             </div>
           </nav>
@@ -105,6 +107,28 @@ export default function Landing({ services, whatsapp, refCode }: { services: Pub
           ))}
         </div>
       </section>
+
+      {packages.length > 0 && (
+        <section className="lp-wrap lp-section" id="packages">
+          <h2>باقات بخصم لحد {pct(Math.max(...packages.map((p) => p.discount)))}</h2>
+          <p className="muted">لو المريض محتاج رعاية كذا يوم: مساعد تمريض، هوم شيفت، رعاية مركزة في البيت، أو كورس علاج.</p>
+          <div className="lp-svc">
+            {PKG_GROUPS.filter((g) => packages.some((p) => p.grp === g.key)).map((g) => {
+              const items = packages.filter((p) => p.grp === g.key);
+              const best = Math.max(...items.map((p) => p.discount));
+              const from = Math.min(...items.map((p) => p.unit_price));
+              return (
+                <Link key={g.key} href={`/packages${refCode ? `?ref=${encodeURIComponent(refCode)}` : ""}#${g.key}`} className="lp-svc-card">
+                  <span className="pk-save" style={{ alignSelf: "flex-start" }}>خصم لحد {pct(best)}</span>
+                  <b>{g.title}</b>
+                  <p>{g.sub}</p>
+                  <span className="lp-price">من {money(from)} {items.every((p) => p.kind === "quick") ? "للجلسة" : "لليوم"} ←</span>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       <section className="lp-wrap lp-section">
         <h2>إزاي بتشتغل قريب</h2>
@@ -139,7 +163,7 @@ export default function Landing({ services, whatsapp, refCode }: { services: Pub
         <div className="lp-wrap lp-foot-grid">
           <div><b>قريب</b><p className="small">رعاية تمريضية منزلية بممرضين مرخصين.</p></div>
           <div><b className="small">الخدمات</b>{shown.map((p) => <Link key={p.slug} href={`/services/${p.slug}`}>{p.title}</Link>)}</div>
-          <div><b className="small">قريب</b><Link href="/book">اطلب ممرض</Link><Link href="/terms">الشروط</Link><Link href="/privacy">الخصوصية</Link><Link href="/login">دخول فريق قريب</Link></div>
+          <div><b className="small">قريب</b><Link href="/book">اطلب ممرض</Link><Link href="/packages">الباقات</Link><Link href="/terms">الشروط</Link><Link href="/privacy">الخصوصية</Link><Link href="/login">دخول فريق قريب</Link></div>
         </div>
         <div className="lp-wrap small" style={{ marginTop: 14 }}>© قريب {new Date().getFullYear()}</div>
       </footer>

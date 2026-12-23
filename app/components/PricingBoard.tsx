@@ -4,12 +4,13 @@ import { useCallback, useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText, money } from "@/lib/format";
 import PaymentSettings from "@/components/PaymentSettings";
+import PackagesAdmin from "@/components/PackagesAdmin";
 
 type Service = { id: number; name_ar: string; kind: string; category: string; hours: number; active: boolean };
 type Rule = { id: number; service_id: number; zone_id: number | null; base_price: number; hour_fee: number; nurse_share: number; urgent_markup: number; valid_from: string };
 type Setting = { key: string; value: unknown };
 
-const KIND: Record<string, string> = { quick: "زيارة سريعة", shift_12: "12 ساعة", shift_24: "24 ساعة" };
+const KIND: Record<string, string> = { quick: "زيارة سريعة", shift_12: "12 ساعة", shift_24: "24 ساعة", package: "باقة" };
 
 export default function PricingBoard() {
   const supabase = supabaseBrowser();
@@ -129,6 +130,7 @@ export default function PricingBoard() {
         <button className="btn" onClick={saveTax}>حفظ الضريبة</button>
         <span className="small muted">دلوقتي 0 لحد ما المحاسب يأكد.</span>
       </div>
+      <PackagesAdmin />
       <PaymentSettings />
       <div className="card card-pad stack" style={{ marginTop: 12 }}>
         <b>إرسال الطلبات الجديدة للممرضين</b>

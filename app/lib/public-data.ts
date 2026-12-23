@@ -1,4 +1,5 @@
 import "server-only";
+import type { Pkg } from "@/lib/packages";
 
 /**
  * Public catalogue read on the server (anon key, cached 10 minutes), so the landing and service pages
@@ -15,6 +16,12 @@ async function get<T>(path: string, init?: RequestInit): Promise<T | null> {
     const r = await fetch(`${base()}/rest/v1/${path}`, { ...init, headers: headers(), next: { revalidate: 600 } });
     return r.ok ? ((await r.json()) as T) : null;
   } catch { return null; }
+}
+
+export async function publicPackages(): Promise<Pkg[]> {
+  const rows = await get<Pkg[]>("rpc/public_packages", { method: "POST", body: "{}" });
+  return (rows || []).map((r) => ({ ...r, discount: Number(r.discount), single_price: Number(r.single_price), unit_price: Number(r.unit_price),
+    total: Number(r.total), list_total: Number(r.list_total), saving: Number(r.saving), first_payment: Number(r.first_payment), hours: Number(r.hours) }));
 }
 
 export async function publicCatalog(): Promise<{ services: PublicService[]; whatsapp: string | null }> {

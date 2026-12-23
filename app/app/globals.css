@@ -437,3 +437,19 @@ button { -webkit-tap-highlight-color: transparent; }
 .pay-row:last-child { border-bottom: 0; }
 .cash-box { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: var(--surface-sunken, #EEF2F1); }
 .pay-upload { width: 100%; cursor: pointer; }
+/* ---------- Packages ---------- */
+.pk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; margin-top: 12px; }
+.pk-card { display: flex; flex-direction: column; gap: 8px; background: #fff; border: 1px solid var(--border); border-radius: 16px; padding: 16px; color: var(--ink); transition: border-color .15s, transform .15s; }
+.pk-card:hover { border-color: var(--brand); transform: translateY(-2px); }
+.pk-card p { margin: 0; color: var(--ink-muted); font-size: 14px; line-height: 1.7; flex: 1; }
+.pk-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.pk-save { background: var(--warning-tint); color: var(--warning); font-weight: 700; font-size: 12.5px; padding: 3px 10px; border-radius: 999px; }
+.pk-name { color: var(--brand-deep); font-size: 16px; }
+.pk-price { display: flex; align-items: baseline; gap: 8px; }
+.pk-total { font-size: 22px; font-weight: 800; color: var(--ink); }
+.lp-hero-sm { padding-bottom: 28px; }
+.lp-hero-sm h1 { margin-top: 18px; }
+.pk-pick { display: flex; flex-direction: column; gap: 4px; text-align: start; cursor: pointer; }
+.pk-pick.on { border-color: var(--brand); background: var(--brand-tint); }
+.sessions-list { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; max-height: 260px; overflow: auto; }
+.sessions-list .row-between { padding: 6px 0; border-bottom: 1px solid var(--border); }

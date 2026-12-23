@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { cairoLocalToIso, errorText, money } from "@/lib/format";
 import { DISTRICTS } from "@/lib/districts";
+import { PKG_GROUPS, cadence, pct, type Pkg } from "@/lib/packages";
 
 type Zone = { id: number; name_ar: string };
 type Service = { id: number; name_ar: string; kind: "quick" | "shift_12" | "shift_24"; hours: number };
@@ -50,6 +51,19 @@ export default function BookingFlow() {
     name: "", phone: "", note: "", promo: "", ref: (params.get("ref") || "").toUpperCase(),
   });
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
+  const [packages, setPackages] = useState<Pkg[]>([]);
+  const [pkgSlug, setPkgSlug] = useState<string>(params.get("package") || "");
+  const [mode, setMode] = useState<"single" | "package">(params.get("package") ? "package" : "single");
+  const pkg = packages.find((x) => x.slug === pkgSlug) || null;
+  useEffect(() => {
+    supabase.rpc("public_packages", { p_zone: f.zoneId || null }).then(({ data }: { data: Pkg[] | null }) => {
+      const list = (data || []).map((r) => ({ ...r, total: Number(r.total), unit_price: Number(r.unit_price), single_price: Number(r.single_price),
+        list_total: Number(r.list_total), saving: Number(r.saving), first_payment: Number(r.first_payment), discount: Number(r.discount) }));
+      setPackages(list);
+    });
+  }, [supabase, f.zoneId]);
+  // a package link preselects its service
+  useEffect(() => { if (pkg && f.serviceId !== pkg.service_id) setF((s) => ({ ...s, serviceId: pkg.service_id })); }, [pkg, f.serviceId]);
 
   useEffect(() => {
     supabase.from("zones").select("id, name_ar").eq("active", true).order("id").then(({ data }: { data: Zone[] | null }) => setZones(data || []));
@@ -68,7 +82,7 @@ export default function BookingFlow() {
   }, [supabase, services, zones, f.zoneId]);
 
   const service = services.find((s) => s.id === f.serviceId);
-  const urgent = f.when === "asap" && service?.kind === "quick";
+  const urgent = f.when === "asap" && service?.kind === "quick" && !pkg;
   const [urgentPrice, setUrgentPrice] = useState<number | null>(null);
   useEffect(() => {
     if (!service || !f.zoneId || !urgent) { setUrgentPrice(null); return; }
@@ -78,7 +92,7 @@ export default function BookingFlow() {
   const shownPrice = urgent && urgentPrice ? urgentPrice : service ? prices[service.id] : undefined;
 
   const canNext = useMemo(() => {
-    if (step === 1) return !!f.serviceId;
+    if (step === 1) return mode === "package" ? !!pkg : !!f.serviceId;
     if (step === 2) return !!f.zoneId && f.district.trim().length >= 2 && f.address.trim().length >= 8 && (f.when === "asap" || !!f.at);
     if (step === 3) return f.patientName.trim().length >= 2;
     if (step === 4) return f.name.trim().length >= 2 && /^(\+?20|0)?1[0125][0-9]{8}$/.test(f.phone.replace(/\s/g, ""));
@@ -93,8 +107,9 @@ export default function BookingFlow() {
       p_age: f.age ? Number(f.age) : null, p_gender: f.gender || null, p_address: f.address, p_zone: f.zoneId,
       p_service: f.serviceId, p_scheduled_at: at, p_urgent: urgent,
       p_diagnosis: f.diagnosis || null, p_allergies: f.allergies || null, p_note: f.note || null,
-      p_promo: f.promo || null, p_partner_code: f.ref || null, p_accept_terms: agree,
+      p_promo: mode === "package" ? null : f.promo || null, p_partner_code: f.ref || null, p_accept_terms: agree,
       p_district: f.district || null, p_lat: f.lat, p_lng: f.lng,
+      p_package: mode === "package" && pkg ? pkg.id : null,
     });
     setBusy(false);
     if (error) { setError(errorText(error)); return; }
@@ -121,7 +136,15 @@ export default function BookingFlow() {
         {step === 1 && (
           <>
             <h2 className="m-title">محتاج إيه؟</h2>
-            {GROUPS.map((g) => {
+            {packages.length > 0 && (
+              <div className="seg" role="tablist">
+                <button type="button" role="tab" aria-selected={mode === "single"} className={mode === "single" ? "on" : ""} onClick={() => { setMode("single"); setPkgSlug(""); }}>مرة واحدة</button>
+                <button type="button" role="tab" aria-selected={mode === "package"} className={mode === "package" ? "on" : ""} onClick={() => setMode("package")}>
+                  باقات بخصم <span className="muted">لحد {pct(Math.max(...packages.map((x) => x.discount)))}</span>
+                </button>
+              </div>
+            )}
+            {mode === "single" && GROUPS.map((g) => {
               const list = services.filter((s) => (g.kind === "shift" ? s.kind !== "quick" : s.kind === g.kind));
               if (!list.length) return null;
               return (
@@ -133,6 +156,33 @@ export default function BookingFlow() {
                       style={{ textAlign: "right", cursor: "pointer", borderColor: f.serviceId === s.id ? "var(--brand)" : undefined, background: f.serviceId === s.id ? "var(--brand-tint)" : undefined }}>
                       <div><b>{s.name_ar}</b>{s.kind !== "quick" && <div className="small muted">{Number(s.hours)} ساعة</div>}</div>
                       <b style={{ color: "var(--brand-deep)" }}>{prices[s.id] ? money(prices[s.id]) : "…"}</b>
+                    </button>
+                  ))}
+                </div>
+              );
+            })}
+            {mode === "single" && service && packages.some((x) => x.service_id === service.id) && (
+              <button type="button" className="alert alert-info small" style={{ textAlign: "start", cursor: "pointer", border: 0 }}
+                onClick={() => { setMode("package"); setPkgSlug(packages.find((x) => x.service_id === service.id)!.slug); }}>
+                💡 محتاج {service.name_ar} كذا يوم؟ فيه باقة بتوفّر لحد {pct(Math.max(...packages.filter((x) => x.service_id === service.id).map((x) => x.discount)))}. اضغط تشوفها.
+              </button>
+            )}
+            {mode === "package" && PKG_GROUPS.map((g) => {
+              const list = packages.filter((x) => x.grp === g.key);
+              if (!list.length) return null;
+              return (
+                <div key={g.key} className="stack" style={{ gap: 8 }}>
+                  <div><b>{g.title}</b><div className="small muted">{g.sub}</div></div>
+                  {list.map((x) => (
+                    <button key={x.slug} type="button" onClick={() => setPkgSlug(x.slug)} className={"m-card pk-pick" + (pkgSlug === x.slug ? " on" : "")}>
+                      <div className="row-between" style={{ width: "100%" }}>
+                        <b>{x.name_ar}</b>
+                        <span className="pk-save">-{pct(x.discount)}</span>
+                      </div>
+                      <div className="row-between small" style={{ width: "100%" }}>
+                        <span className="muted">{cadence(x)} · {money(x.unit_price)} {x.kind === "quick" ? "للجلسة" : "لليوم"}</span>
+                        <span><b style={{ color: "var(--brand-deep)" }}>{money(x.total)}</b> <s className="muted">{money(x.list_total)}</s></span>
+                      </div>
                     </button>
                   ))}
                 </div>
@@ -159,7 +209,7 @@ export default function BookingFlow() {
               {f.lat ? "✓ مكانك اتحدد" : locating ? "بيحدد..." : "📍 حدد مكاني على الخريطة (أدق وأسرع)"}
             </button>
             {locError && <div className="small" style={{ color: "var(--danger)" }}>{locError}</div>}
-            <div className="field"><label>الميعاد</label>
+            <div className="field"><label>{pkg && mode === "package" ? "أول يوم في الباقة" : "الميعاد"}</label>
               <div className="grid-2">
                 <button type="button" className={"btn" + (f.when === "asap" ? " btn-primary" : "")} onClick={() => set("when", "asap")}>في أقرب وقت</button>
                 <button type="button" className={"btn" + (f.when === "later" ? " btn-primary" : "")} onClick={() => set("when", "later")}>أحدد ميعاد</button>
@@ -167,7 +217,10 @@ export default function BookingFlow() {
             {f.when === "later" && (
               <input className="input" type="datetime-local" value={f.at} min={localNowPlus(60)} onChange={(e) => set("at", e.target.value)} />
             )}
-            {f.when === "asap" && service?.kind === "quick" && (
+            {pkg && mode === "package" && (
+              <div className="small muted">الجلسات الباقية بتتحدد تلقائياً {pkg.every_days > 1 ? "يوم بعد يوم" : "كل يوم"} بنفس الساعة. لو حبيت تغيّر يوم كلمنا.</div>
+            )}
+            {f.when === "asap" && service?.kind === "quick" && !(pkg && mode === "package") && (
               <div className="alert alert-warning small">الطلب العاجل بيتعامل معاه الأول، وسعره بيزيد شوية ({urgentPrice ? money(urgentPrice) : "…"}).</div>
             )}
           </>
@@ -202,9 +255,9 @@ export default function BookingFlow() {
               <input className="input ltr" style={{ display: "block" }} inputMode="tel" autoComplete="tel" value={f.phone} onChange={(e) => set("phone", e.target.value)} placeholder="01xxxxxxxxx" /></div>
             <div className="field"><label>ملاحظة للممرض (اختياري)</label>
               <input className="input" value={f.note} onChange={(e) => set("note", e.target.value)} placeholder="مثلاً: الجرس بايظ، كلمني أول ما توصل" /></div>
-            <div className="grid-2">
-              <div className="field"><label>كود خصم</label>
-                <input className="input ltr" style={{ display: "block" }} value={f.promo} onChange={(e) => set("promo", e.target.value.toUpperCase())} /></div>
+            <div className={mode === "package" ? "" : "grid-2"}>
+              {mode !== "package" && <div className="field"><label>كود خصم</label>
+                <input className="input ltr" style={{ display: "block" }} value={f.promo} onChange={(e) => set("promo", e.target.value.toUpperCase())} /></div>}
               <div className="field"><label>كود الصيدلية / العيادة</label>
                 <input className="input ltr" style={{ display: "block" }} value={f.ref} onChange={(e) => set("ref", e.target.value.toUpperCase())} /></div>
             </div>
@@ -216,20 +269,32 @@ export default function BookingFlow() {
             <h2 className="m-title">راجع طلبك</h2>
             <div className="m-card">
               <dl className="kv">
-                <dt>الخدمة</dt><dd>{service.name_ar}</dd>
+                <dt>الخدمة</dt><dd>{mode === "package" && pkg ? pkg.name_ar : service.name_ar}</dd>
+                {mode === "package" && pkg && <><dt>الجلسات</dt><dd>{cadence(pkg)}</dd></>}
                 <dt>المنطقة</dt><dd>{f.district}، {zones.find((z) => z.id === f.zoneId)?.name_ar}{f.lat ? " 📍" : ""}</dd>
                 <dt>العنوان</dt><dd>{f.address}</dd>
                 <dt>الميعاد</dt><dd>{f.when === "asap" ? "في أقرب وقت" : new Date(cairoLocalToIso(f.at)).toLocaleString("ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" })}</dd>
                 <dt>المريض</dt><dd>{f.patientName}{f.age ? `، ${f.age} سنة` : ""}</dd>
                 <dt>الموبايل</dt><dd className="ltr">{f.phone}</dd>
               </dl>
-              <div className="price-row total" style={{ marginTop: 10 }}><span>الحساب</span><span>{money(shownPrice)}</span></div>
-              {f.promo && <div className="small muted">خصم الكود بيتحسب بعد ما تأكد</div>}
-              <div className="small muted" style={{ marginTop: 6 }}>الحجز بيتأكد بعربون بالإنستاباي أو المحفظة، وبيظهرلك بعد ما تبعت الطلب.</div>
+              {mode === "package" && pkg ? (
+                <>
+                  <div className="price-row" style={{ marginTop: 10 }}><span>السعر من غير باقة</span><s>{money(pkg.list_total)}</s></div>
+                  <div className="price-row" style={{ color: "var(--success)" }}><span>خصم الباقة {pct(pkg.discount)}</span><span>-{money(pkg.saving)}</span></div>
+                  <div className="price-row total"><span>الباقة كاملة</span><span>{money(pkg.total)}</span></div>
+                  <div className="small muted" style={{ marginTop: 6 }}>بتدفع أول أسبوع بس دلوقتي ({money(pkg.first_payment)}) عشان الحجز يتأكد، والباقي أسبوع بأسبوع.</div>
+                </>
+              ) : (
+                <>
+                  <div className="price-row total" style={{ marginTop: 10 }}><span>الحساب</span><span>{money(shownPrice)}</span></div>
+                  {f.promo && <div className="small muted">خصم الكود بيتحسب بعد ما تأكد</div>}
+                  <div className="small muted" style={{ marginTop: 6 }}>الحجز بيتأكد بعربون بالإنستاباي أو المحفظة، وبيظهرلك بعد ما تبعت الطلب.</div>
+                </>
+              )}
             </div>
             <label className="check" style={{ alignItems: "flex-start", gap: 10 }}>
               <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} style={{ marginTop: 5 }} />
-              <span className="small">موافق على <a href="/terms" target="_blank">شروط الخدمة</a> و<a href="/privacy" target="_blank">سياسة الخصوصية</a>، وإن أي دوا أو محلول هيكون بروشتة طبيب.</span>
+              <span className="small">موافق على <a href="/terms" target="_blank">شروط الخدمة وسياسة الإلغاء</a> و<a href="/privacy" target="_blank">سياسة الخصوصية</a>، وإن أي دوا أو محلول هيكون بروشتة طبيب.</span>
             </label>
           </>
         )}

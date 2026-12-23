@@ -7,11 +7,12 @@ import { dateTime, errorText, money } from "@/lib/format";
 export type PaymentRow = {
   id: string; amount: number; method: string; status: "pending" | "confirmed" | "rejected"; source: string;
   reference: string | null; receipt_path: string | null; note: string | null; created_at: string;
-  collected_by_nurse: string | null;
+  collected_by_nurse: string | null; kind?: "payment" | "refund";
 };
 export type PayState = {
   id: string; code: number; status: string; total: number | null; deposit_due: number; paid_amount: number;
   payment_status: string; deposit_waived_note?: string | null; payments: PaymentRow[];
+  refund_due?: number; refunded_amount?: number;
 };
 
 export const METHOD_LABEL: Record<string, string> = {
@@ -21,6 +22,7 @@ const SOURCE: Record<string, string> = { customer: "من لينك المتابع
 
 /** Small chip for the request list */
 export function payChip(r: PayState): { cls: string; text: string } | null {
+  if (Number(r.refund_due || 0) > Number(r.refunded_amount || 0)) return { cls: "chip-danger", text: "💸 مستحق استرداد" };
   if ((r.payments || []).some((p) => p.status === "pending")) return { cls: "chip-warning", text: "💳 تحويل مستني مراجعة" };
   if (r.status === "cancelled") return null;
   if (r.payment_status === "paid") return { cls: "chip-success", text: "متدفع" };
@@ -45,6 +47,8 @@ export default function PaymentPanel({ r, onChanged }: { r: PayState; onChanged:
   const [reason, setReason] = useState("");
   const [manual, setManual] = useState({ amount: "", method: "instapay", byNurse: false });
   const [waiveNote, setWaiveNote] = useState("");
+  const owedBack = Math.max(Number(r.refund_due || 0) - Number(r.refunded_amount || 0), 0);
+  const [refund, setRefund] = useState({ amount: owedBack ? String(owedBack) : "", method: "instapay", note: "" });
 
   const left = Math.max(Number(r.total || 0) - Number(r.paid_amount || 0), 0);
   const pays = [...(r.payments || [])].sort((a, b) => b.created_at.localeCompare(a.created_at));
@@ -77,7 +81,7 @@ export default function PaymentPanel({ r, onChanged }: { r: PayState; onChanged:
           {pays.map((p) => (
             <div key={p.id} className="pay-row">
               <div className="stack" style={{ gap: 4 }}>
-                <div><b>{money(p.amount)}</b> · {METHOD_LABEL[p.method] || p.method} · <span className="small muted">{SOURCE[p.source] || p.source} · {dateTime(p.created_at)}</span></div>
+                <div>{p.kind === "refund" && <span className="chip chip-danger" style={{ marginInlineEnd: 6 }}>استرداد</span>}<b>{money(p.amount)}</b> · {METHOD_LABEL[p.method] || p.method} · <span className="small muted">{p.kind === "refund" ? "اترجع للعميل" : SOURCE[p.source] || p.source} · {dateTime(p.created_at)}</span></div>
                 {p.reference && <div className="small">مرجع: <span className="ltr">{p.reference}</span></div>}
                 {p.note && <div className="small muted">{p.note}</div>}
                 {p.receipt_path && !receipt[p.id] && <button className="btn btn-sm" style={{ alignSelf: "flex-start" }} onClick={() => showReceipt(p)}>اعرض صورة التحويل</button>}
@@ -138,6 +142,30 @@ export default function PaymentPanel({ r, onChanged }: { r: PayState; onChanged:
             <button className="btn btn-sm" disabled={busy || !Number(manual.amount)} onClick={() => run(
               () => supabase.rpc("record_payment", { p_request: r.id, p_amount: Number(manual.amount), p_method: manual.method, p_by_nurse: manual.method === "cash" && manual.byNurse }),
               "اتسجل.")}>سجّل</button>
+          </div>
+        </details>
+      )}
+
+
+      {(owedBack > 0 || Number(r.paid_amount) > 0) && (
+        <details style={{ marginTop: 10 }} open={owedBack > 0}>
+          <summary className="small" style={{ cursor: "pointer", color: owedBack > 0 ? "var(--danger)" : "var(--ink-muted)", fontWeight: 600 }}>
+            {owedBack > 0 ? `💸 مستحق للعميل ${money(owedBack)}، سجّل الاسترداد بعد ما ترجّعه` : "استرداد للعميل (شكوى أو تعويض)"}
+          </summary>
+          <div className="stack" style={{ marginTop: 10 }}>
+            <div className="small muted">رجّع الفلوس خلال 7 أيام بنفس طريقة الدفع، وبعدين سجّلها هنا. العميل هيوصله واتساب.</div>
+            <div className="grid-2">
+              <div className="field"><label>المبلغ</label>
+                <input className="input" type="number" min={1} max={Number(r.paid_amount)} value={refund.amount} onChange={(e) => setRefund({ ...refund, amount: e.target.value })} /></div>
+              <div className="field"><label>رجعته على</label>
+                <select className="select" value={refund.method} onChange={(e) => setRefund({ ...refund, method: e.target.value })}>
+                  {Object.entries(METHOD_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </select></div>
+            </div>
+            <input className="input" value={refund.note} onChange={(e) => setRefund({ ...refund, note: e.target.value })} placeholder="ملاحظة (مثلاً: رقم العملية)" />
+            <button className="btn btn-sm" disabled={busy || !Number(refund.amount)} onClick={() => run(
+              () => supabase.rpc("record_refund", { p_request: r.id, p_amount: Number(refund.amount), p_method: refund.method, p_note: refund.note || null }),
+              "اتسجل الاسترداد ووصل العميل رسالة.")}>سجّل الاسترداد</button>
           </div>
         </details>
       )}

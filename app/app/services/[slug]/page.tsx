@@ -2,7 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import ChatWidget from "@/components/customer/ChatWidget";
 import { money } from "@/lib/format";
-import { publicCatalog } from "@/lib/public-data";
+import { publicCatalog, publicPackages } from "@/lib/public-data";
+import PackageCards from "@/components/customer/PackageCards";
 import { GENERAL_FAQ, SERVICE_PAGES } from "@/lib/services-content";
 import { SITE_URL } from "@/lib/site";
 
@@ -25,8 +26,9 @@ export default async function ServicePage({ params }: { params: Promise<{ slug: 
   const { slug } = await params;
   const p = SERVICE_PAGES.find((x) => x.slug === slug);
   if (!p) notFound();
-  const { services } = await publicCatalog();
+  const [{ services }, allPackages] = await Promise.all([publicCatalog(), publicPackages()]);
   const list = services.filter((s) => p.match(s.name_ar));
+  const pkgs = allPackages.filter((x) => list.some((s) => s.id === x.service_id));
   const others = SERVICE_PAGES.filter((x) => x.slug !== p.slug);
   const faq = [...p.faq, ...GENERAL_FAQ.slice(0, 3)];
   const url = `${SITE_URL}/services/${p.slug}`;
@@ -36,7 +38,8 @@ export default async function ServicePage({ params }: { params: Promise<{ slug: 
       "@context": "https://schema.org", "@type": "Service", name: p.title, description: p.summary, url,
       serviceType: "Home nursing", provider: { "@id": `${SITE_URL}/#org`, "@type": "MedicalBusiness", name: "قريب", url: SITE_URL },
       areaServed: [{ "@type": "City", name: "القاهرة" }, { "@type": "City", name: "الجيزة" }],
-      offers: list.filter((s) => s.price).map((s) => ({ "@type": "Offer", name: s.name_ar, price: s.price, priceCurrency: "EGP", url: `${SITE_URL}/book?service=${s.id}` })),
+      offers: [...list.filter((s) => s.price).map((s) => ({ "@type": "Offer", name: s.name_ar, price: s.price, priceCurrency: "EGP", url: `${SITE_URL}/book?service=${s.id}` })),
+        ...pkgs.map((x) => ({ "@type": "Offer", name: x.name_ar, price: x.total, priceCurrency: "EGP", url: `${SITE_URL}/book?package=${x.slug}` }))],
     },
     { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) },
     { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [
@@ -74,6 +77,14 @@ export default async function ServicePage({ params }: { params: Promise<{ slug: 
         ))}
         <p className="muted small">الحجز بيتأكد بعربون بسيط بالإنستاباي أو المحفظة، والباقي بعد الزيارة. الطلب العاجل في نفس اليوم ممكن سعره يزيد، وبيظهر لك قبل ما تأكد.</p>
       </section>
+
+      {pkgs.length > 0 && (
+        <section className="lp-wrap lp-section" id="packages">
+          <h2>باقات بخصم</h2>
+          <p className="muted">لو محتاج الخدمة دي كذا يوم، الباقة أوفر.</p>
+          <PackageCards list={pkgs} />
+        </section>
+      )}
 
       <section className="lp-wrap lp-section lp-cols">
         <div><h2>الخدمة بتشمل إيه</h2><ul className="lp-when">{p.includes.map((x) => <li key={x}>{x}</li>)}</ul></div>

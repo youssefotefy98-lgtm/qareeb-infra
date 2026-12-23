@@ -15,6 +15,7 @@ type Data = {
   asap?: boolean; day?: string; at?: string;
   patient_name?: string; age?: number | null; customer_name?: string; phone?: string; note?: string | null;
   code?: number; token?: string;
+  package_id?: number | null; package_name?: string;
 };
 type Session = { id: string; channel: string; step: string; data: Data; turns: number; updated_at: string };
 
@@ -33,9 +34,12 @@ type PayInfo = { required: boolean; deposit_due: number; deposit_left: number; l
 /** How much to transfer now and where; null when nothing is due before the visit */
 export async function paymentText(token: string, code: number, channel: string): Promise<string | null> {
   const { data } = await supabaseAdmin().rpc("public_track", { p_token: token });
-  const p = (data as { payment?: PayInfo } | null)?.payment;
+  const t = data as { payment?: PayInfo; sessions?: number } | null;
+  const p = t?.payment;
   if (!p || !p.required || Number(p.deposit_left) <= 0 || p.status === "waived") return null;
-  const L = [`💳 عشان الحجز يتأكد والممرض يتحرك، حوّل العربون ${Number(p.deposit_left)} ج` +
+  const what = Number(t?.sessions) > 1 ? (Number(p.deposit_left) >= Number(p.left) ? "قيمة الباقة" : "أول أسبوع من الباقة")
+    : Number(p.deposit_left) >= Number(p.left) ? "المبلغ" : "العربون";
+  const L = [`💳 عشان الحجز يتأكد والممرض يتحرك، حوّل ${what} ${Number(p.deposit_left)} ج` +
     (Number(p.left) > Number(p.deposit_left) ? ` (أو المبلغ كامل ${Number(p.left)} ج)` : "") + "."];
   if (p.instapay) L.push(`إنستاباي: ${p.instapay}`);
   if (p.wallet) L.push(`محفظة: ${p.wallet}`);
@@ -92,6 +96,13 @@ async function services() {
   const { data } = await supabaseAdmin().from("services").select("id, name_ar, kind").eq("active", true).order("id");
   return (data || []) as { id: number; name_ar: string; kind: string }[];
 }
+type BotPkg = { id: number; name_ar: string; service_id: number; total: number; unit_price: number; discount: number; sessions: number; kind: string; first_payment: number };
+async function packagesFor(serviceId?: number) {
+  const { data } = await supabaseAdmin().rpc("public_packages", {});
+  return ((data || []) as BotPkg[]).filter((p) => p.service_id === serviceId);
+}
+const pkgLabel = (p: BotPkg) => `${p.name_ar} — ${Number(p.total).toLocaleString("en-US")} ج (وفّر ${Math.round(Number(p.discount) * 100)}%)`;
+
 async function zones() {
   const { data } = await supabaseAdmin().from("zones").select("id, name_ar").eq("active", true).order("id");
   return (data || []) as { id: number; name_ar: string }[];
@@ -108,12 +119,18 @@ async function prompt(step: string, d: Data, channel: string): Promise<BotReply>
       const list = await services();
       return { messages: ["أهلاً بيك في قريب 💚 هنحجزلك ممرض لحد البيت في دقيقتين.", "محتاج خدمة إيه؟"], options: list.map((s) => s.name_ar) };
     }
+    case "plan": {
+      const pk = await packagesFor(d.service_id);
+      const { data } = await supabaseAdmin().rpc("public_quote", { p_service: d.service_id, p_zone: d.zone_id ?? null, p_urgent: false });
+      const one = Number((data as { price: number }[] | null)?.[0]?.price ?? 0);
+      return { messages: [`محتاجها مرة واحدة ولا كذا يوم؟ الباقات أوفر.`], options: [`مرة واحدة — ${one.toLocaleString("en-US")} ج`, ...pk.map(pkgLabel)] };
+    }
     case "zone": return { messages: ["المريض في أنهي محافظة؟"], options: (await zones()).map((z) => z.name_ar) };
     case "district": return { messages: ["في أنهي حي أو منطقة؟ (مثلاً: مدينة نصر، المعادي، الدقي)"] };
     case "address": return { messages: [channel === "whatsapp"
       ? "اكتب العنوان بالتفصيل: الشارع، رقم العمارة، الدور، الشقة، وعلامة مميزة. ولو تقدر ابعت اللوكيشن 📍 كمان."
       : "اكتب العنوان بالتفصيل: الشارع، رقم العمارة، الدور، الشقة، وعلامة مميزة."] };
-    case "day": return { messages: ["عايز الممرض ييجي إمتى؟"], options: [...(d.service_kind === "quick" ? ["في أقرب وقت"] : []), ...dayOptions().map((x) => x.label)] };
+    case "day": return { messages: [d.package_id ? "الباقة تبدأ إمتى؟ (أول يوم، والباقي بيتحدد تلقائياً بنفس الساعة)" : "عايز الممرض ييجي إمتى؟"], options: [...(d.service_kind === "quick" && !d.package_id ? ["في أقرب وقت"] : []), ...dayOptions().map((x) => x.label)] };
     case "hour": return { messages: ["الساعة كام تقريباً؟"], options: hourOptions(d.day!).map(hourLabel) };
     case "patient_name": return { messages: ["اسم المريض إيه؟"] };
     case "age": return { messages: ["سنه كام؟ (أو اكتب: تخطي)"] };
@@ -123,13 +140,18 @@ async function prompt(step: string, d: Data, channel: string): Promise<BotReply>
       : { messages: ["رقم موبايلك (يفضّل عليه واتساب):"] };
     case "note": return { messages: ["فيه حاجة الممرض لازم يعرفها؟ حالة المريض، حساسية من دوا، أو ملاحظة على العنوان. (أو اكتب: مفيش)"] };
     case "confirm": {
-      const urgent = !!d.asap && d.service_kind === "quick";
+      const urgent = !!d.asap && d.service_kind === "quick" && !d.package_id;
       const { data } = await supabaseAdmin().rpc("public_quote", { p_service: d.service_id, p_zone: d.zone_id, p_urgent: urgent });
-      const price = Number((data as { price: number }[] | null)?.[0]?.price ?? 0);
+      let price = Number((data as { price: number }[] | null)?.[0]?.price ?? 0);
+      let first = 0;
+      if (d.package_id) {
+        const p = (await packagesFor(d.service_id)).find((x) => x.id === d.package_id);
+        if (p) { price = Number(p.total); first = Number(p.first_payment); }
+      }
       return {
         messages: [[
           "راجع طلبك:",
-          `• الخدمة: ${d.service_name}`,
+          `• ${d.package_id ? "الباقة" : "الخدمة"}: ${d.package_name || d.service_name}`,
           `• المكان: ${d.district}، ${d.zone_name}`,
           `• العنوان: ${d.address}${d.lat ? " 📍" : ""}`,
           `• الميعاد: ${fmtWhen(d)}`,
@@ -137,7 +159,9 @@ async function prompt(step: string, d: Data, channel: string): Promise<BotReply>
           `• التواصل: ${d.customer_name} ${d.phone}`,
           d.note ? `• ملاحظة: ${d.note}` : "",
           "",
-          `الحساب: ${price.toLocaleString("en-US")} ج${urgent ? " (طلب عاجل)" : ""}، والدفع بعد الزيارة كاش أو إنستاباي.`,
+          d.package_id
+            ? `الباقة كاملة: ${price.toLocaleString("en-US")} ج، وبتدفع أول أسبوع بس (${first.toLocaleString("en-US")} ج) عشان الحجز يتأكد.`
+            : `الحساب: ${price.toLocaleString("en-US")} ج${urgent ? " (طلب عاجل)" : ""}، والحجز بيتأكد بعربون بالإنستاباي أو المحفظة.`,
           `بتأكيدك انت موافق على الشروط وسياسة الخصوصية: ${SITE_URL}/terms`,
         ].filter((x) => x !== "").join("\n")],
         options: ["أكّد الطلب", "ابدأ من الأول"],
@@ -147,7 +171,7 @@ async function prompt(step: string, d: Data, channel: string): Promise<BotReply>
   }
 }
 
-const ORDER = ["service", "zone", "district", "address", "day", "hour", "patient_name", "age", "customer_name", "phone", "note", "confirm"];
+const ORDER = ["service", "plan", "zone", "district", "address", "day", "hour", "patient_name", "age", "customer_name", "phone", "note", "confirm"];
 
 /** Handles one message and returns what to say back */
 export async function botTurn(sessionId: string, channel: "web" | "whatsapp", text: string, extra?: { lat?: number; lng?: number; phone?: string }): Promise<BotReply> {
@@ -167,6 +191,11 @@ export async function botTurn(sessionId: string, channel: "web" | "whatsapp", te
     return { messages: [...before, ...p.messages], options: p.options };
   };
   const again = async (why: string) => { const p = await prompt(s.step, s.data, channel); await save(s.step); return { messages: [why, ...p.messages], options: p.options }; };
+  const afterPlan = async (before: string[]) => {
+    const zs = await zones();
+    if (zs.length === 1) { s.data.zone_id = zs[0].id; s.data.zone_name = zs[0].name_ar; return go("district", before); }
+    return go("zone", before);
+  };
   const next = (after: string, before: string[] = []) => {
     return go(ORDER[ORDER.indexOf(after) + 1] ?? "confirm", before);
   };
@@ -194,10 +223,18 @@ export async function botTurn(sessionId: string, channel: "web" | "whatsapp", te
       const list = await services();
       const i = pick(input, list.map((x) => x.name_ar));
       if (i < 0) return again("مش لاقي الخدمة دي، اختار رقم من القايمة:");
-      s.data = { ...s.data, service_id: list[i].id, service_name: list[i].name_ar, service_kind: list[i].kind };
-      const zs = await zones();
-      if (zs.length === 1) { s.data.zone_id = zs[0].id; s.data.zone_name = zs[0].name_ar; return go("district", [`تمام: ${list[i].name_ar} ✓`]); }
-      return go("zone", [`تمام: ${list[i].name_ar} ✓`]);
+      s.data = { ...s.data, service_id: list[i].id, service_name: list[i].name_ar, service_kind: list[i].kind, package_id: null, package_name: undefined };
+      if ((await packagesFor(list[i].id)).length) return go("plan", [`تمام: ${list[i].name_ar} ✓`]);
+      return afterPlan([`تمام: ${list[i].name_ar} ✓`]);
+    }
+    case "plan": {
+      const pk = await packagesFor(s.data.service_id);
+      const i = pick(input, ["مرة واحدة", ...pk.map(pkgLabel)]);
+      const j = i < 0 ? pick(input, ["مرة واحدة", ...pk.map((p) => p.name_ar)]) : i;
+      if (j < 0) return again("اختار رقم من القايمة:");
+      if (j === 0) { s.data.package_id = null; return afterPlan(["تمام: مرة واحدة ✓"]); }
+      s.data.package_id = pk[j - 1].id; s.data.package_name = pk[j - 1].name_ar;
+      return afterPlan([`تمام: ${pk[j - 1].name_ar} ✓`]);
     }
     case "zone": {
       const zs = await zones();
@@ -217,11 +254,12 @@ export async function botTurn(sessionId: string, channel: "web" | "whatsapp", te
       return next("address");
     case "day": {
       const days = dayOptions();
-      const opts = [...(s.data.service_kind === "quick" ? ["في أقرب وقت"] : []), ...days.map((x) => x.label)];
+      const asapOk = s.data.service_kind === "quick" && !s.data.package_id;
+      const opts = [...(asapOk ? ["في أقرب وقت"] : []), ...days.map((x) => x.label)];
       const i = pick(input, opts);
       if (i < 0) return again("اختار يوم من القايمة:");
       if (opts[i] === "في أقرب وقت") { s.data.asap = true; s.data.at = new Date(Date.now() + 3600000).toISOString(); return go("patient_name"); }
-      s.data.asap = false; s.data.day = days[i - (s.data.service_kind === "quick" ? 1 : 0)].date;
+      s.data.asap = false; s.data.day = days[i - (asapOk ? 1 : 0)].date;
       if (hourOptions(s.data.day).length === 0) return again("مفيش مواعيد فاضية النهارده خلاص، اختار يوم تاني:");
       return go("hour");
     }
@@ -264,9 +302,10 @@ export async function botTurn(sessionId: string, channel: "web" | "whatsapp", te
       const { data, error } = await db.rpc("public_book", {
         p_customer_name: d.customer_name, p_phone: d.phone, p_patient_name: d.patient_name, p_age: d.age ?? null, p_gender: null,
         p_address: d.address, p_zone: d.zone_id, p_service: d.service_id, p_scheduled_at: d.at,
-        p_urgent: !!d.asap && d.service_kind === "quick", p_diagnosis: null, p_allergies: null, p_note: d.note ?? null,
+        p_urgent: !!d.asap && d.service_kind === "quick" && !d.package_id, p_diagnosis: null, p_allergies: null, p_note: d.note ?? null,
         p_promo: null, p_partner_code: null, p_accept_terms: true,
         p_district: d.district ?? null, p_lat: d.lat ?? null, p_lng: d.lng ?? null, p_source: channel === "whatsapp" ? "whatsapp" : "bot",
+        p_package: d.package_id ?? null,
       });
       if (error) return again(`ماقدرناش نسجل الطلب: ${error.message}`);
       const res = data as { code: number; token: string };

@@ -8,6 +8,7 @@ import {
 } from "@/lib/format";
 import NewRequestModal from "@/components/NewRequestModal";
 import PaymentPanel, { type PaymentRow, depositMissing, payChip } from "@/components/PaymentPanel";
+import CancelModal from "@/components/CancelModal";
 
 type Nurse = { full_name: string; phone: string; gender: string | null };
 type Offer = {
@@ -29,6 +30,10 @@ export type Req = {
   offers: Offer[];
   deposit_due: number; paid_amount: number; payment_status: string; deposit_waived_note: string | null;
   payments: PaymentRow[];
+  package_id: number | null; sessions: number; every_days: number; unit_price: number | null;
+  refund_due: number; refunded_amount: number; cancelled_by: string | null; cancel_reason: string | null;
+  packages: { name_ar: string } | null;
+  visits: { id: string; status: string; starts_at: string; session_no: number | null; nurse_amount: number | null }[];
 };
 type Suggestion = {
   nurse_id: string; full_name: string; category: string; distance_km: number | null;
@@ -38,16 +43,18 @@ type Suggestion = {
 const SELECT = `id, code, status, urgent, scheduled_at, source, admin_note, list_price, discount_amount, discount_reason,
   promo_code, subtotal, nurse_amount, partner_amount, company_amount, total, created_at,
   deposit_due, paid_amount, payment_status, deposit_waived_note,
-  payments(id, amount, method, status, source, reference, receipt_path, note, created_at, collected_by_nurse),
+  package_id, sessions, every_days, unit_price, refund_due, refunded_amount, cancelled_by, cancel_reason,
+  packages(name_ar), visits(id, status, starts_at, session_no, nurse_amount),
+  payments(id, amount, method, status, source, reference, receipt_path, note, created_at, collected_by_nurse, kind),
   services(name_ar, kind, hours),
   patients(full_name, age, gender, diagnosis, allergies, address, lat, lng, district, zones(name_ar)),
   customers(full_name, phone),
   partners(name),
   offers(id, status, sent_at, expires_at, whatsapp_sent_at, responded_at, nurses(full_name, phone, gender))`;
 
-const hasPending = (r: Req) => (r.payments || []).some((p) => p.status === "pending");
+const hasPending = (r: Req) => (r.payments || []).some((p) => p.status === "pending") || Number(r.refund_due) > Number(r.refunded_amount);
 const TABS: { key: string; label: string; statuses: RequestStatus[]; only?: (r: Req) => boolean }[] = [
-  { key: "pay", label: "💳 تحويلات", statuses: ["new", "offered", "nurse_accepted", "confirmed", "in_progress", "completed"], only: hasPending },
+  { key: "pay", label: "💳 تحويلات واسترداد", statuses: ["new", "offered", "nurse_accepted", "confirmed", "in_progress", "completed", "cancelled"], only: hasPending },
   { key: "new", label: "جديدة", statuses: ["new"] },
   { key: "offered", label: "مستنية رد الممرض", statuses: ["offered"] },
   { key: "accepted", label: "مستنية تأكيدك", statuses: ["nurse_accepted"] },
@@ -56,6 +63,7 @@ const TABS: { key: string; label: string; statuses: RequestStatus[]; only?: (r: 
   { key: "cancelled", label: "ملغية", statuses: ["cancelled"] },
 ];
 
+const VISIT_LABEL: Record<string, string> = { scheduled: "مستنية", confirmed: "مستنية", on_the_way: "في الطريق", arrived: "وصل", started: "شغال", handed_over: "اتسلّمت", completed: "خلصت", cancelled: "اتلغت", no_show: "ماحضرش" };
 const FLOW: RequestStatus[] = ["new", "offered", "nurse_accepted", "confirmed", "in_progress", "completed"];
 
 /** The offer that matters: the one a nurse took, otherwise the newest */
@@ -160,7 +168,8 @@ function RequestRow({ r, selected, onClick }: { r: Req; selected: boolean; onCli
       onKeyDown={(e) => { if (e.key === "Enter") onClick(); }}>
       <div>
         <div className="row">
-          <span className="title">#{r.code} · {r.services?.name_ar}</span>
+          <span className="title">#{r.code} · {r.packages?.name_ar || r.services?.name_ar}</span>
+          {Number(r.sessions) > 1 && <span className="chip chip-brand">📦 {(r.visits || []).filter((v) => v.status === "completed").length}/{r.sessions}</span>}
           {r.urgent && <span className="chip chip-danger">عاجل</span>}
           {r.partners && <span className="chip">🤝 {r.partners.name}</span>}
           {payChip(r) && <span className={"chip " + payChip(r)!.cls}>{payChip(r)!.text}</span>}
@@ -198,7 +207,8 @@ function RequestDetail({ r, onChanged }: { r: Req; onChanged: () => void }) {
   const [discountReason, setDiscountReason] = useState<"nearby" | "manual">("nearby");
   const o = latestOffer(r);
   const canOffer = r.status === "new" || (r.status === "offered" && o?.status === "sent");
-  const canDiscount = ["new", "offered", "nurse_accepted"].includes(r.status) && !r.promo_code;
+  const canDiscount = ["new", "offered", "nurse_accepted"].includes(r.status) && !r.promo_code && !r.package_id;
+  const [cancelOpen, setCancelOpen] = useState(false);
   const p = r.patients;
 
   useEffect(() => {
@@ -238,10 +248,7 @@ function RequestDetail({ r, onChanged }: { r: Req; onChanged: () => void }) {
     () => supabase.rpc("apply_discount", { p_request: r.id, p_amount: Number(discount || 0), p_reason: discountReason }),
     Number(discount || 0) > 0 ? "اتعمل الخصم واتحسب السعر من جديد." : "اتشال الخصم.",
   );
-  const cancel = () => {
-    if (!confirm(`متأكد إنك عايز تلغي طلب #${r.code}؟`)) return;
-    run(() => supabase.from("requests").update({ status: "cancelled" }).eq("id", r.id), "الطلب اتلغى.");
-  };
+  const cancel = () => setCancelOpen(true);
 
   const step = FLOW.indexOf(r.status);
   const mapsUrl = p?.lat && p?.lng ? `https://maps.google.com/?q=${p.lat},${p.lng}` : null;
@@ -260,6 +267,8 @@ function RequestDetail({ r, onChanged }: { r: Req; onChanged: () => void }) {
       <div className="divider" />
       <dl className="kv">
         <dt>الخدمة</dt><dd>{r.services?.name_ar}{r.urgent && " · عاجل"}</dd>
+        {r.packages && <><dt>الباقة</dt><dd>{r.packages.name_ar} · {r.sessions} {r.services?.kind === "quick" ? "جلسة" : "يوم"}{Number(r.every_days) > 1 ? " يوم بعد يوم" : ""} · {money(r.unit_price)} للجلسة</dd></>}
+        {r.status === "cancelled" && r.cancel_reason && <><dt>سبب الإلغاء</dt><dd>{r.cancelled_by === "qareeb" ? "من قريب: " : "من العميل: "}{r.cancel_reason}</dd></>}
         <dt>الميعاد</dt><dd>{dateTime(r.scheduled_at)}</dd>
         <dt>المنطقة</dt><dd>{[p?.district, p?.zones?.name_ar].filter(Boolean).join("، ") || "—"}{p?.lat ? <> · <a target="_blank" rel="noreferrer" href={`https://maps.google.com/?q=${p.lat},${p.lng}`}>الخريطة</a></> : null}</dd>
         <dt>العنوان</dt><dd>{p?.address}{mapsUrl && <> · <a href={mapsUrl} target="_blank" rel="noreferrer">الخريطة</a></>}</dd>
@@ -276,7 +285,7 @@ function RequestDetail({ r, onChanged }: { r: Req; onChanged: () => void }) {
         <>
           <div className="price-row"><span>السعر الأساسي</span><span>{money(r.list_price)}</span></div>
           <div className="price-row" style={{ color: "var(--success)" }}>
-            <span>خصم ({r.discount_reason === "promo" ? `كود ${r.promo_code}` : r.discount_reason === "nearby" ? "ممرض قريب" : "من الإدارة"})</span>
+            <span>خصم ({r.discount_reason === "promo" ? `كود ${r.promo_code}` : r.discount_reason === "package" ? "الباقة" : r.discount_reason === "nearby" ? "ممرض قريب" : "من الإدارة"})</span>
             <span>-{money(r.discount_amount)}</span>
           </div>
         </>
@@ -399,12 +408,31 @@ function RequestDetail({ r, onChanged }: { r: Req; onChanged: () => void }) {
         </>
       )}
 
+      {Number(r.sessions) > 1 && (r.visits || []).length > 0 && (
+        <>
+          <div className="divider" />
+          <h3 className="section-title">الجلسات</h3>
+          <div className="sessions-list">
+            {[...r.visits].sort((a, b) => a.starts_at.localeCompare(b.starts_at)).map((v) => (
+              <div key={v.id} className="row-between small">
+                <span>جلسة {v.session_no ?? "—"} · {dateTime(v.starts_at)}</span>
+                <span className={"chip " + (v.status === "completed" ? "chip-success" : v.status === "cancelled" ? "chip-danger" : ["on_the_way", "arrived", "started"].includes(v.status) ? "chip-warning" : "")}>
+                  {VISIT_LABEL[v.status] || v.status}
+                </span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
       {!["completed", "cancelled"].includes(r.status) && (
         <>
           <div className="divider" />
-          <button className="btn btn-danger btn-sm" disabled={busy} onClick={cancel}>إلغاء الطلب</button>
+          <button className="btn btn-danger btn-sm" disabled={busy} onClick={cancel}>{Number(r.sessions) > 1 && r.status === "in_progress" ? "إيقاف الباقة" : "إلغاء الطلب"}</button>
         </>
       )}
+      {cancelOpen && <CancelModal requestId={r.id} code={r.code} onClose={() => setCancelOpen(false)}
+        onDone={(m) => { setCancelOpen(false); setMsg({ kind: "success", text: m }); onChanged(); }} />}
     </div>
   );
 }

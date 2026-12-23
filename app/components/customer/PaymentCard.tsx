@@ -16,8 +16,8 @@ const METHODS = [
 ];
 
 // Tracking page: what to pay, where to send it, and the receipt upload
-export default function PaymentCard({ token, code, p, requestStatus, onDone }: {
-  token: string; code: number; p: Payment; requestStatus: string; onDone: () => void;
+export default function PaymentCard({ token, code, p, requestStatus, onDone, sessions = 1 }: {
+  token: string; code: number; p: Payment; requestStatus: string; onDone: () => void; sessions?: number;
 }) {
   const pending = p.items.filter((i) => i.status === "pending");
   const rejected = p.items.filter((i) => i.status === "rejected").slice(-1)[0];
@@ -38,7 +38,7 @@ export default function PaymentCard({ token, code, p, requestStatus, onDone }: {
 
   const copy = (v: string) => { navigator.clipboard.writeText(v); setCopied(v); setTimeout(() => setCopied(null), 1500); };
   const choices = needDeposit && p.deposit_left < p.left
-    ? [{ v: p.deposit_left, label: `العربون ${money(p.deposit_left)}`, hint: "والباقي بعد الزيارة" }, { v: p.left, label: `المبلغ كامل ${money(p.left)}`, hint: "وخلاص مفيش حساب بعد كده" }]
+    ? [{ v: p.deposit_left, label: `${sessions > 1 ? "أول أسبوع" : "العربون"} ${money(p.deposit_left)}`, hint: sessions > 1 ? "والباقي أسبوع بأسبوع" : "والباقي بعد الزيارة" }, { v: p.left, label: `${sessions > 1 ? "الباقة كاملة" : "المبلغ كامل"} ${money(p.left)}`, hint: "وخلاص مفيش حساب بعد كده" }]
     : null;
 
   async function send() {
@@ -60,11 +60,13 @@ export default function PaymentCard({ token, code, p, requestStatus, onDone }: {
   return (
     <div className="m-card stack pay-card" id="pay">
       <div className="row-between">
-        <b>{fullUpfront ? "ادفع عشان الحجز يتأكد" : needDeposit ? "أكّد حجزك بالعربون" : requestStatus === "completed" ? "باقي الحساب" : "الدفع"}</b>
+        <b>{sessions > 1 ? (needDeposit ? "ادفع أول أسبوع عشان الباقة تتأكد" : "دفع الباقة") : fullUpfront ? "ادفع عشان الحجز يتأكد" : needDeposit ? "أكّد حجزك بالعربون" : requestStatus === "completed" ? "باقي الحساب" : "الدفع"}</b>
         <span className={"chip " + (p.paid > 0 ? "chip-success" : "chip-warning")}>{p.paid > 0 ? `اتدفع ${money(p.paid)}` : "لسه مادفعتش"}</span>
       </div>
       {needDeposit ? (
-        <div className="small">{fullUpfront
+        <div className="small">{sessions > 1
+          ? <>الباقة بتتدفع أسبوع بأسبوع: حوّل <b>{money(p.deposit_left)}</b> دلوقتي والممرض بيتأكد بعد ما الفلوس توصل، وهنفكرك قبل الأسبوع اللي بعده.</>
+          : fullUpfront
           ? <>الشيفتات والرعاية بتتدفع مقدماً: حوّل <b>{money(p.deposit_left)}</b> والممرض بيتأكد بعد ما الفلوس توصل.</>
           : <>الحجز بيتأكد والممرض بيتحرك بعد ما العربون يوصل. تقدر تدفع المبلغ كامل لو تحب.</>}</div>
       ) : (

@@ -12,7 +12,7 @@ type Visit = {
   starts_at: string; ends_at: string; patient_name: string; age: number | null; gender: string | null;
   diagnosis: string | null; allergies: string | null; address: string; lat: number | null; lng: number | null;
   zone: string | null; amount: number; note: string | null; late_minutes: number | null;
-  customer_left: number; cash_collected: number;
+  customer_left: number; cash_collected: number; session_no: number | null; sessions: number;
 };
 
 const NEXT: Record<string, { step: string; label: string; needsLocation: boolean } | undefined> = {
@@ -143,7 +143,7 @@ export default function NurseVisits() {
           return (
             <div key={v.visit_id} className="m-card">
               <div className="row-between">
-                <b>{v.service}</b>
+                <b>{v.service}{Number(v.sessions) > 1 && v.session_no ? <span className="small muted"> · جلسة {v.session_no} من {v.sessions}</span> : null}</b>
                 <span className="chip chip-brand">{STATUS_TEXT[v.status] || v.status}</span>
               </div>
               <div className="steps" aria-hidden style={{ marginTop: 8 }}>{ORDER.slice(0, 4).map((s, i) => <span key={s} className={i <= step ? "on" : ""} />)}</div>

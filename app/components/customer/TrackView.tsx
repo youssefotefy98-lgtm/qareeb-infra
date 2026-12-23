@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { dateTime, errorText, money, waLink } from "@/lib/format";
 import PaymentCard, { type Payment } from "./PaymentCard";
+import CancelBox, { type Quote } from "./CancelBox";
 
 type Track = {
   code: number; status: string; service: string; hours: number; scheduled_at: string; zone: string | null;
@@ -12,6 +13,8 @@ type Track = {
   nurse: { name: string; gender: string | null; rating: number | null } | null;
   visit_status: string | null; steps: Record<string, string>; can_rate: boolean; rated: number | null;
   payment: Payment;
+  package: string | null; sessions: number; every_days: number; unit_price: number | null; sessions_done: number; next_session: string | null;
+  can_cancel: boolean; cancel_quote: Quote | null; cancelled_by: string | null; refund_due: number; refunded: number;
 };
 
 export default function TrackView({ token }: { token: string }) {
@@ -44,7 +47,7 @@ export default function TrackView({ token }: { token: string }) {
   const STEPS = [
     { key: "received", label: "استلمنا طلبك", done: true, at: null as string | null },
     ...(t.payment?.required && Number(t.payment.deposit_due) > 0 && t.payment.status !== "waived"
-      ? [{ key: "paid", label: Number(t.payment.deposit_left) > 0 ? `مستنيين العربون (${money(t.payment.deposit_left)})` : "العربون وصل ✓", done: Number(t.payment.deposit_left) <= 0, at: null as string | null }]
+      ? [{ key: "paid", label: Number(t.payment.deposit_left) > 0 ? `مستنيين ${Number(t.sessions) > 1 ? "دفع أول أسبوع" : "العربون"} (${money(t.payment.deposit_left)})` : `${Number(t.sessions) > 1 ? "أول أسبوع اتدفع" : "العربون وصل"} ✓`, done: Number(t.payment.deposit_left) <= 0, at: null as string | null }]
       : []),
     { key: "admin_confirmed", label: t.nurse ? `${who} هي اللي جاية` : "بنختارلك أقرب ممرض", done: !!t.steps.admin_confirmed, at: t.steps.admin_confirmed },
     { key: "on_the_way", label: "في الطريق ليك", done: !!t.steps.on_the_way, at: t.steps.on_the_way },
@@ -69,7 +72,7 @@ export default function TrackView({ token }: { token: string }) {
     <div className="m-shell" style={{ paddingBottom: 24 }}>
       <header className="m-head">
         <div className="row-between">
-          <div><div className="sub">طلب #{t.code}</div><h1>{t.service}</h1></div>
+          <div><div className="sub">طلب #{t.code}</div><h1>{t.package || t.service}</h1></div>
           <img src="/logo-mark.svg" alt="" width={40} height={40} style={{ background: "#fff", borderRadius: 12, padding: 4 }} />
         </div>
         <div className="sub" style={{ marginTop: 6 }}>{dateTime(t.scheduled_at)}{t.zone ? ` · ${t.zone}` : ""}</div>
@@ -81,9 +84,15 @@ export default function TrackView({ token }: { token: string }) {
             <button className="btn btn-sm" style={{ marginTop: 8 }} onClick={() => { navigator.clipboard.writeText(link); setCopied(true); }}>{copied ? "اتنسخ ✓" : "انسخ اللينك"}</button>
           </div>
         )}
-        {t.payment && depositFirst && <PaymentCard token={token} code={t.code} p={t.payment} requestStatus={t.status} onDone={load} />}
+        {t.payment && depositFirst && <PaymentCard token={token} code={t.code} p={t.payment} requestStatus={t.status} onDone={load} sessions={Number(t.sessions) || 1} />}
         {cancelled ? (
-          <div className="alert alert-danger">الطلب ده اتلغى. لو محتاج حاجة كلمنا.</div>
+          <div className="alert alert-danger">
+            {t.cancelled_by === "qareeb" ? "للأسف اضطرينا نلغي الطلب ده، ونعتذر عن ده." : "الطلب ده اتلغى."}
+            {Number(t.refund_due) > 0 && (Number(t.refunded) >= Number(t.refund_due)
+              ? <div style={{ marginTop: 6 }}>✓ رجّعنالك {money(t.refunded)}.</div>
+              : <div style={{ marginTop: 6 }}>هيرجعلك <b>{money(Number(t.refund_due) - Number(t.refunded))}</b> خلال 7 أيام بنفس طريقة الدفع.</div>)}
+            <div className="small" style={{ marginTop: 6 }}>لو محتاج حاجة كلمنا.</div>
+          </div>
         ) : (
           <div className="m-card">
             {STEPS.map((s, i) => (
@@ -95,6 +104,14 @@ export default function TrackView({ token }: { token: string }) {
                 </div>
               </div>
             ))}
+          </div>
+        )}
+
+        {Number(t.sessions) > 1 && !cancelled && (
+          <div className="m-card">
+            <div className="row-between"><b>الباقة</b><span className="small muted">{t.sessions_done} من {t.sessions} خلصت</span></div>
+            <div className="steps" aria-hidden style={{ marginTop: 8 }}>{Array.from({ length: Math.min(Number(t.sessions), 30) }, (_, i) => <span key={i} className={i < Number(t.sessions_done) ? "on" : ""} />)}</div>
+            {t.next_session && <div className="small" style={{ marginTop: 8 }}>الجلسة الجاية: {dateTime(t.next_session)}</div>}
           </div>
         )}
 
@@ -110,7 +127,7 @@ export default function TrackView({ token }: { token: string }) {
           {Number(t.payment?.paid) > 0 && Number(t.payment.left) > 0 && <div className="price-row"><span>الباقي</span><span>{money(t.payment.left)}</span></div>}
         </div>
 
-        {t.payment && !depositFirst && <PaymentCard token={token} code={t.code} p={t.payment} requestStatus={t.status} onDone={load} />}
+        {t.payment && !depositFirst && <PaymentCard token={token} code={t.code} p={t.payment} requestStatus={t.status} onDone={load} sessions={Number(t.sessions) || 1} />}
 
         {!cancelled && t.status !== "completed" && (
           <div className="m-card">
@@ -123,6 +140,8 @@ export default function TrackView({ token }: { token: string }) {
             </ul>
           </div>
         )}
+
+        {t.can_cancel && <CancelBox token={token} quote={t.cancel_quote} isPackage={Number(t.sessions) > 1} onDone={load} />}
 
         {waLink(wa) && (
           <a className="btn" style={{ width: "100%" }} target="_blank" rel="noreferrer"
