@@ -72,7 +72,7 @@ export default async function ServicePage({ params }: { params: Promise<{ slug: 
             <span>{s.name_ar} <span className="muted small">· {KIND[s.kind] || ""}</span></span><b>{s.price ? money(s.price) : "…"}</b>
           </Link>
         ))}
-        <p className="muted small">الدفع بعد الزيارة كاش أو إنستاباي. الطلب العاجل في نفس اليوم ممكن سعره يزيد، وبيظهر لك قبل ما تأكد.</p>
+        <p className="muted small">الحجز بيتأكد بعربون بسيط بالإنستاباي أو المحفظة، والباقي بعد الزيارة. الطلب العاجل في نفس اليوم ممكن سعره يزيد، وبيظهر لك قبل ما تأكد.</p>
       </section>
 
       <section className="lp-wrap lp-section lp-cols">

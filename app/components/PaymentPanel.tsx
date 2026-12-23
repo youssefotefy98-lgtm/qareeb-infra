@@ -1,0 +1,157 @@
+"use client";
+
+import { useState } from "react";
+import { supabaseBrowser } from "@/lib/supabase/client";
+import { dateTime, errorText, money } from "@/lib/format";
+
+export type PaymentRow = {
+  id: string; amount: number; method: string; status: "pending" | "confirmed" | "rejected"; source: string;
+  reference: string | null; receipt_path: string | null; note: string | null; created_at: string;
+  collected_by_nurse: string | null;
+};
+export type PayState = {
+  id: string; code: number; status: string; total: number | null; deposit_due: number; paid_amount: number;
+  payment_status: string; deposit_waived_note?: string | null; payments: PaymentRow[];
+};
+
+export const METHOD_LABEL: Record<string, string> = {
+  instapay: "إنستاباي", wallet: "محفظة", transfer: "تحويل بنكي", cash: "كاش", card: "كارت",
+};
+const SOURCE: Record<string, string> = { customer: "من لينك المتابعة", whatsapp: "صورة على واتساب", nurse: "الممرض استلمه", admin: "سجلته الإدارة" };
+
+/** Small chip for the request list */
+export function payChip(r: PayState): { cls: string; text: string } | null {
+  if ((r.payments || []).some((p) => p.status === "pending")) return { cls: "chip-warning", text: "💳 تحويل مستني مراجعة" };
+  if (r.status === "cancelled") return null;
+  if (r.payment_status === "paid") return { cls: "chip-success", text: "متدفع" };
+  if (r.payment_status === "waived") return { cls: "chip", text: "معفي من العربون" };
+  if (r.payment_status === "deposit_paid") return { cls: "chip-success", text: "العربون وصل" };
+  if (Number(r.deposit_due) > 0 && r.status !== "completed") return { cls: "chip-danger", text: "لسه العربون" };
+  if (r.status === "completed" && Number(r.total) > Number(r.paid_amount)) return { cls: "chip-danger", text: "باقي فلوس" };
+  return null;
+}
+
+export function depositMissing(r: PayState) {
+  return Number(r.deposit_due) > 0 && Number(r.paid_amount) < Number(r.deposit_due) && r.payment_status !== "waived";
+}
+
+export default function PaymentPanel({ r, onChanged }: { r: PayState; onChanged: () => void }) {
+  const supabase = supabaseBrowser();
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ kind: "danger" | "success"; text: string } | null>(null);
+  const [receipt, setReceipt] = useState<Record<string, string>>({});
+  const [amounts, setAmounts] = useState<Record<string, string>>({});
+  const [rejectFor, setRejectFor] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
+  const [manual, setManual] = useState({ amount: "", method: "instapay", byNurse: false });
+  const [waiveNote, setWaiveNote] = useState("");
+
+  const left = Math.max(Number(r.total || 0) - Number(r.paid_amount || 0), 0);
+  const pays = [...(r.payments || [])].sort((a, b) => b.created_at.localeCompare(a.created_at));
+
+  async function run(fn: () => PromiseLike<{ error: unknown }>, ok: string) {
+    setBusy(true); setMsg(null);
+    const { error } = await fn();
+    setBusy(false);
+    if (error) setMsg({ kind: "danger", text: errorText(error) });
+    else { setMsg({ kind: "success", text: ok }); onChanged(); }
+  }
+  async function showReceipt(p: PaymentRow) {
+    if (!p.receipt_path) return;
+    const { data, error } = await supabase.storage.from("payment-receipts").createSignedUrl(p.receipt_path, 600);
+    if (error || !data) setMsg({ kind: "danger", text: "الصورة مش متاحة" });
+    else setReceipt((x) => ({ ...x, [p.id]: data.signedUrl }));
+  }
+
+  return (
+    <>
+      <h3 className="section-title">الدفع</h3>
+      <div className="price-row"><span>{Number(r.deposit_due) > 0 && Number(r.deposit_due) >= Number(r.total) ? "مطلوب مقدماً قبل الحركة (كامل)" : "العربون المطلوب قبل الحركة"}</span><span>{Number(r.deposit_due) > 0 ? money(r.deposit_due) : "مفيش"}</span></div>
+      <div className="price-row" style={{ color: "var(--success)" }}><span>اتدفع</span><span>{money(r.paid_amount)}</span></div>
+      <div className="price-row"><span>الباقي على العميل</span><span>{money(left)}</span></div>
+      {r.payment_status === "waived" && <div className="small muted">معفي من العربون{r.deposit_waived_note ? `: ${r.deposit_waived_note}` : ""}</div>}
+      {msg && <div className={"alert alert-" + msg.kind} style={{ marginTop: 8 }}>{msg.text}</div>}
+
+      {pays.length > 0 && (
+        <div style={{ marginTop: 8 }}>
+          {pays.map((p) => (
+            <div key={p.id} className="pay-row">
+              <div className="stack" style={{ gap: 4 }}>
+                <div><b>{money(p.amount)}</b> · {METHOD_LABEL[p.method] || p.method} · <span className="small muted">{SOURCE[p.source] || p.source} · {dateTime(p.created_at)}</span></div>
+                {p.reference && <div className="small">مرجع: <span className="ltr">{p.reference}</span></div>}
+                {p.note && <div className="small muted">{p.note}</div>}
+                {p.receipt_path && !receipt[p.id] && <button className="btn btn-sm" style={{ alignSelf: "flex-start" }} onClick={() => showReceipt(p)}>اعرض صورة التحويل</button>}
+                {receipt[p.id] && (p.receipt_path?.endsWith(".pdf")
+                  ? <a href={receipt[p.id]} target="_blank" rel="noreferrer">افتح الـ PDF</a>
+                  : <a href={receipt[p.id]} target="_blank" rel="noreferrer"><img className="pay-receipt" src={receipt[p.id]} alt="صورة التحويل" /></a>)}
+                {p.status === "pending" && (
+                  <div className="stack" style={{ gap: 6, marginTop: 4 }}>
+                    <div className="small muted">اتأكد إن المبلغ وصل الحساب فعلاً قبل ما تأكد.{p.source === "whatsapp" ? " المبلغ هنا تقديري، صححه لو مختلف." : ""}</div>
+                    <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+                      <input className="input" style={{ width: 110 }} type="number" min={1} aria-label="المبلغ اللي وصل"
+                        value={amounts[p.id] ?? String(Number(p.amount))} onChange={(e) => setAmounts((x) => ({ ...x, [p.id]: e.target.value }))} />
+                      <button className="btn btn-sm btn-primary" disabled={busy} onClick={() => run(
+                        () => supabase.rpc("review_payment", { p_payment: p.id, p_ok: true, p_note: null, p_amount: Number(amounts[p.id] ?? p.amount) }),
+                        "اتأكد ووصل العميل رسالة.")}>✓ وصل</button>
+                      <button className="btn btn-sm btn-danger" disabled={busy} onClick={() => { setRejectFor(p.id); setReason(""); }}>✗ ماوصلش</button>
+                    </div>
+                    {rejectFor === p.id && (
+                      <div className="row" style={{ gap: 6 }}>
+                        <input className="input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="السبب، هيوصل للعميل (مثلاً: المبلغ ماوصلش لسه)" />
+                        <button className="btn btn-sm btn-danger" disabled={busy || !reason.trim()} onClick={() => run(
+                          () => supabase.rpc("review_payment", { p_payment: p.id, p_ok: false, p_note: reason }), "اترفض ووصل العميل السبب.")}>ارفض</button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+              <span className={"chip " + (p.status === "confirmed" ? "chip-success" : p.status === "pending" ? "chip-warning" : "chip-danger")}>
+                {p.status === "confirmed" ? "اتأكد" : p.status === "pending" ? "مستني" : "اترفض"}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {r.status !== "cancelled" && left > 0 && (
+        <details style={{ marginTop: 10 }}>
+          <summary className="small" style={{ cursor: "pointer", color: "var(--brand)", fontWeight: 600 }}>سجّل فلوس وصلت</summary>
+          <div className="stack" style={{ marginTop: 10 }}>
+            <div className="grid-2">
+              <div className="field">
+                <label>المبلغ</label>
+                <input className="input" type="number" min={1} max={left} value={manual.amount} onChange={(e) => setManual({ ...manual, amount: e.target.value })} placeholder={String(left)} />
+              </div>
+              <div className="field">
+                <label>الطريقة</label>
+                <select className="select" value={manual.method} onChange={(e) => setManual({ ...manual, method: e.target.value })}>
+                  {Object.entries(METHOD_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </select>
+              </div>
+            </div>
+            {manual.method === "cash" && (
+              <label className="row small" style={{ gap: 6 }}>
+                <input type="checkbox" checked={manual.byNurse} onChange={(e) => setManual({ ...manual, byNurse: e.target.checked })} />
+                الممرض هو اللي استلم الكاش (هيتخصم من مستحقاته)
+              </label>
+            )}
+            <button className="btn btn-sm" disabled={busy || !Number(manual.amount)} onClick={() => run(
+              () => supabase.rpc("record_payment", { p_request: r.id, p_amount: Number(manual.amount), p_method: manual.method, p_by_nurse: manual.method === "cash" && manual.byNurse }),
+              "اتسجل.")}>سجّل</button>
+          </div>
+        </details>
+      )}
+
+      {depositMissing(r) && ["new", "offered", "nurse_accepted"].includes(r.status) && (
+        <details style={{ marginTop: 8 }}>
+          <summary className="small" style={{ cursor: "pointer", color: "var(--ink-muted)", fontWeight: 600 }}>إعفاء من العربون (عميل نعرفه)</summary>
+          <div className="row" style={{ gap: 6, marginTop: 8 }}>
+            <input className="input" value={waiveNote} onChange={(e) => setWaiveNote(e.target.value)} placeholder="السبب، بيتسجل في سجل النشاط" />
+            <button className="btn btn-sm" disabled={busy || !waiveNote.trim()} onClick={() => run(
+              () => supabase.rpc("waive_deposit", { p_request: r.id, p_note: waiveNote }), "اتعفى من العربون. تقدر تأكد الحركة.")}>اعفي</button>
+          </div>
+        </details>
+      )}
+    </>
+  );
+}

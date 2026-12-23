@@ -419,3 +419,21 @@ button { -webkit-tap-highlight-color: transparent; }
   .lp-foot-grid { grid-template-columns: 1fr; }
   .lp-hide-m { display: none; }
 }
+
+/* ---------- Payments ---------- */
+.pay-card { border: 1.5px solid var(--brand-tint); }
+.pay-done { color: var(--success); font-weight: 600; }
+.pay-dest { display: flex; flex-direction: column; gap: 6px; }
+.pay-line { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; text-align: start; width: 100%;
+  border: 1px dashed var(--border); background: var(--surface-sunken, #EEF2F1); border-radius: 12px; padding: 10px 12px; font: inherit; color: var(--ink); cursor: pointer; }
+.pay-line b { font-size: 15px; text-align: left; }
+.pay-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pay-choice { border: 1.5px solid var(--border); background: var(--surface-raised); border-radius: 12px; padding: 10px; font: inherit; color: var(--ink);
+  cursor: pointer; display: flex; flex-direction: column; gap: 2px; text-align: start; }
+.pay-choice.on { border-color: var(--brand); background: var(--brand-tint); }
+.pay-form summary { cursor: pointer; font-weight: 700; color: var(--brand-deep); }
+.pay-receipt { max-width: 100%; max-height: 420px; border-radius: 12px; border: 1px solid var(--border); }
+.pay-row { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: start; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.pay-row:last-child { border-bottom: 0; }
+.cash-box { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: var(--surface-sunken, #EEF2F1); }
+.pay-upload { width: 100%; cursor: pointer; }

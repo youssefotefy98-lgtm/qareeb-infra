@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { botTurn } from "@/lib/bot";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { SITE_URL } from "@/lib/site";
+import { saveReceipt } from "@/lib/receipts";
 
 /**
  * POST { channel: "web" | "whatsapp", session: string, text: string, lat?, lng?, phone? }
@@ -27,6 +28,10 @@ export async function POST(req: Request) {
     if (staff) return NextResponse.json({ messages: [] });
     if (nurse) return NextResponse.json({ messages: [`أهلاً ${nurse.full_name.split(" ")[0]} 👋 الرقم ده للحجز والإشعارات بس. ردك على الطلبات وخطوات الزيارة من تطبيق قريب: ${SITE_URL}/nurse\nولو محتاج الإدارة كلمنا على طول.`] });
   }
+  // a photo on WhatsApp: the transfer receipt for the customer's latest request
+  if (channel === "whatsapp" && typeof b.image_base64 === "string" && b.image_base64.length > 100) {
+    return NextResponse.json({ messages: [await whatsappReceipt(String(b.phone || session), b.image_base64, String(b.mimetype || "image/jpeg"))] });
+  }
   try {
     const reply = await botTurn(`${channel === "whatsapp" ? "wa" : "web"}:${session}`, channel, String(b.text || ""), {
       lat: typeof b.lat === "number" ? b.lat : undefined, lng: typeof b.lng === "number" ? b.lng : undefined,
@@ -42,4 +47,23 @@ export async function POST(req: Request) {
     console.error("bot error", e);
     return NextResponse.json({ messages: ["حصلت مشكلة عندنا. جرّب تاني بعد شوية، أو احجز من الموقع."] }, { status: 200 });
   }
+}
+
+async function whatsappReceipt(phone: string, base64: string, mime: string): Promise<string> {
+  const db = supabaseAdmin();
+  const { data: open } = await db.rpc("latest_open_request", { p_phone: phone });
+  const r = open as { token: string; code: number; total: number; paid: number; deposit_due: number } | null;
+  if (!r) return "استلمنا الصورة 👍 بس مش لاقيين طلب مفتوح على رقمك. لو عايز تحجز اكتب «ابدأ».";
+  const left = Number(r.total) - Number(r.paid);
+  if (left <= 0) return `طلب #${r.code} متدفع بالكامل، شكراً ليك 💚`;
+  const saved = await saveReceipt(db, r.code, Buffer.from(base64, "base64"), mime);
+  if (!saved.path) return saved.error || "الصورة ماترفعتش، جرّب تاني";
+  // amount is a best guess (the deposit, or what is left); management corrects it when reviewing
+  const guess = Number(r.paid) < Number(r.deposit_due) ? Number(r.deposit_due) - Number(r.paid) : left;
+  const { error } = await db.rpc("submit_payment", {
+    p_token: r.token, p_amount: guess, p_method: "instapay", p_reference: "صورة على واتساب",
+    p_receipt: saved.path, p_source: "whatsapp",
+  });
+  if (error) { await db.storage.from("payment-receipts").remove([saved.path]); return error.message; }
+  return `✅ استلمنا صورة التحويل لطلب #${r.code}. هنراجعها ونأكدلك هنا خلال دقايق.`;
 }

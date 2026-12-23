@@ -7,7 +7,7 @@ import { dateTime, errorText, money } from "@/lib/format";
 type Payout = { id: string; period_start: string; period_end: string; gross: number; bonuses: number; deductions: number; net: number; status: string; paid_at: string | null; nurses: { full_name: string; phone: string } | null };
 type Invoice = { id: string; amount: number; paid_amount: number; method: string | null; issued_at: string; requests: { id: string; code: number; scheduled_at: string; customers: { full_name: string; phone: string } | null; services: { name_ar: string } | null; visits: { nurses: { full_name: string } | null }[] } | null };
 
-const METHOD: Record<string, string> = { cash: "كاش", instapay: "إنستاباي", transfer: "تحويل", card: "كارت" };
+const METHOD: Record<string, string> = { cash: "كاش", instapay: "إنستاباي", wallet: "محفظة", transfer: "تحويل", card: "كارت" };
 
 export default function FinanceBoard() {
   const supabase = supabaseBrowser();

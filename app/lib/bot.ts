@@ -27,6 +27,24 @@ const HOURS = [9, 11, 13, 15, 17, 19, 21];
 const norm = (s: string) => s.trim().replace(/[إأآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
 const isOne = (input: string, list: string[]) => list.some((w) => norm(w) === norm(input));
 
+type PayInfo = { required: boolean; deposit_due: number; deposit_left: number; left: number; status: string;
+  instapay: string | null; wallet: string | null; account_name: string | null };
+
+/** How much to transfer now and where; null when nothing is due before the visit */
+export async function paymentText(token: string, code: number, channel: string): Promise<string | null> {
+  const { data } = await supabaseAdmin().rpc("public_track", { p_token: token });
+  const p = (data as { payment?: PayInfo } | null)?.payment;
+  if (!p || !p.required || Number(p.deposit_left) <= 0 || p.status === "waived") return null;
+  const L = [`💳 عشان الحجز يتأكد والممرض يتحرك، حوّل العربون ${Number(p.deposit_left)} ج` +
+    (Number(p.left) > Number(p.deposit_left) ? ` (أو المبلغ كامل ${Number(p.left)} ج)` : "") + "."];
+  if (p.instapay) L.push(`إنستاباي: ${p.instapay}`);
+  if (p.wallet) L.push(`محفظة: ${p.wallet}`);
+  if (p.account_name) L.push(`باسم: ${p.account_name}`);
+  L.push(`واكتب في ملاحظة التحويل: طلب #${code}`);
+  L.push(channel === "whatsapp" ? "وبعدها ابعت صورة التحويل هنا في الشات." : "وبعدها ارفع صورة التحويل من لينك المتابعة.");
+  return L.join("\n");
+}
+
 /** Picks an option by its number or by (part of) its text */
 function pick(input: string, options: string[]): number {
   const t = norm(input);
@@ -254,10 +272,12 @@ export async function botTurn(sessionId: string, channel: "web" | "whatsapp", te
       const res = data as { code: number; token: string };
       s.data.code = res.code; s.data.token = res.token;
       await save("done");
+      const pay = await paymentText(res.token, res.code, channel);
       return {
         messages: [
           `✅ طلبك اتسجل برقم #${res.code}`,
           "بنكلم أقرب ممرض متاح دلوقتي، وأول ما يتأكد هتعرف مين جاي.",
+          ...(pay ? [pay] : []),
           `تابع طلبك من هنا: ${SITE_URL}/t/${res.token}`,
           "جهّز الروشتة والأدوية أو المحاليل المطلوبة. ولو حالة المريض اتدهورت فجأة كلم الإسعاف 123.",
         ],

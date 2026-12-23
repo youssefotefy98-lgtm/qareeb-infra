@@ -6,7 +6,7 @@ import { SITE_URL } from "@/lib/site";
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: { default: "قريب | تمريض منزلي بممرضين مرخصين", template: "%s" },
-  description: "رعاية تمريضية في البيت بممرضين مرخصين: حقن ومحاليل، غيار جروح، كانيولا وقسطرة، مساعد تمريض، ورعاية مسنين. أسعار واضحة والدفع بعد الزيارة.",
+  description: "رعاية تمريضية في البيت بممرضين مرخصين: حقن ومحاليل، غيار جروح، كانيولا وقسطرة، مساعد تمريض، ورعاية مسنين. أسعار واضحة من قبل الحجز.",
   openGraph: { siteName: "قريب", locale: "ar_EG", type: "website", images: ["/icon.svg"] },
   formatDetection: { telephone: false },
   icons: { icon: "/icon.svg", apple: "/icon.svg" },

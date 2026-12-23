@@ -4,12 +4,14 @@ import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { dateTime, errorText, money, waLink } from "@/lib/format";
+import PaymentCard, { type Payment } from "./PaymentCard";
 
 type Track = {
   code: number; status: string; service: string; hours: number; scheduled_at: string; zone: string | null;
   total: number | null; list_price: number | null; discount: number;
   nurse: { name: string; gender: string | null; rating: number | null } | null;
   visit_status: string | null; steps: Record<string, string>; can_rate: boolean; rated: number | null;
+  payment: Payment;
 };
 
 export default function TrackView({ token }: { token: string }) {
@@ -41,6 +43,9 @@ export default function TrackView({ token }: { token: string }) {
   const who = t.nurse ? `${female ? "الممرضة" : "الممرض"} ${t.nurse.name}` : "الممرض";
   const STEPS = [
     { key: "received", label: "استلمنا طلبك", done: true, at: null as string | null },
+    ...(t.payment?.required && Number(t.payment.deposit_due) > 0 && t.payment.status !== "waived"
+      ? [{ key: "paid", label: Number(t.payment.deposit_left) > 0 ? `مستنيين العربون (${money(t.payment.deposit_left)})` : "العربون وصل ✓", done: Number(t.payment.deposit_left) <= 0, at: null as string | null }]
+      : []),
     { key: "admin_confirmed", label: t.nurse ? `${who} هي اللي جاية` : "بنختارلك أقرب ممرض", done: !!t.steps.admin_confirmed, at: t.steps.admin_confirmed },
     { key: "on_the_way", label: "في الطريق ليك", done: !!t.steps.on_the_way, at: t.steps.on_the_way },
     { key: "arrived", label: "وصل", done: !!t.steps.arrived, at: t.steps.arrived },
@@ -48,6 +53,8 @@ export default function TrackView({ token }: { token: string }) {
   ];
   if (!female && t.nurse) STEPS[1].label = `${who} هو اللي جاي`;
   const cancelled = t.status === "cancelled";
+  // the deposit is what the customer must do now, so it goes first
+  const depositFirst = !cancelled && !!t.payment?.required && Number(t.payment.deposit_left) > 0 && t.payment.status !== "waived";
 
   async function rate() {
     setMsg(null);
@@ -74,6 +81,7 @@ export default function TrackView({ token }: { token: string }) {
             <button className="btn btn-sm" style={{ marginTop: 8 }} onClick={() => { navigator.clipboard.writeText(link); setCopied(true); }}>{copied ? "اتنسخ ✓" : "انسخ اللينك"}</button>
           </div>
         )}
+        {t.payment && depositFirst && <PaymentCard token={token} code={t.code} p={t.payment} requestStatus={t.status} onDone={load} />}
         {cancelled ? (
           <div className="alert alert-danger">الطلب ده اتلغى. لو محتاج حاجة كلمنا.</div>
         ) : (
@@ -98,8 +106,11 @@ export default function TrackView({ token }: { token: string }) {
           {Number(t.discount) > 0 && <div className="price-row"><span>السعر</span><span>{money(t.list_price)}</span></div>}
           {Number(t.discount) > 0 && <div className="price-row" style={{ color: "var(--success)" }}><span>خصم</span><span>-{money(t.discount)}</span></div>}
           <div className="price-row total" style={{ borderTop: 0, marginTop: 0 }}><span>الحساب</span><span>{money(t.total)}</span></div>
-          <div className="small muted">الدفع بعد الزيارة، كاش أو إنستاباي.</div>
+          {Number(t.payment?.paid) > 0 && <div className="price-row" style={{ color: "var(--success)" }}><span>اتدفع</span><span>{money(t.payment.paid)}</span></div>}
+          {Number(t.payment?.paid) > 0 && Number(t.payment.left) > 0 && <div className="price-row"><span>الباقي</span><span>{money(t.payment.left)}</span></div>}
         </div>
+
+        {t.payment && !depositFirst && <PaymentCard token={token} code={t.code} p={t.payment} requestStatus={t.status} onDone={load} />}
 
         {!cancelled && t.status !== "completed" && (
           <div className="m-card">

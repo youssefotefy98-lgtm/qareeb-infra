@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText, money } from "@/lib/format";
+import PaymentSettings from "@/components/PaymentSettings";
 
 type Service = { id: number; name_ar: string; kind: string; category: string; hours: number; active: boolean };
 type Rule = { id: number; service_id: number; zone_id: number | null; base_price: number; hour_fee: number; nurse_share: number; urgent_markup: number; valid_from: string };
@@ -128,6 +129,7 @@ export default function PricingBoard() {
         <button className="btn" onClick={saveTax}>حفظ الضريبة</button>
         <span className="small muted">دلوقتي 0 لحد ما المحاسب يأكد.</span>
       </div>
+      <PaymentSettings />
       <div className="card card-pad stack" style={{ marginTop: 12 }}>
         <b>إرسال الطلبات الجديدة للممرضين</b>
         <div className="small muted">الطلبات اللي جاية من الموقع أو البوت بتتبعت على التطبيق لأقرب ممرضين متاحين ورقهم متراجع. أول واحد يقول متاح ياخده، وانت بتأكد عليه يتحرك.</div>

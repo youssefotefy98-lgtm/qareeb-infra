@@ -225,7 +225,7 @@ export default function BookingFlow() {
               </dl>
               <div className="price-row total" style={{ marginTop: 10 }}><span>الحساب</span><span>{money(shownPrice)}</span></div>
               {f.promo && <div className="small muted">خصم الكود بيتحسب بعد ما تأكد</div>}
-              <div className="small muted" style={{ marginTop: 6 }}>الدفع بعد الزيارة، كاش أو إنستاباي.</div>
+              <div className="small muted" style={{ marginTop: 6 }}>الحجز بيتأكد بعربون بالإنستاباي أو المحفظة، وبيظهرلك بعد ما تبعت الطلب.</div>
             </div>
             <label className="check" style={{ alignItems: "flex-start", gap: 10 }}>
               <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} style={{ marginTop: 5 }} />

@@ -7,6 +7,7 @@ import {
   dateTime, errorText, minutesLeft, money, timeOnly,
 } from "@/lib/format";
 import NewRequestModal from "@/components/NewRequestModal";
+import PaymentPanel, { type PaymentRow, depositMissing, payChip } from "@/components/PaymentPanel";
 
 type Nurse = { full_name: string; phone: string; gender: string | null };
 type Offer = {
@@ -26,6 +27,8 @@ export type Req = {
   customers: { full_name: string; phone: string } | null;
   partners: { name: string } | null;
   offers: Offer[];
+  deposit_due: number; paid_amount: number; payment_status: string; deposit_waived_note: string | null;
+  payments: PaymentRow[];
 };
 type Suggestion = {
   nurse_id: string; full_name: string; category: string; distance_km: number | null;
@@ -34,13 +37,17 @@ type Suggestion = {
 
 const SELECT = `id, code, status, urgent, scheduled_at, source, admin_note, list_price, discount_amount, discount_reason,
   promo_code, subtotal, nurse_amount, partner_amount, company_amount, total, created_at,
+  deposit_due, paid_amount, payment_status, deposit_waived_note,
+  payments(id, amount, method, status, source, reference, receipt_path, note, created_at, collected_by_nurse),
   services(name_ar, kind, hours),
   patients(full_name, age, gender, diagnosis, allergies, address, lat, lng, district, zones(name_ar)),
   customers(full_name, phone),
   partners(name),
   offers(id, status, sent_at, expires_at, whatsapp_sent_at, responded_at, nurses(full_name, phone, gender))`;
 
-const TABS: { key: string; label: string; statuses: RequestStatus[] }[] = [
+const hasPending = (r: Req) => (r.payments || []).some((p) => p.status === "pending");
+const TABS: { key: string; label: string; statuses: RequestStatus[]; only?: (r: Req) => boolean }[] = [
+  { key: "pay", label: "💳 تحويلات", statuses: ["new", "offered", "nurse_accepted", "confirmed", "in_progress", "completed"], only: hasPending },
   { key: "new", label: "جديدة", statuses: ["new"] },
   { key: "offered", label: "مستنية رد الممرض", statuses: ["offered"] },
   { key: "accepted", label: "مستنية تأكيدك", statuses: ["nurse_accepted"] },
@@ -89,6 +96,7 @@ export default function RequestsBoard() {
       .channel("admin-requests")
       .on("postgres_changes", { event: "*", schema: "public", table: "requests" }, () => load())
       .on("postgres_changes", { event: "*", schema: "public", table: "offers" }, () => load())
+      .on("postgres_changes", { event: "*", schema: "public", table: "payments" }, () => load())
       .subscribe();
     const poll = setInterval(load, 60000);          // safety net if the live connection drops
     const clock = setInterval(() => setTick((t) => t + 1), 30000); // refresh "minutes left"
@@ -97,12 +105,12 @@ export default function RequestsBoard() {
 
   const counts = useMemo(() => {
     const c: Record<string, number> = {};
-    for (const t of TABS) c[t.key] = rows.filter((r) => t.statuses.includes(r.status)).length;
+    for (const t of TABS) c[t.key] = rows.filter((r) => t.statuses.includes(r.status) && (!t.only || t.only(r))).length;
     return c;
   }, [rows]);
 
   const current = TABS.find((t) => t.key === tab)!;
-  const list = rows.filter((r) => current.statuses.includes(r.status));
+  const list = rows.filter((r) => current.statuses.includes(r.status) && (!current.only || current.only(r)));
   const selected = rows.find((r) => r.id === selectedId) || null;
 
   return (
@@ -118,7 +126,7 @@ export default function RequestsBoard() {
       {error && <div className="alert alert-danger" style={{ marginBottom: 12 }}>{error}</div>}
 
       <div className="tabs" role="tablist">
-        {TABS.map((t) => (
+        {TABS.filter((t) => t.key !== "pay" || counts.pay > 0).map((t) => (
           <button key={t.key} role="tab" aria-selected={tab === t.key}
             className={"tab" + (tab === t.key ? " active" : "")} onClick={() => setTab(t.key)}>
             {t.label} <span className="count">{counts[t.key] || 0}</span>
@@ -155,9 +163,10 @@ function RequestRow({ r, selected, onClick }: { r: Req; selected: boolean; onCli
           <span className="title">#{r.code} · {r.services?.name_ar}</span>
           {r.urgent && <span className="chip chip-danger">عاجل</span>}
           {r.partners && <span className="chip">🤝 {r.partners.name}</span>}
+          {payChip(r) && <span className={"chip " + payChip(r)!.cls}>{payChip(r)!.text}</span>}
         </div>
         <div className="muted small">
-          {r.patients?.full_name} · {[r.patients?.district, r.patients?.zones?.name_ar].filter(Boolean).join("، ") || "—"} · {dateTime(r.scheduled_at)}
+          {r.customers?.full_name} <span className="ltr">{r.customers?.phone}</span> · المريض {r.patients?.full_name} · {[r.patients?.district, r.patients?.zones?.name_ar].filter(Boolean).join("، ") || "—"} · {dateTime(r.scheduled_at)}
         </div>
         {r.status === "offered" && openOffers(r).length > 1 ? (
           <div className="small">اتبعت لـ {openOffers(r).length} ممرضين: {openOffers(r).map((x) => x.nurses?.full_name).join("، ")}
@@ -299,6 +308,9 @@ function RequestDetail({ r, onChanged }: { r: Req; onChanged: () => void }) {
         </details>
       )}
 
+      <div className="divider" />
+      <PaymentPanel r={r} onChanged={onChanged} />
+
       {r.status === "offered" && openOffers(r).length > 1 && (
         <>
           <div className="divider" />
@@ -340,8 +352,13 @@ function RequestDetail({ r, onChanged }: { r: Req; onChanged: () => void }) {
               </div>
             </div>
           )}
+          {r.status === "nurse_accepted" && o.status === "accepted" && depositMissing(r) && (
+            <div className="alert alert-warning small" style={{ marginTop: 12 }}>
+              العربون ({money(Number(r.deposit_due) - Number(r.paid_amount))}) لسه ماوصلش. أكّد التحويل من قسم الدفع فوق، أو اعفي العميل من العربون.
+            </div>
+          )}
           {r.status === "nurse_accepted" && o.status === "accepted" && (
-            <button className="btn btn-primary btn-block" style={{ marginTop: 12 }} disabled={busy} onClick={confirmMove}>
+            <button className="btn btn-primary btn-block" style={{ marginTop: 12 }} disabled={busy || depositMissing(r)} onClick={confirmMove}>
               أكّد {o.nurses?.gender === "female" ? "عليها تتحرك" : "عليه يتحرك"}
             </button>
           )}

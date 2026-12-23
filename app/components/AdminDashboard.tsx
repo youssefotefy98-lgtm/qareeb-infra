@@ -45,6 +45,11 @@ export default function AdminDashboard() {
       </div>
       {error && <div className="alert alert-danger">{error}</div>}
 
+      {n("payments_pending") > 0 && (
+        <Link href="/admin/requests" className="alert alert-warning" style={{ display: "block", marginBottom: 12, color: "inherit" }}>
+          💳 فيه <b>{n("payments_pending")}</b> تحويل من العملاء مستني تأكيدك. افتح الطلبات ← تبويب «تحويلات».
+        </Link>
+      )}
       {(n("need_action") > 0 || complaints.length > 0) && (
         <div className="alert alert-warning" style={{ marginBottom: 14 }}>
           {n("need_action") > 0 && <>عندك <b>{n("need_action")}</b> طلب محتاج منك قرار (اختيار ممرض أو تأكيد). </>}

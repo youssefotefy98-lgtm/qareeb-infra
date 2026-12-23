@@ -5,12 +5,14 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { dateTime, errorText, money } from "@/lib/format";
 import VisitReport from "@/components/nurse/VisitReport";
 import EmergencyButton from "@/components/nurse/EmergencyButton";
+import CashCollect from "@/components/nurse/CashCollect";
 
 type Visit = {
   visit_id: string; status: string; request_code: number; service: string; service_kind: string;
   starts_at: string; ends_at: string; patient_name: string; age: number | null; gender: string | null;
   diagnosis: string | null; allergies: string | null; address: string; lat: number | null; lng: number | null;
   zone: string | null; amount: number; note: string | null; late_minutes: number | null;
+  customer_left: number; cash_collected: number;
 };
 
 const NEXT: Record<string, { step: string; label: string; needsLocation: boolean } | undefined> = {
@@ -159,6 +161,9 @@ export default function NurseVisits() {
               {msg?.id === v.visit_id && msg.far && (
                 <button className="btn btn-block" style={{ marginTop: 8 }} disabled={busy === v.visit_id}
                   onClick={() => { photoFor.current = v; fileRef.current?.click(); }}>📷 صوّر الباب وسجّل الوصول</button>
+              )}
+              {["arrived", "started", "handed_over"].includes(v.status) && (
+                <CashCollect visitId={v.visit_id} left={Number(v.customer_left || 0)} collected={Number(v.cash_collected || 0)} onDone={load} />
               )}
               {next && (
                 <button className="btn btn-primary m-btn-main" disabled={busy === v.visit_id} onClick={() => doStep(v)}>
