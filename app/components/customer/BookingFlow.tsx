@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { cairoLocalToIso, errorText, money } from "@/lib/format";
+import { DISTRICTS } from "@/lib/districts";
 
 type Zone = { id: number; name_ar: string };
 type Service = { id: number; name_ar: string; kind: "quick" | "shift_12" | "shift_24"; hours: number };
@@ -32,8 +33,19 @@ export default function BookingFlow() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [agree, setAgree] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [locError, setLocError] = useState("");
+  function locate() {
+    if (!navigator.geolocation) { setLocError("الموبايل ده مش بيدعم تحديد المكان"); return; }
+    setLocating(true); setLocError("");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => { setF((s) => ({ ...s, lat: pos.coords.latitude, lng: pos.coords.longitude })); setLocating(false); },
+      () => { setLocError("ماقدرناش نحدد مكانك. اكتب العنوان بالتفصيل وكفاية."); setLocating(false); },
+      { enableHighAccuracy: true, timeout: 15000 },
+    );
+  }
   const [f, setF] = useState({
-    serviceId: Number(params.get("service")) || 0, zoneId: 0, address: "", when: "asap" as "asap" | "later", at: localNowPlus(180),
+    serviceId: Number(params.get("service")) || 0, zoneId: 0, district: "", address: "", lat: null as number | null, lng: null as number | null, when: "asap" as "asap" | "later", at: localNowPlus(180),
     patientName: "", age: "", gender: "", diagnosis: "", allergies: "",
     name: "", phone: "", note: "", promo: "", ref: (params.get("ref") || "").toUpperCase(),
   });
@@ -67,7 +79,7 @@ export default function BookingFlow() {
 
   const canNext = useMemo(() => {
     if (step === 1) return !!f.serviceId;
-    if (step === 2) return !!f.zoneId && f.address.trim().length >= 8 && (f.when === "asap" || !!f.at);
+    if (step === 2) return !!f.zoneId && f.district.trim().length >= 2 && f.address.trim().length >= 8 && (f.when === "asap" || !!f.at);
     if (step === 3) return f.patientName.trim().length >= 2;
     if (step === 4) return f.name.trim().length >= 2 && /^(\+?20|0)?1[0125][0-9]{8}$/.test(f.phone.replace(/\s/g, ""));
     return true;
@@ -82,6 +94,7 @@ export default function BookingFlow() {
       p_service: f.serviceId, p_scheduled_at: at, p_urgent: urgent,
       p_diagnosis: f.diagnosis || null, p_allergies: f.allergies || null, p_note: f.note || null,
       p_promo: f.promo || null, p_partner_code: f.ref || null, p_accept_terms: agree,
+      p_district: f.district || null, p_lat: f.lat, p_lng: f.lng,
     });
     setBusy(false);
     if (error) { setError(errorText(error)); return; }
@@ -94,13 +107,11 @@ export default function BookingFlow() {
         <div className="row-between">
           <div>
             <Link href={f.ref ? `/?ref=${encodeURIComponent(f.ref)}` : "/"} style={{ color: "#fff" }}><h1 style={{ fontSize: 24 }}>قريب</h1></Link>
-            <div className="sub">تمريض في بيتك، من ناس قريبين منك</div>
+            <div className="sub">رعاية تمريضية في بيتك بمعايير احترافية</div>
           </div>
           <img src="/logo-mark.svg" alt="" width={44} height={44} style={{ background: "#fff", borderRadius: 12, padding: 4 }} />
         </div>
-        <div className="row" style={{ marginTop: 12, gap: 6 }}>
-          {zones.map((z) => <span key={z.id} className="chip" style={{ background: "rgba(255,255,255,.16)", color: "#fff", borderColor: "transparent" }}>📍 {z.name_ar}</span>)}
-        </div>
+
       </header>
 
       <div className="m-body">
@@ -133,14 +144,21 @@ export default function BookingFlow() {
         {step === 2 && (
           <>
             <h2 className="m-title">فين وإمتى؟</h2>
-            <div className="field"><label>المنطقة</label>
+            <div className="field"><label>المحافظة</label>
               <div className="grid-3">
                 {zones.map((z) => (
                   <button key={z.id} type="button" className={"btn" + (f.zoneId === z.id ? " btn-primary" : "")} onClick={() => set("zoneId", z.id)}>{z.name_ar}</button>
                 ))}
               </div></div>
+            <div className="field"><label>الحي أو المنطقة</label>
+              <input className="input" list="districts" value={f.district} onChange={(e) => set("district", e.target.value)} placeholder="مثلاً: مدينة نصر، المعادي، الدقي" />
+              <datalist id="districts">{DISTRICTS.map((d) => <option key={d} value={d} />)}</datalist></div>
             <div className="field"><label>العنوان بالتفصيل</label>
               <textarea className="textarea" value={f.address} onChange={(e) => set("address", e.target.value)} placeholder="الحي، رقم العمارة، الدور، الشقة، علامة مميزة" /></div>
+            <button type="button" className={"btn" + (f.lat ? " btn-primary" : "")} disabled={locating} onClick={locate}>
+              {f.lat ? "✓ مكانك اتحدد" : locating ? "بيحدد..." : "📍 حدد مكاني على الخريطة (أدق وأسرع)"}
+            </button>
+            {locError && <div className="small" style={{ color: "var(--danger)" }}>{locError}</div>}
             <div className="field"><label>الميعاد</label>
               <div className="grid-2">
                 <button type="button" className={"btn" + (f.when === "asap" ? " btn-primary" : "")} onClick={() => set("when", "asap")}>في أقرب وقت</button>
@@ -199,7 +217,7 @@ export default function BookingFlow() {
             <div className="m-card">
               <dl className="kv">
                 <dt>الخدمة</dt><dd>{service.name_ar}</dd>
-                <dt>المنطقة</dt><dd>{zones.find((z) => z.id === f.zoneId)?.name_ar}</dd>
+                <dt>المنطقة</dt><dd>{f.district}، {zones.find((z) => z.id === f.zoneId)?.name_ar}{f.lat ? " 📍" : ""}</dd>
                 <dt>العنوان</dt><dd>{f.address}</dd>
                 <dt>الميعاد</dt><dd>{f.when === "asap" ? "في أقرب وقت" : new Date(cairoLocalToIso(f.at)).toLocaleString("ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" })}</dd>
                 <dt>المريض</dt><dd>{f.patientName}{f.age ? `، ${f.age} سنة` : ""}</dd>

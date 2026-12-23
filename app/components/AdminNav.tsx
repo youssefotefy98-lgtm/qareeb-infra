@@ -28,13 +28,21 @@ const GROUPS: { title?: string; links: { href: string; label: string; icon: Reac
     { href: "/admin/promos", label: "أكواد الخصم", icon: icon("M20 12l-8 8-9-9V3h8l9 9zM7.5 7.5h.01") },
   ] },
 ];
+// Only the owner sees these
+const OWNER_GROUP = { title: "المدير", links: [
+  { href: "/admin/team", label: "فريق الإدارة", icon: icon("M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75") },
+  { href: "/admin/activity", label: "سجل النشاط", icon: icon("M12 8v4l3 3M3 12a9 9 0 1 0 9-9 9 9 0 0 0-9 9z") },
+] };
 
-export default function AdminNav({ name, role }: { name: string; role: string }) {
+export default function AdminNav({ name, role, isOwner = false }: { name: string; role: string; isOwner?: boolean }) {
   const path = usePathname();
+  const groups = isOwner ? [...GROUPS, OWNER_GROUP] : GROUPS;
+  // every admin page opened goes to the owner's activity log
+  useEffect(() => { supabaseBrowser().rpc("log_activity", { p_kind: "view", p_action: path }).then(() => {}); }, [path]);
   const router = useRouter();
   const [open, setOpen] = useState(false);
   useEffect(() => { setOpen(false); }, [path]);
-  const current = GROUPS.flatMap((g) => g.links).find((l) => (l.href === "/admin" ? path === "/admin" : path.startsWith(l.href)));
+  const current = groups.flatMap((g) => g.links).find((l) => (l.href === "/admin" ? path === "/admin" : path.startsWith(l.href)));
 
   async function logout() {
     await supabaseBrowser().auth.signOut();
@@ -52,7 +60,7 @@ export default function AdminNav({ name, role }: { name: string; role: string })
         </div>
       </div>
       <nav className="nav-groups">
-        {GROUPS.map((g, i) => (
+        {groups.map((g, i) => (
           <div key={i} className="nav-group">
             {g.title && <div className="nav-title">{g.title}</div>}
             {g.links.map((l) => (

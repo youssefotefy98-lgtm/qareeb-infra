@@ -1,0 +1,269 @@
+import "server-only";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import { SITE_URL } from "@/lib/site";
+
+/**
+ * Qareeb booking bot. One conversation engine for every channel (website chat now, WhatsApp later).
+ * It asks the same questions as the booking form, then books through public_book, so a bot request
+ * is exactly like a website request: it goes to the nearest available nurses and to management.
+ */
+
+export type BotReply = { messages: string[]; options?: string[] };
+type Data = {
+  service_id?: number; service_name?: string; service_kind?: string;
+  zone_id?: number; zone_name?: string; district?: string; address?: string; lat?: number; lng?: number;
+  asap?: boolean; day?: string; at?: string;
+  patient_name?: string; age?: number | null; customer_name?: string; phone?: string; note?: string | null;
+  code?: number; token?: string;
+};
+type Session = { id: string; channel: string; step: string; data: Data; turns: number; updated_at: string };
+
+const RESTART = ["0", "ابدأ", "ابدا", "من الأول", "من الاول", "ابدأ من الأول", "إلغاء", "الغاء", "start", "restart"];
+const HELP = ["مساعدة", "كلم حد", "عايز أكلم حد", "عايز اكلم حد", "help"];
+const SKIP = ["تخطي", "مفيش", "لا", "لأ", "-"];
+const DAY_LABELS = ["النهارده", "بكرة", "بعد بكرة"];
+const HOURS = [9, 11, 13, 15, 17, 19, 21];
+
+const norm = (s: string) => s.trim().replace(/[إأآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+const isOne = (input: string, list: string[]) => list.some((w) => norm(w) === norm(input));
+
+/** Picks an option by its number or by (part of) its text */
+function pick(input: string, options: string[]): number {
+  const t = norm(input);
+  const n = Number(t);
+  if (Number.isInteger(n) && n >= 1 && n <= options.length) return n - 1;
+  const exact = options.findIndex((o) => norm(o) === t);
+  if (exact >= 0) return exact;
+  const part = options.findIndex((o) => t.length >= 3 && norm(o).includes(t));
+  return part;
+}
+
+function cairoParts(d: Date) {
+  const p = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" }).formatToParts(d);
+  const g = (t: string) => p.find((x) => x.type === t)?.value || "";
+  return { date: `${g("year")}-${g("month")}-${g("day")}`, hour: Number(g("hour")) };
+}
+/** "2027-01-05" + 17 (Cairo) → ISO, safe across daylight saving */
+function cairoToIso(date: string, hour: number) {
+  const guess = new Date(`${date}T${String(hour).padStart(2, "0")}:00:00Z`);
+  for (const off of [2, 3]) {
+    const t = new Date(guess.getTime() - off * 3600000);
+    const c = cairoParts(t);
+    if (c.date === date && c.hour === hour) return t.toISOString();
+  }
+  return new Date(guess.getTime() - 2 * 3600000).toISOString();
+}
+function dayOptions() {
+  const out: { label: string; date: string }[] = [];
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(Date.now() + i * 86400000);
+    const { date } = cairoParts(d);
+    const label = i < 3 ? DAY_LABELS[i] : d.toLocaleDateString("ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", weekday: "long", day: "numeric", month: "short" });
+    out.push({ label, date });
+  }
+  return out;
+}
+const hourLabel = (h: number) => (h < 12 ? `${h} الصبح` : h <= 13 ? `${h > 12 ? h - 12 : 12} الضهر` : h < 17 ? `${h - 12} العصر` : h < 19 ? `${h - 12} المغرب` : `${h - 12} بالليل`);
+function hourOptions(date: string) {
+  const now = cairoParts(new Date());
+  return HOURS.filter((h) => date !== now.date || h >= now.hour + 2);
+}
+const fmtWhen = (d: Data) => d.asap ? "في أقرب وقت" : new Date(d.at!).toLocaleString("ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" });
+
+async function services() {
+  const { data } = await supabaseAdmin().from("services").select("id, name_ar, kind").eq("active", true).order("id");
+  return (data || []) as { id: number; name_ar: string; kind: string }[];
+}
+async function zones() {
+  const { data } = await supabaseAdmin().from("zones").select("id, name_ar").eq("active", true).order("id");
+  return (data || []) as { id: number; name_ar: string }[];
+}
+async function supportNumber() {
+  const { data } = await supabaseAdmin().rpc("public_contact");
+  return (data as { whatsapp: string | null } | null)?.whatsapp || null;
+}
+
+/** What the bot says when it arrives at a step */
+async function prompt(step: string, d: Data, channel: string): Promise<BotReply> {
+  switch (step) {
+    case "service": {
+      const list = await services();
+      return { messages: ["أهلاً بيك في قريب 💚 هنحجزلك ممرض لحد البيت في دقيقتين.", "محتاج خدمة إيه؟"], options: list.map((s) => s.name_ar) };
+    }
+    case "zone": return { messages: ["المريض في أنهي محافظة؟"], options: (await zones()).map((z) => z.name_ar) };
+    case "district": return { messages: ["في أنهي حي أو منطقة؟ (مثلاً: مدينة نصر، المعادي، الدقي)"] };
+    case "address": return { messages: [channel === "whatsapp"
+      ? "اكتب العنوان بالتفصيل: الشارع، رقم العمارة، الدور، الشقة، وعلامة مميزة. ولو تقدر ابعت اللوكيشن 📍 كمان."
+      : "اكتب العنوان بالتفصيل: الشارع، رقم العمارة، الدور، الشقة، وعلامة مميزة."] };
+    case "day": return { messages: ["عايز الممرض ييجي إمتى؟"], options: [...(d.service_kind === "quick" ? ["في أقرب وقت"] : []), ...dayOptions().map((x) => x.label)] };
+    case "hour": return { messages: ["الساعة كام تقريباً؟"], options: hourOptions(d.day!).map(hourLabel) };
+    case "patient_name": return { messages: ["اسم المريض إيه؟"] };
+    case "age": return { messages: ["سنه كام؟ (أو اكتب: تخطي)"] };
+    case "customer_name": return { messages: ["واسم حضرتك إيه؟ (اللي هنكلمه)"] };
+    case "phone": return d.phone && channel === "whatsapp"
+      ? { messages: [`هنكلمك على الرقم ده ${d.phone}؟`], options: ["أيوه، نفس الرقم", "لأ، رقم تاني"] }
+      : { messages: ["رقم موبايلك (يفضّل عليه واتساب):"] };
+    case "note": return { messages: ["فيه حاجة الممرض لازم يعرفها؟ حالة المريض، حساسية من دوا، أو ملاحظة على العنوان. (أو اكتب: مفيش)"] };
+    case "confirm": {
+      const urgent = !!d.asap && d.service_kind === "quick";
+      const { data } = await supabaseAdmin().rpc("public_quote", { p_service: d.service_id, p_zone: d.zone_id, p_urgent: urgent });
+      const price = Number((data as { price: number }[] | null)?.[0]?.price ?? 0);
+      return {
+        messages: [[
+          "راجع طلبك:",
+          `• الخدمة: ${d.service_name}`,
+          `• المكان: ${d.district}، ${d.zone_name}`,
+          `• العنوان: ${d.address}${d.lat ? " 📍" : ""}`,
+          `• الميعاد: ${fmtWhen(d)}`,
+          `• المريض: ${d.patient_name}${d.age ? `، ${d.age} سنة` : ""}`,
+          `• التواصل: ${d.customer_name} ${d.phone}`,
+          d.note ? `• ملاحظة: ${d.note}` : "",
+          "",
+          `الحساب: ${price.toLocaleString("en-US")} ج${urgent ? " (طلب عاجل)" : ""}، والدفع بعد الزيارة كاش أو إنستاباي.`,
+          `بتأكيدك انت موافق على الشروط وسياسة الخصوصية: ${SITE_URL}/terms`,
+        ].filter((x) => x !== "").join("\n")],
+        options: ["أكّد الطلب", "ابدأ من الأول"],
+      };
+    }
+    default: return { messages: [] };
+  }
+}
+
+const ORDER = ["service", "zone", "district", "address", "day", "hour", "patient_name", "age", "customer_name", "phone", "note", "confirm"];
+
+/** Handles one message and returns what to say back */
+export async function botTurn(sessionId: string, channel: "web" | "whatsapp", text: string, extra?: { lat?: number; lng?: number; phone?: string }): Promise<BotReply> {
+  const db = supabaseAdmin();
+  const input = (text || "").trim().slice(0, 500);
+  const { data: row } = await db.from("bot_sessions").select("*").eq("id", sessionId).maybeSingle();
+  let s: Session = (row as Session) || { id: sessionId, channel, step: "start", data: {}, turns: 0, updated_at: new Date().toISOString() };
+  // a conversation left for 6 hours starts over
+  if (row && Date.now() - new Date(s.updated_at).getTime() > 6 * 3600000) s = { ...s, step: "start", data: {} };
+  if (s.turns > 300) return { messages: ["المحادثة دي طولت. كلمنا على الواتساب وهنساعدك."] };
+  if (extra?.phone && !s.data.phone) s.data.phone = extra.phone.replace(/^20/, "0");
+
+  const save = (step: string) => db.from("bot_sessions").upsert({ id: s.id, channel, step, data: s.data, turns: s.turns + 1, updated_at: new Date().toISOString() });
+  const go = async (step: string, before: string[] = []): Promise<BotReply> => {
+    await save(step);
+    const p = await prompt(step, s.data, channel);
+    return { messages: [...before, ...p.messages], options: p.options };
+  };
+  const again = async (why: string) => { const p = await prompt(s.step, s.data, channel); await save(s.step); return { messages: [why, ...p.messages], options: p.options }; };
+  const next = (after: string, before: string[] = []) => {
+    return go(ORDER[ORDER.indexOf(after) + 1] ?? "confirm", before);
+  };
+
+  if (isOne(input, HELP)) {
+    const n = await supportNumber();
+    return { messages: [n ? `تقدر تكلم فريق قريب على واتساب: wa.me/2${n.replace(/^0/, "")}` : "فريق قريب هيكلمك. ولو الحالة طارئة كلم الإسعاف 123 فوراً."], options: ["ابدأ من الأول"] };
+  }
+  if (s.step === "done" && !isOne(input, RESTART) && input) {
+    // a message after booking: remind them of their request, offer a new one
+    await save("done_menu");
+    return { messages: [`طلبك #${s.data.code ?? ""} وصلنا. تتابعه من هنا: ${SITE_URL}/t/${s.data.token ?? ""}`], options: ["طلب جديد", "كلم حد"] };
+  }
+  if (s.step === "start" || s.step === "done" || isOne(input, RESTART)) {
+    s.data = s.data.phone ? { phone: s.data.phone } : {};
+    return go("service");
+  }
+  if (s.step === "done_menu") {
+    if (pick(input, ["طلب جديد"]) === 0) { s.data = s.data.phone ? { phone: s.data.phone } : {}; return go("service"); }
+    return { messages: ["اكتب «طلب جديد» أو «كلم حد»."], options: ["طلب جديد", "كلم حد"] };
+  }
+
+  switch (s.step) {
+    case "service": {
+      const list = await services();
+      const i = pick(input, list.map((x) => x.name_ar));
+      if (i < 0) return again("مش لاقي الخدمة دي، اختار رقم من القايمة:");
+      s.data = { ...s.data, service_id: list[i].id, service_name: list[i].name_ar, service_kind: list[i].kind };
+      const zs = await zones();
+      if (zs.length === 1) { s.data.zone_id = zs[0].id; s.data.zone_name = zs[0].name_ar; return go("district", [`تمام: ${list[i].name_ar} ✓`]); }
+      return go("zone", [`تمام: ${list[i].name_ar} ✓`]);
+    }
+    case "zone": {
+      const zs = await zones();
+      const i = pick(input, zs.map((z) => z.name_ar));
+      if (i < 0) return again("اختار من القايمة:");
+      s.data.zone_id = zs[i].id; s.data.zone_name = zs[i].name_ar;
+      return next("zone");
+    }
+    case "district":
+      if (input.length < 2) return again("اكتب اسم الحي:");
+      s.data.district = input.slice(0, 60);
+      return next("district");
+    case "address":
+      if (extra?.lat && extra?.lng) { s.data.lat = extra.lat; s.data.lng = extra.lng; if (s.data.address) return next("address", ["اللوكيشن وصل ✓"]); return again("اللوكيشن وصل ✓ اكتب كمان رقم العمارة والدور والشقة:"); }
+      if (input.length < 8) return again("العنوان قصير، اكتبه بالتفصيل عشان الممرض يوصل بسهولة:");
+      s.data.address = input.slice(0, 300);
+      return next("address");
+    case "day": {
+      const days = dayOptions();
+      const opts = [...(s.data.service_kind === "quick" ? ["في أقرب وقت"] : []), ...days.map((x) => x.label)];
+      const i = pick(input, opts);
+      if (i < 0) return again("اختار يوم من القايمة:");
+      if (opts[i] === "في أقرب وقت") { s.data.asap = true; s.data.at = new Date(Date.now() + 3600000).toISOString(); return go("patient_name"); }
+      s.data.asap = false; s.data.day = days[i - (s.data.service_kind === "quick" ? 1 : 0)].date;
+      if (hourOptions(s.data.day).length === 0) return again("مفيش مواعيد فاضية النهارده خلاص، اختار يوم تاني:");
+      return go("hour");
+    }
+    case "hour": {
+      const hs = hourOptions(s.data.day!);
+      const i = pick(input, hs.map(hourLabel));
+      if (i < 0) return again("اختار ساعة من القايمة:");
+      s.data.at = cairoToIso(s.data.day!, hs[i]);
+      return go("patient_name");
+    }
+    case "patient_name":
+      if (input.length < 2) return again("اكتب اسم المريض:");
+      s.data.patient_name = input.slice(0, 80);
+      return next("patient_name");
+    case "age": {
+      if (isOne(input, SKIP)) { s.data.age = null; return next("age"); }
+      const a = Number(norm(input).replace(/[^0-9]/g, ""));
+      if (!a || a > 120) return again("اكتب السن بالأرقام (أو: تخطي):");
+      s.data.age = a; return next("age");
+    }
+    case "customer_name":
+      if (input.length < 2) return again("اكتب اسمك:");
+      s.data.customer_name = input.slice(0, 80);
+      return next("customer_name");
+    case "phone": {
+      if (s.data.phone && channel === "whatsapp" && pick(input, ["أيوه، نفس الرقم", "لأ، رقم تاني"]) === 0) return next("phone");
+      if (channel === "whatsapp" && pick(input, ["أيوه، نفس الرقم", "لأ، رقم تاني"]) === 1) { s.data.phone = undefined; return again("اكتب الرقم:"); }
+      const p = norm(input).replace(/[^0-9]/g, "").replace(/^20/, "0");
+      if (!/^01[0125][0-9]{8}$/.test(p)) return again("الرقم مش صحيح، اكتبه كده: 01xxxxxxxxx");
+      s.data.phone = p; return next("phone");
+    }
+    case "note":
+      s.data.note = isOne(input, SKIP) ? null : input.slice(0, 300);
+      return next("note");
+    case "confirm": {
+      const i = pick(input, ["أكّد الطلب", "ابدأ من الأول"]);
+      if (i === 1) { s.data = { phone: s.data.phone }; return go("service"); }
+      if (i !== 0) return again("اكتب «أكّد الطلب» أو «ابدأ من الأول»:");
+      const d = s.data;
+      const { data, error } = await db.rpc("public_book", {
+        p_customer_name: d.customer_name, p_phone: d.phone, p_patient_name: d.patient_name, p_age: d.age ?? null, p_gender: null,
+        p_address: d.address, p_zone: d.zone_id, p_service: d.service_id, p_scheduled_at: d.at,
+        p_urgent: !!d.asap && d.service_kind === "quick", p_diagnosis: null, p_allergies: null, p_note: d.note ?? null,
+        p_promo: null, p_partner_code: null, p_accept_terms: true,
+        p_district: d.district ?? null, p_lat: d.lat ?? null, p_lng: d.lng ?? null, p_source: channel === "whatsapp" ? "whatsapp" : "bot",
+      });
+      if (error) return again(`ماقدرناش نسجل الطلب: ${error.message}`);
+      const res = data as { code: number; token: string };
+      s.data.code = res.code; s.data.token = res.token;
+      await save("done");
+      return {
+        messages: [
+          `✅ طلبك اتسجل برقم #${res.code}`,
+          "بنكلم أقرب ممرض متاح دلوقتي، وأول ما يتأكد هتعرف مين جاي.",
+          `تابع طلبك من هنا: ${SITE_URL}/t/${res.token}`,
+          "جهّز الروشتة والأدوية أو المحاليل المطلوبة. ولو حالة المريض اتدهورت فجأة كلم الإسعاف 123.",
+        ],
+        options: ["طلب جديد"],
+      };
+    }
+  }
+  return go("service");
+}

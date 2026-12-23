@@ -16,6 +16,7 @@ export default function PricingBoard() {
   const [rules, setRules] = useState<Rule[]>([]);
   const [tax, setTax] = useState("0");
   const [wa, setWa] = useState("");
+  const [auto, setAuto] = useState("3");
   const [edit, setEdit] = useState<Record<number, { price: string; share: string; urgent: string }>>({});
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: "danger" | "success"; text: string } | null>(null);
@@ -60,7 +61,16 @@ export default function PricingBoard() {
   useEffect(() => {
     supabase.from("settings").select("value").eq("key", "support_whatsapp").maybeSingle()
       .then(({ data }: { data: { value: unknown } | null }) => setWa(String(data?.value ?? "")));
+    supabase.from("settings").select("value").eq("key", "auto_offer_count").maybeSingle()
+      .then(({ data }: { data: { value: unknown } | null }) => setAuto(String(data?.value ?? "3")));
   }, [supabase]);
+
+  async function saveAuto(v: string) {
+    setAuto(v);
+    const { error } = await supabase.from("settings").upsert({ key: "auto_offer_count", value: Number(v) });
+    setMsg(error ? { kind: "danger", text: errorText(error) } : { kind: "success",
+      text: v === "0" ? "الإرسال التلقائي اتقفل. أي طلب جديد هيستنى لحد ما تختار الممرض بنفسك." : `أي طلب جديد من الموقع أو البوت هيتبعت لأقرب ${v} ممرضين متاحين.` });
+  }
 
   async function saveWa() {
     const clean = wa.replace(/[^0-9]/g, "");
@@ -117,6 +127,15 @@ export default function PricingBoard() {
         </div>
         <button className="btn" onClick={saveTax}>حفظ الضريبة</button>
         <span className="small muted">دلوقتي 0 لحد ما المحاسب يأكد.</span>
+      </div>
+      <div className="card card-pad stack" style={{ marginTop: 12 }}>
+        <b>إرسال الطلبات الجديدة للممرضين</b>
+        <div className="small muted">الطلبات اللي جاية من الموقع أو البوت بتتبعت على التطبيق لأقرب ممرضين متاحين ورقهم متراجع. أول واحد يقول متاح ياخده، وانت بتأكد عليه يتحرك.</div>
+        <div className="row">
+          {[["0", "مقفول، أنا هختار"], ["1", "لأقرب ممرض"], ["3", "لأقرب 3"], ["5", "لأقرب 5"]].map(([v, l]) => (
+            <button key={v} className={"btn btn-sm" + (auto === v ? " btn-primary" : "")} onClick={() => saveAuto(v)}>{l}</button>
+          ))}
+        </div>
       </div>
       <div className="card card-pad row" style={{ alignItems: "flex-end", marginTop: 12 }}>
         <div className="field" style={{ width: 220 }}>

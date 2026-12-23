@@ -34,6 +34,7 @@ function LoginForm() {
       setError("الحساب ده مالوش دخول هنا");
       return;
     }
+    if (home === "/admin") await supabase.rpc("log_activity", { p_kind: "login", p_action: "دخل على لوحة الإدارة", p_details: { device: navigator.userAgent.slice(0, 160) } });
     const next = params.get("next");
     router.replace(next && next.startsWith(home.split("/").slice(0, 2).join("/")) ? next : home);
     router.refresh();

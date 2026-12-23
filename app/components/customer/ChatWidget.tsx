@@ -1,0 +1,73 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+
+type Msg = { from: "bot" | "me"; text: string };
+
+function sessionId() {
+  try {
+    let id = localStorage.getItem("qareeb_chat");
+    if (!id) { id = crypto.randomUUID(); localStorage.setItem("qareeb_chat", id); }
+    return id;
+  } catch { return crypto.randomUUID(); }
+}
+
+/** Floating "book by chat" window: the same bot that will answer on WhatsApp */
+export default function ChatWidget({ startOpen = false }: { startOpen?: boolean }) {
+  const [open, setOpen] = useState(startOpen);
+  const [msgs, setMsgs] = useState<Msg[]>([]);
+  const [options, setOptions] = useState<string[]>([]);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const sid = useRef<string>("");
+  const end = useRef<HTMLDivElement>(null);
+
+  async function send(t: string, show = true) {
+    if (!sid.current) sid.current = sessionId();
+    if (show) setMsgs((m) => [...m, { from: "me", text: t }]);
+    setText(""); setOptions([]); setBusy(true);
+    try {
+      const r = await fetch("/api/bot", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ channel: "web", session: sid.current, text: t }) });
+      const j = await r.json();
+      setMsgs((m) => [...m, ...(j.messages || []).map((x: string) => ({ from: "bot" as const, text: x }))]);
+      setOptions(j.options || []);
+    } catch {
+      setMsgs((m) => [...m, { from: "bot", text: "النت فصل. جرّب تاني." }]);
+    }
+    setBusy(false);
+  }
+
+  useEffect(() => { if (open && msgs.length === 0) send("ابدأ", false); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth" }); }, [msgs, options]);
+
+  const linkify = (t: string) => t.split(/(https?:\/\/\S+)/g).map((p, i) => (/^https?:\/\//.test(p) ? <a key={i} href={p} target="_blank" rel="noreferrer">{p.includes("/t/") ? "لينك متابعة طلبك" : p}</a> : p));
+
+  return (
+    <>
+      {!open && <button className="chat-fab" onClick={() => setOpen(true)} aria-label="احجز بالشات">💬 احجز بالشات</button>}
+      {open && (
+        <div className="chat-box" role="dialog" aria-label="حجز بالشات">
+          <div className="chat-head">
+            <div className="row" style={{ gap: 8 }}><img src="/logo-mark.svg" alt="" width={28} height={28} style={{ background: "#fff", borderRadius: 8, padding: 2 }} /><div><b>قريب</b><div className="small" style={{ opacity: .85 }}>بنرد في ثواني</div></div></div>
+            <div className="row" style={{ gap: 4 }}>
+              <button className="chat-x" onClick={() => send("ابدأ من الأول")} title="ابدأ من الأول">↺</button>
+              <button className="chat-x" onClick={() => setOpen(false)} aria-label="إغلاق">✕</button>
+            </div>
+          </div>
+          <div className="chat-body">
+            {msgs.map((m, i) => <div key={i} className={"chat-msg " + m.from}>{linkify(m.text)}</div>)}
+            {busy && <div className="chat-msg bot typing">بيكتب…</div>}
+            {options.length > 0 && !busy && (
+              <div className="chat-opts">{options.map((o) => <button key={o} onClick={() => send(o)}>{o}</button>)}</div>
+            )}
+            <div ref={end} />
+          </div>
+          <form className="chat-input" onSubmit={(e) => { e.preventDefault(); if (text.trim() && !busy) send(text.trim()); }}>
+            <input value={text} onChange={(e) => setText(e.target.value)} placeholder="اكتب هنا…" disabled={busy} />
+            <button className="btn btn-primary btn-sm" disabled={busy || !text.trim()}>ابعت</button>
+          </form>
+        </div>
+      )}
+    </>
+  );
+}

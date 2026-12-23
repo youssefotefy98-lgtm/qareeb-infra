@@ -5,6 +5,7 @@ import Link from "next/link";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { dateTime, durationText, errorText, minutesLeft, money } from "@/lib/format";
 import NurseDocs from "@/components/nurse/NurseDocs";
+import NurseLocation from "@/components/nurse/NurseLocation";
 import PushCard from "@/components/nurse/PushCard";
 import WeekStrip from "@/components/nurse/WeekStrip";
 
@@ -82,6 +83,7 @@ export default function NurseHome() {
 
       <div className="m-body">
         <NurseDocs compact />
+        <NurseLocation compact />
         <PushCard />
         <WeekStrip />
         {msg && <div className={"alert alert-" + msg.kind}>{msg.text}</div>}

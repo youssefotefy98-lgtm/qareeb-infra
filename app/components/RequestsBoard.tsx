@@ -21,7 +21,7 @@ export type Req = {
   services: { name_ar: string; kind: string; hours: number } | null;
   patients: {
     full_name: string; age: number | null; gender: string | null; diagnosis: string | null; allergies: string | null;
-    address: string; lat: number | null; lng: number | null; zones: { name_ar: string } | null;
+    address: string; lat: number | null; lng: number | null; zones: { name_ar: string } | null; district?: string | null;
   } | null;
   customers: { full_name: string; phone: string } | null;
   partners: { name: string } | null;
@@ -35,7 +35,7 @@ type Suggestion = {
 const SELECT = `id, code, status, urgent, scheduled_at, source, admin_note, list_price, discount_amount, discount_reason,
   promo_code, subtotal, nurse_amount, partner_amount, company_amount, total, created_at,
   services(name_ar, kind, hours),
-  patients(full_name, age, gender, diagnosis, allergies, address, lat, lng, zones(name_ar)),
+  patients(full_name, age, gender, diagnosis, allergies, address, lat, lng, district, zones(name_ar)),
   customers(full_name, phone),
   partners(name),
   offers(id, status, sent_at, expires_at, whatsapp_sent_at, responded_at, nurses(full_name, phone, gender))`;
@@ -51,8 +51,13 @@ const TABS: { key: string; label: string; statuses: RequestStatus[] }[] = [
 
 const FLOW: RequestStatus[] = ["new", "offered", "nurse_accepted", "confirmed", "in_progress", "completed"];
 
+/** The offer that matters: the one a nurse took, otherwise the newest */
 function latestOffer(r: Req) {
-  return [...(r.offers || [])].sort((a, b) => b.sent_at.localeCompare(a.sent_at))[0];
+  const list = [...(r.offers || [])].sort((a, b) => b.sent_at.localeCompare(a.sent_at));
+  return list.find((o) => o.status === "accepted" || o.status === "confirmed") || list[0];
+}
+function openOffers(r: Req) {
+  return (r.offers || []).filter((o) => o.status === "sent").sort((a, b) => a.sent_at.localeCompare(b.sent_at));
 }
 
 export default function RequestsBoard() {
@@ -152,9 +157,12 @@ function RequestRow({ r, selected, onClick }: { r: Req; selected: boolean; onCli
           {r.partners && <span className="chip">🤝 {r.partners.name}</span>}
         </div>
         <div className="muted small">
-          {r.patients?.full_name} · {r.patients?.zones?.name_ar || "—"} · {dateTime(r.scheduled_at)}
+          {r.patients?.full_name} · {[r.patients?.district, r.patients?.zones?.name_ar].filter(Boolean).join("، ") || "—"} · {dateTime(r.scheduled_at)}
         </div>
-        {o && r.status !== "new" && (
+        {r.status === "offered" && openOffers(r).length > 1 ? (
+          <div className="small">اتبعت لـ {openOffers(r).length} ممرضين: {openOffers(r).map((x) => x.nurses?.full_name).join("، ")}
+            {left !== null && <span className="muted"> · فاضل {Math.max(left, 0)} دقيقة</span>}</div>
+        ) : o && r.status !== "new" && (
           <div className="small">
             {o.nurses?.full_name}: {OFFER_LABEL[o.status] || o.status}
             {left !== null && <span className="muted"> · فاضل {Math.max(left, 0)} دقيقة{o.whatsapp_sent_at ? " · اتبعتله واتساب" : ""}</span>}
@@ -213,8 +221,8 @@ function RequestDetail({ r, onChanged }: { r: Req; onChanged: () => void }) {
     () => supabase.rpc("confirm_move", { p_offer: o.id }),
     "اتأكد. الممرض وصله العنوان ويقدر يتحرك.",
   );
-  const recordReply = (available: boolean) => o && run(
-    () => supabase.rpc("record_offer_reply", { p_offer: o.id, p_available: available }),
+  const recordReply = (available: boolean, offerId: string | undefined = o?.id) => offerId && run(
+    () => supabase.rpc("record_offer_reply", { p_offer: offerId, p_available: available }),
     available ? "اتسجل إنه متاح. أكّد عليه يتحرك من الزرار تحت." : "اتسجل إنه مش متاح. الطلب رجع جديد، اختار حد تاني.",
   );
   const applyDiscount = () => run(
@@ -244,7 +252,7 @@ function RequestDetail({ r, onChanged }: { r: Req; onChanged: () => void }) {
       <dl className="kv">
         <dt>الخدمة</dt><dd>{r.services?.name_ar}{r.urgent && " · عاجل"}</dd>
         <dt>الميعاد</dt><dd>{dateTime(r.scheduled_at)}</dd>
-        <dt>المنطقة</dt><dd>{p?.zones?.name_ar || "—"}</dd>
+        <dt>المنطقة</dt><dd>{[p?.district, p?.zones?.name_ar].filter(Boolean).join("، ") || "—"}{p?.lat ? <> · <a target="_blank" rel="noreferrer" href={`https://maps.google.com/?q=${p.lat},${p.lng}`}>الخريطة</a></> : null}</dd>
         <dt>العنوان</dt><dd>{p?.address}{mapsUrl && <> · <a href={mapsUrl} target="_blank" rel="noreferrer">الخريطة</a></>}</dd>
         <dt>المريض</dt><dd>{p?.full_name}{p?.age ? `، ${p.age} سنة` : ""}</dd>
         {p?.diagnosis && <><dt>التشخيص</dt><dd>{p.diagnosis}</dd></>}
@@ -291,7 +299,25 @@ function RequestDetail({ r, onChanged }: { r: Req; onChanged: () => void }) {
         </details>
       )}
 
-      {o && r.status !== "new" && (
+      {r.status === "offered" && openOffers(r).length > 1 && (
+        <>
+          <div className="divider" />
+          <h3 className="section-title">مستنيين رد {openOffers(r).length} ممرضين</h3>
+          <div className="small muted" style={{ marginBottom: 8 }}>أول واحد يقول متاح بياخد الطلب، والباقيين بيتلغى عندهم. ولو كلمت حد بالتليفون سجّل رده هنا.</div>
+          {openOffers(r).map((x) => (
+            <div key={x.id} className="row-between" style={{ padding: "8px 0", borderBottom: "1px solid var(--border)" }}>
+              <div><b>{x.nurses?.full_name}</b> · <a className="ltr" href={`tel:${x.nurses?.phone}`}>{x.nurses?.phone}</a>
+                <div className="small muted">بيتقفل {x.expires_at ? timeOnly(x.expires_at) : "—"}{x.whatsapp_sent_at ? " · اتبعتله واتساب" : ""}</div></div>
+              <div className="row" style={{ flexWrap: "nowrap" }}>
+                <button className="btn btn-sm" disabled={busy} onClick={() => recordReply(true, x.id)}>✓ متاح</button>
+                <button className="btn btn-sm btn-danger" disabled={busy} onClick={() => recordReply(false, x.id)}>✗</button>
+              </div>
+            </div>
+          ))}
+        </>
+      )}
+
+      {o && r.status !== "new" && !(r.status === "offered" && openOffers(r).length > 1) && (
         <>
           <div className="divider" />
           <h3 className="section-title">الممرض</h3>
@@ -325,7 +351,7 @@ function RequestDetail({ r, onChanged }: { r: Req; onChanged: () => void }) {
       {canOffer && (
         <>
           <div className="divider" />
-          <h3 className="section-title">{r.status === "offered" ? "ابعت لممرض تاني بدله" : "أنسب الممرضين"}</h3>
+          <h3 className="section-title">{r.status === "offered" ? "ابعت لممرض تاني (هيتلغى عند اللي اتبعتلهم)" : "أنسب الممرضين"}</h3>
           {!suggestions && <div className="muted small">بيدوّر...</div>}
           {suggestions && suggestions.length === 0 && <div className="alert alert-warning">مفيش ممرض مناسب في المنطقة دي.</div>}
           <div className="stack" style={{ gap: 8 }}>
