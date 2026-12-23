@@ -228,8 +228,17 @@ export async function botTurn(sessionId: string, channel: "web" | "whatsapp", te
   switch (s.step) {
     case "service": {
       const list = await services();
-      const i = pick(input, list.map((x) => x.name_ar));
-      if (i < 0) return again("مش لاقي الخدمة دي، اختار رقم من القايمة:");
+      let i = pick(input, list.map((x) => x.name_ar));
+      // a sentence that names a service ("عايز أعرف سعر غيار جروح في البيت")
+      if (i < 0) i = list.findIndex((x) => norm(input).includes(norm(x.name_ar)));
+      if (i < 0) {
+        const t = norm(input);
+        const again = async (why: string) => { await save("service"); return { messages: [why], options: list.map((x) => x.name_ar) }; };
+        if (/سعر|بكام|اسعار|تكلف|تمن/.test(t)) return again("السعر على حسب الخدمة وحالة المريض 💚 اختار الخدمة، وأقولك السعر المبدئي قبل ما تأكد أي حاجة:");
+        if (/مستشفي|خروج|خارج|عمليه/.test(t)) return again("ألف سلامة عليه 💚 اختار الخدمة اللي الطبيب كاتبها (حقن، غيار، شيفت…). ولو مش متأكد اكتب «كلم حد» ومختص هيكلمك:");
+        if (/ممرض|ممرضه|منطقه|في /.test(t)) return again("بنغطي القاهرة والجيزة 💚 اختار الخدمة اللي المريض محتاجها:");
+        return again("اختار الخدمة اللي محتاجها من القايمة:");
+      }
       s.data = { ...s.data, service_id: list[i].id, service_name: list[i].name_ar, service_kind: list[i].kind, package_id: null, package_name: undefined };
       if ((await packagesFor(list[i].id)).length) return go("plan", [`تمام: ${list[i].name_ar} ✓`]);
       return afterPlan([`تمام: ${list[i].name_ar} ✓`]);
