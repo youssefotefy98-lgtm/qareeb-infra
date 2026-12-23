@@ -52,6 +52,22 @@ export async function POST(req: Request) {
   if (full_name.length < 3) return NextResponse.json({ error: "اكتب الاسم بالكامل" }, { status: 400 });
 
   const admin = supabaseAdmin();
+  // a phone can sit on one account only: free it from a stopped nurse account, otherwise say whose it is
+  let note: string | null = null;
+  if (phone) {
+    const local = phone.replace(/^20/, "0");
+    const { data: holder } = await admin.from("profiles").select("id, role, full_name").in("phone", [phone, local]).maybeSingle();
+    if (holder) {
+      const { data: nurse } = holder.role === "nurse" ? await admin.from("nurses").select("status").eq("profile_id", holder.id).maybeSingle() : { data: null };
+      if (nurse && ["banned", "removed"].includes(nurse.status)) {
+        await admin.from("profiles").update({ phone: null }).eq("id", holder.id);
+        note = `الرقم كان متسجل على حساب ممرض قديم موقوف باسم "${holder.full_name}"، فاتشال منه واتحط على الحساب الجديد.`;
+      } else {
+        const kind = holder.role === "nurse" ? "حساب ممرض شغال" : "حساب إدارة";
+        return NextResponse.json({ error: `الموبايل ده متسجل على ${kind} باسم "${holder.full_name}". سيب خانة الموبايل فاضية أو اكتب رقم تاني.` }, { status: 400 });
+      }
+    }
+  }
   const password = makePassword();
   const { data: created, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { full_name } });
   if (error || !created.user) {
@@ -60,10 +76,11 @@ export async function POST(req: Request) {
   const p = await admin.from("profiles").insert({ id: created.user.id, role, full_name, email, phone });
   if (p.error) {
     await admin.auth.admin.deleteUser(created.user.id);
-    return NextResponse.json({ error: p.error.message }, { status: 400 });
+    const dup = /phone_key/.test(p.error.message) ? "الموبايل ده متسجل على حساب تاني. سيب الخانة فاضية أو اكتب رقم تاني." : /email/.test(p.error.message) ? "فيه حساب بالإيميل ده قبل كده" : "الحساب ماتعملش، جرّب تاني";
+    return NextResponse.json({ error: dup }, { status: 400 });
   }
-  await log(owner, "team.add", created.user.id, { full_name, email, role });
-  return NextResponse.json({ email, password });
+  await log(owner, "team.add", created.user.id, { full_name, email, role, note });
+  return NextResponse.json({ email, password, note });
 }
 
 // reset = new password · disable = stop the account from signing in · enable = allow again

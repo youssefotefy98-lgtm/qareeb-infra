@@ -1,6 +1,7 @@
 "use client";
 
 import OpenShifts from "@/components/nurse/OpenShifts";
+import ContractBanner from "@/components/nurse/ContractBanner";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { supabaseBrowser } from "@/lib/supabase/client";
@@ -84,6 +85,7 @@ export default function NurseHome() {
       </header>
 
       <div className="m-body">
+        <ContractBanner />
         <NurseDocs compact />
         <NurseLocation compact />
         <PushCard />

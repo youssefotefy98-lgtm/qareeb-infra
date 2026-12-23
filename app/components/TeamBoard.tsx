@@ -27,7 +27,7 @@ export default function TeamBoard() {
     setBusy(false);
     if (!r.ok) { setMsg({ kind: "danger", text: j.error }); return false; }
     if (j.password) setCreds({ email: j.email, password: j.password });
-    setMsg({ kind: "success", text: ok }); load(); return true;
+    setMsg({ kind: "success", text: j.note ? `${ok} ${j.note}` : ok }); load(); return true;
   }
 
   async function add(e: React.FormEvent) {

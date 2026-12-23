@@ -109,5 +109,18 @@ export function errorText(e: unknown) {
   const m = (e as { message?: string }).message || "";
   if (/failed to fetch|network|load failed/i.test(m)) return "مفيش اتصال بالسيرفر، اتأكد من النت وجرّب تاني";
   if (/permission denied|row-level security/i.test(m)) return "مش مسموحلك تعمل الخطوة دي";
-  return m || "حصل خطأ، جرّب تاني";
+  // technical database messages never reach the screen in English
+  if (/duplicate key/i.test(m)) return /phone/i.test(m) ? "رقم الموبايل ده متسجل على حساب تاني" : /email/i.test(m) ? "الإيميل ده متسجل قبل كده" : "البيانات دي متسجلة قبل كده";
+  if (/violates foreign key/i.test(m)) return "مش ممكن، فيه بيانات تانية مربوطة بيه";
+  if (/violates check constraint|invalid input/i.test(m)) return "فيه قيمة مش مقبولة، راجع البيانات";
+  if (/null value in column/i.test(m)) return "فيه خانة مطلوبة فاضية";
+  if (/only management/i.test(m)) return "الخطوة دي للإدارة بس";
+  if (/nurses only/i.test(m)) return "الخطوة دي من حساب الممرض بس";
+  if (/nurse has not accepted/i.test(m)) return "الممرض لسه ماوافقش على الطلب ده";
+  if (/visit not found|offer not found/i.test(m)) return "مش لاقيين الزيارة دي، اعمل تحديث للصفحة";
+  if (/not your (visit|request)|only the assigned nurse/i.test(m)) return "الزيارة دي مش متسجلة باسمك";
+  if (/no price rule/i.test(m)) return "الخدمة دي مالهاش سعر في المنطقة دي، ظبط الأسعار الأول";
+  if (/JWT|token is expired|not authenticated/i.test(m)) return "الجلسة انتهت، ادخل تاني";
+  if (/[\u0600-\u06FF]/.test(m)) return m;                    // our own Arabic messages pass through
+  return m ? "حصل خطأ، جرّب تاني. لو اتكرر ابعت صورة الشاشة للإدارة." : "حصل خطأ، جرّب تاني";
 }

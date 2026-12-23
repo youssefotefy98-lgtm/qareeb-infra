@@ -163,7 +163,7 @@ export default function Landing({ services, whatsapp, refCode, packages = [] }: 
         <div className="lp-wrap lp-foot-grid">
           <div><b>قريب</b><p className="small">رعاية تمريضية منزلية بممرضين مرخصين.</p></div>
           <div><b className="small">الخدمات</b>{shown.map((p) => <Link key={p.slug} href={`/services/${p.slug}`}>{p.title}</Link>)}</div>
-          <div><b className="small">قريب</b><Link href="/book">اطلب ممرض</Link><Link href="/packages">الباقات</Link><Link href="/terms">الشروط</Link><Link href="/privacy">الخصوصية</Link><Link href="/login">دخول فريق قريب</Link></div>
+          <div><b className="small">قريب</b><Link href="/book">اطلب ممرض</Link><Link href="/packages">الباقات</Link><Link href="/join">اشتغل معانا</Link><Link href="/terms">الشروط</Link><Link href="/privacy">الخصوصية</Link><Link href="/login">دخول فريق قريب</Link></div>
         </div>
         <div className="lp-wrap small" style={{ marginTop: 14 }}>© قريب {new Date().getFullYear()}</div>
       </footer>

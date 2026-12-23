@@ -13,7 +13,7 @@ function sessionId() {
 }
 
 /** Floating "book by chat" window: the same bot that will answer on WhatsApp */
-export default function ChatWidget({ startOpen = false }: { startOpen?: boolean }) {
+export default function ChatWidget({ startOpen = false, mode = "booking" }: { startOpen?: boolean; mode?: "booking" | "hiring" }) {
   const [open, setOpen] = useState(startOpen);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [options, setOptions] = useState<string[]>([]);
@@ -27,7 +27,7 @@ export default function ChatWidget({ startOpen = false }: { startOpen?: boolean 
     if (show) setMsgs((m) => [...m, { from: "me", text: t }]);
     setText(""); setOptions([]); setBusy(true);
     try {
-      const r = await fetch("/api/bot", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ channel: "web", session: sid.current, text: t }) });
+      const r = await fetch("/api/bot", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ channel: "web", session: sid.current, text: t, mode }) });
       const j = await r.json();
       setMsgs((m) => [...m, ...(j.messages || []).map((x: string) => ({ from: "bot" as const, text: x }))]);
       setOptions(j.options || []);
@@ -40,11 +40,11 @@ export default function ChatWidget({ startOpen = false }: { startOpen?: boolean 
   useEffect(() => { if (open && msgs.length === 0) send("ابدأ", false); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth" }); }, [msgs, options]);
 
-  const linkify = (t: string) => t.split(/(https?:\/\/\S+)/g).map((p, i) => (/^https?:\/\//.test(p) ? <a key={i} href={p} target="_blank" rel="noreferrer">{p.includes("/t/") ? "لينك متابعة طلبك" : p}</a> : p));
+  const linkify = (t: string) => t.split(/(https?:\/\/\S+)/g).map((p, i) => (/^https?:\/\//.test(p) ? <a key={i} href={p} target="_blank" rel="noreferrer">{p.includes("/t/") ? "لينك متابعة طلبك" : p.includes("/join/") ? "لينك تقديمك" : p.endsWith("/join") ? "صفحة التقديم" : p}</a> : p));
 
   return (
     <>
-      {!open && <button className="chat-fab" onClick={() => setOpen(true)} aria-label="احجز بالشات">💬 احجز بالشات</button>}
+      {!open && <button className="chat-fab" onClick={() => setOpen(true)} aria-label={mode === "hiring" ? "اسأل عن الشغل" : "احجز بالشات"}>💬 {mode === "hiring" ? "اسأل عن الشغل" : "احجز بالشات"}</button>}
       {open && (
         <div className="chat-box" role="dialog" aria-label="حجز بالشات">
           <div className="chat-head">

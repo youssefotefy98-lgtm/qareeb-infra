@@ -5,13 +5,14 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText } from "@/lib/format";
 
 type Doc = { id: string; kind: string; file_path: string; uploaded_at: string };
-type Me = { id: string; docs_status: string; docs_note: string | null; license_number: string | null; license_expires_on: string | null };
+type Me = { id: string; category: string; criminal_waived_until: string | null; docs_status: string; docs_note: string | null; license_number: string | null; license_expires_on: string | null };
 
-export const DOC_KINDS: { key: string; label: string; required: boolean }[] = [
-  { key: "syndicate_card", label: "كارنيه النقابة", required: true },
+// `nurseOnly`: not asked from nursing aides, who have no syndicate card or practice license
+export const DOC_KINDS: { key: string; label: string; required: boolean; nurseOnly?: boolean }[] = [
+  { key: "syndicate_card", label: "كارنيه النقابة", required: true, nurseOnly: true },
   { key: "national_id", label: "البطاقة (الوش والضهر)", required: true },
-  { key: "license", label: "ترخيص مزاولة المهنة", required: false },
-  { key: "criminal_record", label: "الفيش والتشبيه", required: false },
+  { key: "license", label: "ترخيص مزاولة المهنة", required: false, nurseOnly: true },
+  { key: "criminal_record", label: "الفيش والتشبيه", required: true },
   { key: "photo", label: "صورة شخصية", required: false },
 ];
 export const DOCS_STATUS: Record<string, { label: string; chip: string }> = {
@@ -33,7 +34,7 @@ export default function NurseDocs({ compact = false }: { compact?: boolean }) {
 
   const load = useCallback(async () => {
     const { data: { user } } = await supabase.auth.getUser();
-    const { data: n } = await supabase.from("nurses").select("id, docs_status, docs_note, license_number, license_expires_on").eq("profile_id", user?.id).single();
+    const { data: n } = await supabase.from("nurses").select("id, category, criminal_waived_until, docs_status, docs_note, license_number, license_expires_on").eq("profile_id", user?.id).single();
     setMe(n as Me | null);
     if (n) {
       setLic((n as Me).license_number || "");
@@ -63,6 +64,15 @@ export default function NurseDocs({ compact = false }: { compact?: boolean }) {
 
   const locked = me.docs_status === "approved";
   const has = (k: string) => docs.some((d) => d.kind === k);
+  const aide = me.category === "aide";
+  const today = new Date().toISOString().slice(0, 10);
+  const kinds = DOC_KINDS.filter((k) => !(aide && k.nurseOnly));
+  const waived = !!me.criminal_waived_until && me.criminal_waived_until >= today;
+  // what still blocks sending, said in words instead of a greyed-out button
+  const missing = [
+    ...kinds.filter((k) => k.required && !has(k.key) && !(k.key === "criminal_record" && waived)).map((k) => k.label),
+    ...(!aide && !lic.trim() ? ["رقم الترخيص"] : []),
+  ];
 
   async function upload(kind: string, files: FileList | null) {
     if (!files?.length || !me) return;
@@ -103,7 +113,7 @@ export default function NurseDocs({ compact = false }: { compact?: boolean }) {
       <div className="row-between"><b>ورقي</b><span className={"chip " + st.chip}>{st.label}</span></div>
       {me.docs_status === "rejected" && me.docs_note && <div className="alert alert-danger small">ملاحظة الإدارة: {me.docs_note}</div>}
       {msg && <div className={"alert alert-" + msg.kind + " small"}>{msg.text}</div>}
-      {DOC_KINDS.map((k) => (
+      {kinds.map((k) => (
         <div key={k.key} className="row-between" style={{ borderBottom: "1px solid var(--border)", paddingBottom: 8 }}>
           <div>
             <div>{k.label} {k.required && <span className="small" style={{ color: "var(--danger)" }}>*</span>}</div>
@@ -121,17 +131,21 @@ export default function NurseDocs({ compact = false }: { compact?: boolean }) {
           )}
         </div>
       ))}
-      <div className="grid-2">
+      {me.criminal_waived_until && me.criminal_waived_until >= today && !has("criminal_record") && (
+        <div className="alert alert-warning small">الإدارة أجّلت الفيش لحد {me.criminal_waived_until}. ارفعه أول ما يطلع.</div>
+      )}
+      {!aide && <div className="grid-2">
         <div className="field"><label>رقم ترخيص المزاولة</label>
           <input className="input ltr" style={{ display: "block" }} value={lic} disabled={locked} onChange={(e) => setLic(e.target.value)} /></div>
         <div className="field"><label>بينتهي في</label>
           <input className="input" type="date" value={exp} disabled={locked} onChange={(e) => setExp(e.target.value)} /></div>
-      </div>
+      </div>}
       {!locked && (
-        <button className="btn btn-primary m-btn-main" disabled={busy === "submit" || !has("syndicate_card") || !has("national_id") || !lic.trim()} onClick={submit}>
+        <button className="btn btn-primary m-btn-main" disabled={busy === "submit" || missing.length > 0} onClick={submit}>
           {me.docs_status === "pending" ? "ابعت التعديل للمراجعة" : "ابعت ورقي للمراجعة"}
         </button>
       )}
+      {!locked && missing.length > 0 && <div className="small muted">ناقص: {missing.join("، ")}</div>}
       <div className="small muted">الصور بتتحفظ في مكان خاص، والإدارة بس اللي بتشوفها.</div>
     </div>
   );

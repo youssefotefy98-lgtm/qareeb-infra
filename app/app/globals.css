@@ -471,3 +471,21 @@ button { -webkit-tap-highlight-color: transparent; }
 .rs-badge { position: absolute; top: -5px; inset-inline-end: -5px; background: var(--danger); color: #fff; border-radius: 99px; min-width: 14px; height: 14px; font-size: 9px; line-height: 14px; }
 .rs-dot { display: inline-block; width: 10px; height: 10px; border-radius: 99px; vertical-align: middle; }
 .open-shift { border: 1.5px dashed var(--warning); }
+.slot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+/* ---------- Contract & leaderboard ---------- */
+.contract p { margin: 4px 0 12px; font-size: 14px; line-height: 1.8; color: var(--ink); }
+.lb-podium { display: grid; grid-template-columns: 1fr 1.15fr 1fr; align-items: end; gap: 8px; margin: 6px 0 4px; }
+.lb-pod { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+.lb-pod b { font-size: 13.5px; }
+.lb-medal { font-size: 24px; line-height: 1; }
+.lb-step { width: 100%; border-radius: 12px 12px 0 0; background: var(--brand-tint); color: var(--brand-deep); font-weight: 800; font-size: 20px; display: grid; place-items: center; }
+.lb-1 .lb-step { height: 64px; background: var(--brand); color: #fff; }
+.lb-2 .lb-step { height: 46px; }
+.lb-3 .lb-step { height: 34px; }
+.lb-pod.me b { color: var(--brand-deep); text-decoration: underline; }
+.lb-av { border-radius: 999px; object-fit: cover; border: 2px solid #fff; box-shadow: var(--shadow); display: inline-grid; place-items: center; flex-shrink: 0; }
+.lb-initial { background: var(--brand-tint); color: var(--brand-deep); font-weight: 800; }
+.lb-row { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+.lb-row:last-child { border-bottom: 0; }
+.lb-row.me { background: var(--brand-tint); }
+.lb-rank { width: 24px; text-align: center; font-weight: 800; color: var(--ink-muted); }

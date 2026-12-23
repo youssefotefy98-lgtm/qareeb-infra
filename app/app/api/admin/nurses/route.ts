@@ -42,12 +42,15 @@ export async function POST(req: Request) {
     profile_id: id, full_name: b.full_name, phone, gender: b.gender || null, category: b.category,
     status: "approved", zone_ids: (b.zone_ids || []).map(Number),
     home_lat: b.home_lat ?? null, home_lng: b.home_lng ?? null,
-  });
+  }).select("id").single();
   if (n.error) {
     await admin.auth.admin.deleteUser(id);   // don't leave a half-made account
     return NextResponse.json({ error: n.error.message }, { status: 400 });
   }
-  return NextResponse.json({ phone, password });
+  const nurseId = (n.data as { id: string } | null)?.id;
+  // hired from the hiring board: link the applicant (moves them to "papers and contract")
+  if (b.applicant_id && nurseId) await admin.rpc("link_applicant_nurse", { p_applicant: b.applicant_id, p_nurse: nurseId });
+  return NextResponse.json({ phone, password, nurse_id: nurseId });
 }
 
 // New password for an existing nurse

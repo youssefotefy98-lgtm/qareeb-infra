@@ -43,6 +43,8 @@ export async function paymentText(token: string, code: number, channel: string):
     (Number(p.left) > Number(p.deposit_left) ? ` (أو المبلغ كامل ${Number(p.left)} ج)` : "") + "."];
   if (p.instapay) L.push(`إنستاباي: ${p.instapay}`);
   if (p.wallet) L.push(`محفظة: ${p.wallet}`);
+  // the transfer details are not filled in on the prices page yet: never leave the customer with an empty line
+  if (!p.instapay && !p.wallet) { L.push("بيانات التحويل هتوصلك من فريق قريب في رسالة حالاً."); return L.join("\n"); }
   if (p.account_name) L.push(`باسم: ${p.account_name}`);
   L.push(`واكتب في ملاحظة التحويل: طلب #${code}`);
   L.push(channel === "whatsapp" ? "وبعدها ابعت صورة التحويل هنا في الشات." : "وبعدها ارفع صورة التحويل من لينك المتابعة.");

@@ -1,0 +1,218 @@
+const cfg = $('Qareeb Settings').first().json;
+const e = cfg.body || {};
+const r = e.request || {};
+const n = e.nurse || null;
+const c = e.customer || {};
+const p = e.patient || {};
+const v = e.visit || {};
+const o = e.offer || {};
+const pay = e.pay || {};
+
+// Egyptian numbers: 010... -> 2010..., +20... -> 20...
+const wa = (phone) => {
+  let d = String(phone || '').replace(/[^0-9]/g, '');
+  if (d.startsWith('0020')) d = d.slice(2);
+  if (d.startsWith('0')) d = '2' + d;
+  return d.length >= 11 ? d : '';
+};
+const female = n && n.gender === 'female';
+const g = (f, m) => (female ? f : m);
+const nurseName = n ? n.name : 'الممرض';
+const site = String(cfg.siteUrl || 'https://qareeb-admin.youssefotefy.cloud').replace(/\/$/, '');
+const track = r.track_token ? site + '/t/' + r.track_token : '';
+const out = [];
+const base = { instance: cfg.evolutionInstance, event: e.event, code: r.code };
+const sendWa = (to, number, text) => { if (number) out.push({ json: { ...base, channel: 'whatsapp', to, number, text } }); };
+// adminWhatsapp may hold several numbers separated by commas (Yousef, Mohamed)
+const admin = (text) => String(cfg.adminWhatsapp || '').split(',').map((x) => wa(x.trim()) || x.trim()).filter(Boolean).forEach((num) => sendWa('admin', num, text));
+// Nurse WhatsApp: always for the 30-min reminder; for other steps only while the switch is on
+const nurseWa = (text, always = false) => { if (cfg.notifyNurses && n && (always || cfg.whatsappOnOfferSent)) sendWa('nurse', wa(n.phone), text); };
+const customer = (text) => { if (cfg.notifyCustomers) sendWa('customer', wa(c.phone), text); };
+// App notification to the nurse's phone(s)
+const push = (title, body, url, tag) => { if (n && n.phone) out.push({ json: { ...base, channel: 'push', to: 'nurse', phone: n.phone, title, body, url, tag } }); };
+
+const cust = (c.name || '-') + (c.phone ? ' (' + c.phone + ')' : '');
+const head = 'طلب #' + r.code + ' - ' + (r.service || '') + '\nالعميل: ' + cust;
+const offerLines = (intro) => [intro, '', 'الخدمة: ' + (r.service || '-') + (r.hours ? ' (' + Number(r.hours) + ' ساعة)' : ''), 'الميعاد: ' + (r.scheduled_at || '-'), 'المنطقة: ' + (r.zone || '-'), 'مبلغك: ' + (r.nurse_amount != null ? r.nurse_amount + ' ج' : '-')];
+// where to transfer; while the details are not filled in on the prices page, say they are coming and tell management
+let payMissing = false;
+const payLines = () => {
+  const L = [];
+  if (pay.instapay) L.push('إنستاباي: ' + pay.instapay);
+  if (pay.wallet) L.push('محفظة: ' + pay.wallet);
+  if (!L.length) { payMissing = true; L.push('(بيانات التحويل هتوصلك من فريق قريب في رسالة حالاً)'); return L; }
+  if (pay.account_name) L.push('باسم: ' + pay.account_name);
+  L.push('واكتب في ملاحظة التحويل: طلب #' + r.code);
+  return L;
+};
+const ج = (x) => Number(x || 0).toLocaleString('en-US') + ' ج';
+
+switch (e.event) {
+  case 'offer_sent': {
+    push('🔔 طلب جديد: ' + (r.service || ''), (r.scheduled_at || '') + ' · ' + (r.zone || '') + ' · مبلغك ' + (r.nurse_amount ?? '-') + ' ج\nرد ' + g('متاحة', 'متاح') + ' أو لأ' + (o.expires_at ? ' قبل ' + o.expires_at : ''), '/nurse', 'offer-' + r.code);
+    const lines = offerLines('🔔 طلب جديد من قريب #' + r.code);
+    if (e.note && e.note !== 'auto') lines.push('ملاحظة الإدارة: ' + e.note);
+    lines.push('', 'افتح تطبيق قريب وقول ' + g('متاحة', 'متاح') + ' أو لأ' + (o.expires_at ? ' قبل الساعة ' + o.expires_at : '') + '.');
+    nurseWa(lines.join('\n'));
+    break;
+  }
+  case 'offer_reminder': {
+    push('⏳ لسه مستنيين ردك', (r.service || '') + ' · ' + (r.scheduled_at || '') + '\nرد قبل ' + (e.note || '') + ' بعدها الطلب هيروح لحد تاني', '/nurse', 'offer-' + r.code);
+    const lines = offerLines('⏳ لسه مستنيين ردك يا ' + nurseName + ' على طلب #' + r.code);
+    lines.push('', 'افتح تطبيق قريب وقول ' + g('متاحة', 'متاح') + ' أو لأ' + (e.note ? ' قبل الساعة ' + e.note : '') + '، بعدها الطلب هيروح لحد تاني.');
+    nurseWa(lines.join('\n'), true);
+    break;
+  }
+  case 'offer_expired':
+    admin('⌛ ' + nurseName + ' ما ' + g('ردتش', 'ردش') + ' على ' + head + '\nخلال ساعة. الطلب رجع جديد، اختار ممرض تاني من لوحة الإدارة.');
+    break;
+  case 'nurse_accepted':
+    if (e.note !== 'by_phone') {
+      const owes = Number(r.deposit_due) > 0 && Number(r.paid) < Number(r.deposit_due) && r.payment_status !== 'waived';
+      admin('✅ ' + nurseName + ' ' + g('قالت متاحة', 'قال متاح') + '\n' + head + '\nالميعاد: ' + (r.scheduled_at || '-') + '\n\n' + (owes
+        ? '💳 العربون (' + ج(Number(r.deposit_due) - Number(r.paid)) + ') لسه ماوصلش. أول ما تأكد التحويل أكّد ' + g('عليها تتحرك', 'عليه يتحرك') + '.'
+        : 'أكّد ' + g('عليها تتحرك', 'عليه يتحرك') + ' من لوحة الإدارة.'));
+    }
+    break;
+  case 'nurse_declined':
+    if (e.note !== 'by_phone' && e.note !== 'others_pending') admin('❌ ' + nurseName + ' ' + g('اعتذرت', 'اعتذر') + ' عن ' + head + '\nاختار ممرض تاني من لوحة الإدارة.');
+    break;
+  case 'admin_confirmed': {
+    push('🚗 اتأكد! ' + g('اتحركي', 'اتحرك') + ' لـ ' + (r.service || ''), (r.scheduled_at || '') + ' · ' + (p.address || '') + '\nافتح التطبيق للعنوان والخريطة', '/nurse/visits', 'visit-' + r.code);
+    const lines = ['🚗 اتأكد! ' + g('اتحركي', 'اتحرك') + ' لطلب #' + r.code, '', 'الخدمة: ' + (r.service || '-'), 'الميعاد: ' + (r.scheduled_at || '-')];
+    if (Number(r.sessions) > 1) lines.push('📦 ' + (r.package || 'باقة') + ': ' + r.sessions + ' جلسة بنفس الميعاد، ودي جلسة ' + (r.session_no || 1) + '.');
+    let pl = 'المريض: ' + (p.name || '-'); if (p.age) pl += '، ' + p.age + ' سنة'; lines.push(pl);
+    if (p.allergies) lines.push('⚠️ حساسية: ' + p.allergies);
+    lines.push('العنوان: ' + (p.address || '-'));
+    if (p.maps_url) lines.push('الخريطة: ' + p.maps_url);
+    if (Number(r.left) > 0) lines.push('💰 المتبقي على العميل ' + ج(r.left) + '، بيدفعه لقريب. لو أصرّ يدفعلك كاش سجّله في التطبيق.');
+    else lines.push('✅ العميل دافع كل حاجة، متاخدش منه فلوس.');
+    lines.push('', 'اضغط "اتحركت" في التطبيق أول ما ' + g('تنزلي', 'تنزل') + '.');
+    nurseWa(lines.join('\n'));
+    customer('أهلاً ' + (c.name || '') + ' 👋\n' + (Number(r.sessions) > 1 ? 'تم تأكيد ' + (r.package || r.service || '') + '، وأول جلسة يوم ' + (r.scheduled_at || '') + '.\n' : 'تم تأكيد زيارة ' + (r.service || '') + ' يوم ' + (r.scheduled_at || '') + '.\n') + g('الممرضة', 'الممرض') + ': ' + nurseName + '\nهنبلغك لما ' + g('تكون', 'يكون') + ' في الطريق.' + (track ? '\nتابع من هنا: ' + track : '') + '\n— قريب');
+    break;
+  }
+  case 'visit_reminder':
+    push('⏰ فاضل ساعة على زيارتك', (r.service || '') + ' · ' + (p.address || ''), '/nurse/visits', 'visit-' + r.code);
+    nurseWa('⏰ فاضل ساعة على زيارة #' + r.code + ' (' + (r.service || '') + ')\nالميعاد: ' + (r.scheduled_at || '-') + '\nالعنوان: ' + (p.address || '-') + (p.maps_url ? '\n' + p.maps_url : '') + '\n\nاضغط "اتحركت" أول ما ' + g('تنزلي', 'تنزل') + '.');
+    break;
+  case 'not_moving':
+    push('⚠️ ' + g('لسه ماتحركتيش', 'لسه ماتحركتش'), 'زيارة ' + (r.service || '') + ' الساعة ' + (r.scheduled_at || '').slice(11) + '. اضغط "اتحركت" أول ما ' + g('تنزلي', 'تنزل'), '/nurse/visits', 'visit-' + r.code);
+    admin('⚠️ ' + nurseName + ' لسه ما ' + g('اتحركتش', 'اتحركش') + '\n' + head + '\nالميعاد: ' + (r.scheduled_at || '-') + '\nكلّم' + g('ها', 'ه') + (n && n.phone ? ': ' + n.phone : '') + ' أو بدّل الممرض من اللوحة.');
+    break;
+  case 'on_the_way':
+    customer(nurseName + ' في الطريق ليك دلوقتي 🚗\n— قريب');
+    break;
+  case 'arrived':
+    if (Number(v.late_minutes) > 10) admin('⏰ ' + nurseName + ' ' + g('وصلت', 'وصل') + ' متأخر ' + v.late_minutes + ' دقيقة\n' + head);
+    break;
+  case 'completed':
+    // a package session that is not the last one: a short note
+    if (Number(r.sessions) > 1 && Number(r.session_no) < Number(r.sessions)) { customer('✓ جلسة ' + r.session_no + ' من ' + r.sessions + ' في ' + (r.package || 'الباقة') + ' خلصت. التقرير على اللينك: ' + track); break; }
+    // when money is still due, balance_due sends the thanks together with the amount
+    if (!(Number(r.left) > 0)) customer('الزيارة خلصت، شكراً لثقتك في قريب 💚' + (track ? '\nقيّم الزيارة من هنا: ' + track : '') + '\nلو عندك أي ملاحظة ابعتهالنا هنا.');
+    break;
+  case 'balance_due': {
+    const L = ['الزيارة خلصت، شكراً لثقتك في قريب 💚', '', 'المتبقي على طلب #' + r.code + ': ' + ج(e.note || r.left) + '، حوّله على:'];
+    L.push(...payLines());
+    L.push('وبعدها ابعت صورة التحويل هنا' + (track ? '، أو ارفعها من هنا: ' + track : '.'));
+    L.push('— قريب');
+    customer(L.join('\n'));
+    break;
+  }
+  case 'payment_submitted':
+    admin('💳 تحويل جديد ' + ج(e.note) + ' على ' + head + '\nاتأكد إن الفلوس وصلت الحساب، وبعدين أكّده من لوحة الإدارة (الطلبات ← تحويلات).');
+    break;
+  case 'payment_confirmed': {
+    const before = ['new', 'offered', 'nurse_accepted'].includes(r.status);
+    let t = '✅ استلمنا ' + ج(e.note) + ' لطلب #' + r.code + '.';
+    if (Number(r.left) > 0) t += (before ? ' حجزك اتأكد، وهنبلغك بالممرض أول ما يتحدد.' : '') + '\nالباقي ' + ج(r.left) + (r.status === 'completed' ? '.' : ' بعد الزيارة.');
+    else t += ' الحساب كده متدفع بالكامل' + (before ? '، وهنبلغك بالممرض أول ما يتحدد.' : '.');
+    customer(t + '\n— قريب');
+    if (r.status === 'nurse_accepted') admin('💳 الفلوس وصلت على ' + head + '\n' + nurseName + ' مستني، أكّد ' + g('عليها تتحرك', 'عليه يتحرك') + ' من لوحة الإدارة.');
+    break;
+  }
+  case 'payment_rejected':
+    customer('التحويل اللي بعته لطلب #' + r.code + ' ماتأكدش: ' + (e.note || '') + '\nلو في مشكلة ردّ علينا هنا' + (track ? '، أو ابعت التحويل من جديد من هنا: ' + track : '.') + '\n— قريب');
+    break;
+  case 'package_topup': {
+    const L = ['⏳ الأيام المدفوعة في ' + (r.package || 'الباقة') + ' (طلب #' + r.code + ') قربت تخلص.', 'عشان الجلسات تكمل من غير وقفة، حوّل ' + ج(e.note) + ' للأسبوع الجاي على:'];
+    L.push(...payLines());
+    L.push('وبعدها ابعت صورة التحويل هنا' + (track ? '، أو ارفعها من هنا: ' + track : '.'));
+    L.push('— قريب');
+    customer(L.join('\n'));
+    admin('⏳ ' + head + '\nالباقة محتاجة دفع الأسبوع الجاي (' + ج(e.note) + '). العميل وصله تذكير.');
+    break;
+  }
+  case 'refund_due':
+    customer('تم إلغاء ' + (Number(r.sessions) > 1 ? 'الباقة' : 'طلبك') + ' #' + r.code + '.' + (r.cancelled_by === 'qareeb' ? ' ونعتذر جداً عن ده.' : '') + '\nهيرجعلك ' + ج(e.note) + ' خلال 7 أيام بنفس طريقة الدفع اللي دفعت بيها. لو عايزها على رقم تاني ردّ علينا هنا.\n— قريب');
+    admin('💸 مستحق استرداد ' + ج(e.note) + ' على ' + head + '\nرجّعهم خلال 7 أيام بنفس طريقة الدفع، وسجّل الاسترداد من لوحة الإدارة.');
+    break;
+  case 'refund_sent':
+    customer('✅ رجّعنالك ' + ج(e.note) + ' على طلب #' + r.code + '. لو مش ظاهر عندك خلال يوم كلمنا هنا.\n— قريب');
+    break;
+  case 'nurse_changed': {
+    push('📅 ' + g('اتسجلتي', 'اتسجلت') + ' على حالة: ' + (r.package || r.service || ''), (e.note || '') + '\nافتح التطبيق للعنوان وتفاصيل الحالة', '/nurse/visits', 'visit-' + r.code);
+    const lines = ['📅 ' + g('اتسجلتي', 'اتسجلت') + ' على طلب #' + r.code, '', 'الخدمة: ' + (r.package || r.service || '-'), 'المواعيد: ' + (e.note || '-')];
+    let pl = 'المريض: ' + (p.name || '-'); if (p.age) pl += '، ' + p.age + ' سنة'; lines.push(pl);
+    if (p.allergies) lines.push('⚠️ حساسية: ' + p.allergies);
+    lines.push('العنوان: ' + (p.address || '-'));
+    if (p.maps_url) lines.push('الخريطة: ' + p.maps_url);
+    lines.push('', 'الجلسات ظاهرة في "زياراتي" في التطبيق. اضغط "اتحركت" أول ما ' + g('تنزلي', 'تنزل') + ' كل مرة.');
+    nurseWa(lines.join('\n'), true);
+    customer('📅 ' + g('الممرضة', 'الممرض') + ' ' + nurseName + ' ' + g('هتكون', 'هيكون') + ' معاك في ' + (e.note || 'الجلسات الجاية') + '.' + (track ? '\nتابع من هنا: ' + track : '') + '\n— قريب');
+    break;
+  }
+  case 'session_removed':
+    push('🔁 اتغير جدولك', (r.package || r.service || '') + ': ' + (e.note || ''), '/nurse/visits', 'visit-' + r.code);
+    nurseWa('🔁 ' + (e.note || 'جلسات') + ' في طلب #' + r.code + ' (' + (r.package || r.service || '') + ') اتنقلت لحد تاني. شكراً ليك، ولو فيه أي حاجة كلم الإدارة.', true);
+    break;
+  case 'shift_open':
+    push('📣 شيفت متاح: ' + (r.service || ''), (r.zone || '') + ' · ' + (e.note || '') + '\nسجّل لو ' + g('متاحة', 'متاح'), '/nurse', 'open-' + r.code);
+    nurseWa('📣 شيفت متاح من قريب\n\nالخدمة: ' + (r.package || r.service || '-') + '\nالمنطقة: ' + (r.zone || '-') + '\nالمواعيد: ' + (e.note || '-') + '\n\nلو ' + g('متاحة', 'متاح') + ' افتح التطبيق ودوس "سجّلني"، والإدارة هتأكد على واحد.');
+    break;
+  case 'shift_claimed':
+    admin('🙋 ' + nurseName + ' ' + g('عايزة تاخد', 'عايز ياخد') + ' ' + (e.note || 'شيفت') + '\n' + head + '\nوافق من الروستر أو من صفحة الطلب.');
+    break;
+  case 'cash_collected':
+    admin('💵 ' + nurseName + ' ' + g('استلمت', 'استلم') + ' كاش ' + ج(e.note) + ' من العميل على ' + head + '\nهيتخصم من مستحقات' + g('ها', 'ه') + ' في التسوية.');
+    break;
+  case 'emergency': {
+    const lines = ['🚨🚨 طوارئ من ' + nurseName + (n && n.phone ? ' (' + n.phone + ')' : ''), 'طلب #' + r.code + ' - ' + (r.service || ''), '', 'السبب: ' + (e.note || '-')];
+    lines.push('المريض: ' + (p.name || '-') + (p.age ? '، ' + p.age + ' سنة' : ''));
+    if (p.address) lines.push('العنوان: ' + p.address);
+    if (p.maps_url) lines.push('الخريطة: ' + p.maps_url);
+    lines.push('أهل المريض: ' + cust, '', 'كلّم' + g('ها', 'ه') + ' حالاً.');
+    admin(lines.join('\n'));
+    break;
+  }
+  case 'daily_summary': {
+    const m = (x) => Number(x || 0).toLocaleString('en-US') + ' ج';
+    const L = ['📊 ملخص قريب - ' + (e.day || ''), '',
+      'طلبات جديدة: ' + (e.new_requests || 0), 'زيارات خلصت: ' + (e.completed || 0) + ' (إيراد ' + m(e.revenue) + '، صافي قريب ' + m(e.company) + ')',
+      'اتلغى: ' + (e.cancelled || 0), '',
+      'الشهر لحد دلوقتي: ' + (e.month_completed || 0) + ' زيارة، صافي ' + m(e.month_company), '',
+      'زيارات بكرة: ' + (e.tomorrow_visits || 0) + ' · ممرضين متاحين بكرة: ' + (e.nurses_tomorrow || 0)];
+    const warn = [];
+    if (e.need_action) warn.push('⏳ ' + e.need_action + ' طلب مستني قرار');
+    if (Number(e.unpaid) > 0) warn.push('💰 فلوس لسه متحصّلتش: ' + m(e.unpaid));
+    if (e.open_complaints) warn.push('⚠️ ' + e.open_complaints + ' شكوى مفتوحة');
+    if (e.low_ratings) warn.push('⭐ ' + e.low_ratings + ' تقييم ضعيف النهارده');
+    if (e.docs_pending) warn.push('📄 ' + e.docs_pending + ' ممرض مستني مراجعة ورقه');
+    if (warn.length) L.push('', ...warn);
+    admin(L.join('\n'));
+    break;
+  }
+  case 'cancelled':
+    admin('🚫 ' + head + '\nاتلغى' + (r.cancelled_by === 'customer' ? ' من العميل' : r.cancelled_by === 'qareeb' ? ' من قريب' : '') + (r.cancel_reason ? ': ' + r.cancel_reason : '.')
+      + (Number(r.refund_due) > 0 ? '' : Number(r.paid) > 0 ? '\n💳 العميل دافع ' + ج(r.paid) + ' ومفيش استرداد حسب السياسة.' : ''));
+    if (r.cancelled_by && !(Number(r.refund_due) > 0)) customer('تم إلغاء ' + (Number(r.sessions) > 1 ? 'الباقة' : 'طلبك') + ' #' + r.code + '.' + (r.cancelled_by === 'qareeb' ? ' ونعتذر جداً عن ده.' : '') + ' لو محتاج حاجة إحنا موجودين هنا.\n— قريب');
+    if (n) {
+      push('🚫 طلب اتلغى', (r.service || '') + ' · ' + (r.scheduled_at || ''), '/nurse', 'offer-' + r.code);
+      nurseWa('🚫 طلب #' + r.code + ' (' + (r.service || '') + ' - ' + (r.scheduled_at || '') + ') اتلغى. شكراً ليك.');
+    }
+    break;
+}
+if (payMissing) admin('⚠️ بيانات الدفع (إنستاباي/محفظة) مش متسجلة في صفحة الأسعار، فالعميل ماوصلهوش رقم التحويل.\n' + head + '\nابعتله الرقم بنفسك، وسجّل البيانات عشان الرسايل تبقى كاملة.');
+return out;
+

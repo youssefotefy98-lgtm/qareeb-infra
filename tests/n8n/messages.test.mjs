@@ -1,0 +1,47 @@
+// Runs the live n8n message code (01 new request, 02 request steps, 05 hiring) on every webhook body
+// the database sent during the SQL suite, and checks the WhatsApp/push texts a person would get.
+// Usage: node tests/n8n/messages.test.mjs <payloads.json>
+import { readFileSync } from 'node:fs';
+const dir = new URL('.', import.meta.url).pathname;
+const code = (n) => readFileSync(dir + `wf${n}.js`, 'utf8');
+const settings = {
+  '01': { adminWhatsapp: '201055137283', evolutionInstance: 'afia-test', siteUrl: 'https://qareeb-admin.youssefotefy.cloud', notifyCustomers: true },
+  '02': { adminWhatsapp: '201055137283', evolutionInstance: 'afia-test', notifyNurses: true, notifyCustomers: true, whatsappOnOfferSent: true, siteUrl: 'https://qareeb-admin.youssefotefy.cloud' },
+  '05': { evolutionInstance: 'afia-test', adminWhatsapp: '201055137283', siteUrl: 'https://qareeb-admin.youssefotefy.cloud', calendarId: 'primary' },
+};
+const route = (url) => url.includes('new-request') ? '01' : url.includes('hiring') ? '05' : '02';
+// events that only matter to n8n's calendar branch, or that are deliberately silent
+// arrived: management hears only when the nurse is more than 10 minutes late
+const silent = new Set(['hiring_booked', 'hiring_rebooked', 'arrived']);
+const payloads = JSON.parse(readFileSync(process.argv[2], 'utf8'));
+let pass = 0; const fails = []; const seen = {};
+const bad = /undefined|\bnull\b|NaN|\[object Object\]|Invalid Date/;
+for (const { url, body } of payloads) {
+  const wf = route(url); const ev = body.event || body.type || 'request.created';
+  const cfg = { ...settings[wf], body };
+  const $ = () => ({ first: () => ({ json: cfg }), item: { json: cfg }, all: () => [{ json: cfg }] });
+  const $input = { first: () => ({ json: { body } }), all: () => [{ json: { body } }] };
+  let out;
+  try { out = new Function('$', '$input', code(wf))($, $input); }
+  catch (e) { fails.push(`[${wf} ${ev}] crashed: ${e.message}`); continue; }
+  seen[wf + ' ' + ev] = (seen[wf + ' ' + ev] || 0) + out.length;
+  if (!out.length && !silent.has(ev)) { fails.push(`[${wf} ${ev}] no message at all`); continue; }
+  for (const { json: m } of out) {
+    const text = m.text || [m.title, m.body].filter(Boolean).join(' | ');
+    const who = `[${wf} ${ev} -> ${m.to || '?'}]`;
+    if (!text || !text.trim()) { fails.push(`${who} empty text`); continue; }
+    if (bad.test(text)) { fails.push(`${who} broken value in text: ${text.match(bad)[0]} … ${text.slice(0, 120)}`); continue; }
+    if (m.number !== undefined && !/^20\d{10}$/.test(String(m.number))) { fails.push(`${who} bad WhatsApp number ${m.number}`); continue; }
+    // an open-shift notice goes to many nurses: never the patient's address or the customer's phone
+    if (ev === 'shift_open' && body.patient && ((body.patient.address && text.includes(body.patient.address)) || (body.customer?.phone && text.includes(body.customer.phone)))) { fails.push(`${who} leaks the address/phone to all nurses`); continue; }
+    // "transfer to:" must be followed by where to transfer
+    if (/على:\s*\n\s*واكتب في ملاحظة/.test(text)) { fails.push(`${who} says "transfer to:" with no InstaPay/wallet after it`); continue; }
+    // a customer never gets the nurse's phone number
+    if (m.to === 'customer' && body.nurse?.phone && text.includes(body.nurse.phone)) { fails.push(`${who} gives the nurse's phone to the customer`); continue; }
+    pass++;
+  }
+}
+for (const k of Object.keys(seen).sort()) console.log(`  ${k}: ${seen[k]} message(s)`);
+fails.forEach((f) => console.log('FAIL ' + f));
+console.log(`n8n messages: ${pass} passed, ${fails.length} failed (${payloads.length} events)`);
+process.exit(fails.length ? 1 : 0);

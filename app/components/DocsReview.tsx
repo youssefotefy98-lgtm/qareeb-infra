@@ -60,6 +60,17 @@ export default function DocsReview({ nurseId, onClose, onDone }: { nurseId: stri
             </a>
           )))}
         </div>
+        {!docs.some((d) => d.kind === "criminal_record") && (
+          <div className="alert alert-warning small row-between" style={{ gap: 8 }}>
+            <span>الفيش والتشبيه مش مرفوع.</span>
+            <button className="btn btn-sm" disabled={busy} onClick={async () => {
+              setBusy(true); setError("");
+              const { error } = await supabase.rpc("waive_criminal_record", { p_nurse: nurseId, p_days: 30 });
+              setBusy(false);
+              if (error) setError(errorText(error)); else setError("✓ يقدر يشتغل من غير الفيش 30 يوم. وافق على باقي الورق لو تمام.");
+            }}>يشتغل مؤقتاً من غير فيش (30 يوم)</button>
+          </div>
+        )}
         <div className="small muted">اتأكد إن الاسم في الكارنيه زي البطاقة، والترخيص ساري، والصورة واضحة.</div>
         <div className="field"><label>ملاحظة للممرض (مطلوبة لو هترفض)</label>
           <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="مثلاً: صورة الكارنيه مش واضحة، صوّرها تاني" /></div>

@@ -1,0 +1,23 @@
+# Qareeb tests
+
+`tests/run.sh` builds an empty database, applies every migration in order (one transaction each, like production),
+loads test data, runs every check in `tests/sql/`, then feeds every webhook the database sent into the live n8n
+message code in `tests/n8n/` and checks the texts people would receive.
+
+    PGHOST=... PGPORT=... PGUSER=postgres tests/run.sh
+
+It prints only failures plus a count per file, and exits 1 when anything fails. GitHub runs it on every push
+that touches `supabase/` or `tests/` (`.github/workflows/tests.yml`).
+
+| File | What it covers |
+| --- | --- |
+| 10_booking_payments | booking, offers, deposit, receipts, admin confirm, visit steps, cash, payout |
+| 20_packages_refunds | package prices and discounts, sessions, top-up reminder, every refund rule |
+| 30_roster_swaps | swap one session / from a date, busy check, open shifts, claims, renewal |
+| 40_hiring_points | apply, screen, interview slots, booking clash, rebook, reminder, decision, papers, contract, leaderboard |
+| 50_privacy_access | what a visitor, a nurse and management can read or change |
+| n8n/messages.test.mjs | no empty texts, no "undefined/null", valid WhatsApp numbers, no leaked address or phone |
+
+`tests/n8n/wf01.js`, `wf02.js`, `wf05.js` are copies of the code nodes in n8n. After changing a message in n8n,
+copy the node's code here (or the other way round) so the test checks what is live.
+Never run `run.sh` against the production database: it drops and recreates the database it is given (`qareeb_test`).

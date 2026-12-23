@@ -3,6 +3,7 @@ import { botTurn } from "@/lib/bot";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { SITE_URL } from "@/lib/site";
 import { saveReceipt } from "@/lib/receipts";
+import { hiringTurn } from "@/lib/hiring-bot";
 
 /**
  * POST { channel: "web" | "whatsapp", session: string, text: string, lat?, lng?, phone? }
@@ -17,6 +18,8 @@ export async function POST(req: Request) {
   }
   const session = String(b.session || "").replace(/[^a-zA-Z0-9-]/g, "").slice(0, 64);
   if (session.length < 8) return NextResponse.json({ error: "session" }, { status: 400 });
+  // hiring assistant: the chat on /join
+  if (channel === "web" && b.mode === "hiring") return NextResponse.json(await hiringTurn(String(b.text || "")));
   // the same WhatsApp number sends nurse and management alerts: their replies must not start a booking
   if (channel === "whatsapp") {
     const local = String(b.phone || session).replace(/[^0-9]/g, "").replace(/^20/, "0");
@@ -27,6 +30,19 @@ export async function POST(req: Request) {
     ]);
     if (staff) return NextResponse.json({ messages: [] });
     if (nurse) return NextResponse.json({ messages: [`أهلاً ${nurse.full_name.split(" ")[0]} 👋 الرقم ده للحجز والإشعارات بس. ردك على الطلبات وخطوات الزيارة من تطبيق قريب: ${SITE_URL}/nurse\nولو محتاج الإدارة كلمنا على طول.`] });
+  }
+  // WhatsApp from someone who applied to work with us, or asks about jobs: the hiring assistant answers
+  if (channel === "whatsapp") {
+    const local = String(b.phone || session).replace(/[^0-9]/g, "").replace(/^20/, "0");
+    const t = String(b.text || "");
+    const { data: applicant } = await supabaseAdmin().from("applicants").select("id").eq("phone", local).limit(1).maybeSingle();
+    const { data: customer } = await supabaseAdmin().from("customers").select("id").eq("phone", local).maybeSingle();
+    const jobWords = /(وظيف|توظيف|اشتغل معاكم|عايز اشتغل|عايزة اشتغل|شغل عندكم|تقديم)/.test(t);
+    if ((applicant && !customer) || jobWords) {
+      const r = await hiringTurn(t, local);
+      const list = r.options?.length ? `\n\n${r.options.map((o, i) => `${i + 1}. ${o}`).join("\n")}` : "";
+      return NextResponse.json({ messages: [...r.messages.slice(0, -1), `${r.messages.at(-1) ?? ""}${list}`] });
+    }
   }
   // a photo on WhatsApp: the transfer receipt for the customer's latest request
   if (channel === "whatsapp" && typeof b.image_base64 === "string" && b.image_base64.length > 100) {
