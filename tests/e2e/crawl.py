@@ -26,7 +26,7 @@ areas = ["nasr-city", "haram", "sheikh-zayed"]
 services = ["injections-iv", "wound-care", "patient-care-aide", "icu-at-home", "blood-test-at-home", "mother-newborn", "ryle-tube"]
 
 ROLES = {
-    "visitor": (None, ["/", "/book", "/packages", "/after-hospital", "/join", "/terms", "/privacy", "/login", "/llms.txt", "/sitemap.xml",
+    "visitor": (None, ["/", "/book", "/packages", "/after-hospital", "/standards", "/guides", "/guides/home-nursing-cost", "/guides/prevent-bedsores", "/join", "/terms", "/privacy", "/login", "/llms.txt", "/sitemap.xml",
                        *[f"/services/{s}" for s in services], *[f"/areas/{a}" for a in areas],
                        f"/t/{track_open}", f"/t/{track_pkg}", f"/t/{track_cancel}", f"/t/{track_done}", f"/join/{apply_tok}",
                        "/admin", "/nurse", "/nurse/login", "/admin/login"]),

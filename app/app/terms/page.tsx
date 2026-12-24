@@ -1,6 +1,7 @@
+import { pageMeta } from "@/lib/seo";
 import LegalPage from "@/components/customer/LegalPage";
 
-export const metadata = { title: "شروط الخدمة · قريب" };
+export const metadata = pageMeta({ title: "شروط الخدمة وسياسة الإلغاء والاسترداد", description: "شروط خدمة التمريض المنزلي: السعر والدفع، والإلغاء والاسترداد، والشكاوى.", path: "/terms" });
 
 export default function Terms() {
   return (
