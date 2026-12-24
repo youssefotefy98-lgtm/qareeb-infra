@@ -70,7 +70,9 @@ class H(BaseHTTPRequestHandler):
         if p.startswith("/auth/v1/logout"): return self.reply(204)
         if p.startswith("/auth/v1/"): return self.reply(200, {})
         if p.startswith("/storage/v1/"):
-            self.body()
+            data = self.body()
+            if "/object/sign/" in p and b'"paths"' in (data or b""):   # several files at once: Supabase answers with a list
+                return self.reply(200, [{"path": x, "error": None, "signedURL": "/object/public/x.jpg"} for x in json.loads(data)["paths"]])
             if "/object/sign/" in p: return self.reply(200, {"signedURL": "/storage/v1/object/public/x.jpg"})
             if "/object/public/" in p: return self.reply(200, b"", "image/jpeg")
             if self.command in ("POST", "PUT"): return self.reply(200, {"Key": p.split("/object/")[-1], "Id": str(uuid.uuid4())})

@@ -1,15 +1,39 @@
 import { NextResponse } from "next/server";
-import { botTurn } from "@/lib/bot";
+import { botTurn, staffTookOver } from "@/lib/bot";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { SITE_URL } from "@/lib/site";
 import { saveReceipt } from "@/lib/receipts";
 import { hiringTurn } from "@/lib/hiring-bot";
 import { errorText } from "@/lib/format";
 
+/** People split one thought over several quick WhatsApp messages: wait for the last one and answer them together */
+const waiting = new Map<string, { n: number; texts: string[] }>();
+async function collect(session: string, text: string): Promise<string | null> {
+  const w = waiting.get(session) || { n: 0, texts: [] };
+  w.n += 1; w.texts.push(text); waiting.set(session, w);
+  const mine = w.n;
+  await new Promise((r) => setTimeout(r, Number(process.env.BOT_WAIT_MS ?? 3500)));
+  if (w.n !== mine) return null;
+  waiting.delete(session);
+  return w.texts.join("\n");
+}
+/** One message at a time per conversation, so two answers never overwrite each other */
+const queue = new Map<string, Promise<unknown>>();
+function inTurn<T>(session: string, work: () => Promise<T>): Promise<T> {
+  const run = (queue.get(session) || Promise.resolve()).catch(() => {}).then(work);
+  const tail = run.catch(() => {}).finally(() => { if (queue.get(session) === tail) queue.delete(session); });
+  queue.set(session, tail);
+  return run;
+}
+// these are phrases the bot understands anywhere, not numbered answers to its question
+const PHRASES = ["نكمّل الحجز", "كلم حد", "طلب جديد"];
+
 /**
  * POST { channel: "web" | "whatsapp", session: string, text: string, lat?, lng?, phone? }
  * web: session is a random id the chat window keeps on the visitor's phone.
  * whatsapp: called by n8n with the shared secret; session is the sender's number.
+ *   event "staff_reply": management wrote to this customer from the phone, so the bot goes quiet.
+ *   voice: true when text is a transcript (empty when it could not be understood).
  */
 export async function POST(req: Request) {
   const b = await req.json().catch(() => ({}));
@@ -19,6 +43,7 @@ export async function POST(req: Request) {
   }
   const session = String(b.session || "").replace(/[^a-zA-Z0-9-]/g, "").slice(0, 64);
   if (session.length < 8) return NextResponse.json({ error: "session" }, { status: 400 });
+  if (channel === "whatsapp" && b.event === "staff_reply") { await staffTookOver(`wa:${session}`); return NextResponse.json({ messages: [] }); }
   // hiring assistant: the chat on /join
   if (channel === "web" && b.mode === "hiring") return NextResponse.json(await hiringTurn(String(b.text || "")));
   // the same WhatsApp number sends nurse and management alerts: their replies must not start a booking
@@ -49,13 +74,22 @@ export async function POST(req: Request) {
   if (channel === "whatsapp" && typeof b.image_base64 === "string" && b.image_base64.length > 100) {
     return NextResponse.json({ messages: [await whatsappReceipt(String(b.phone || session), b.image_base64, String(b.mimetype || "image/jpeg"))] });
   }
+  if (b.voice && !String(b.text || "").trim()) return NextResponse.json({ messages: ["معلش، الرسالة الصوتية ماوصلتش واضحة. ممكن تعيدها أو تكتبلي؟"] });
   try {
-    const reply = await botTurn(`${channel === "whatsapp" ? "wa" : "web"}:${session}`, channel, String(b.text || ""), {
+    const located = typeof b.lat === "number";
+    const text = channel === "whatsapp" && !located ? await collect(session, String(b.text || "")) : String(b.text || "");
+    if (text === null) return NextResponse.json({ messages: [] });
+    const reply = await inTurn(session, () => botTurn(`${channel === "whatsapp" ? "wa" : "web"}:${session}`, channel, text, {
       lat: typeof b.lat === "number" ? b.lat : undefined, lng: typeof b.lng === "number" ? b.lng : undefined,
-      phone: channel === "whatsapp" ? String(b.phone || session) : undefined,
-    });
+      // WhatsApp hides some numbers: phone arrives empty and the bot asks for it
+      phone: channel === "whatsapp" && b.phone !== "" ? String(b.phone || session) : undefined,
+      who: channel === "web" ? `ip:${(req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || session}` : undefined,
+    }));
     // WhatsApp has no buttons here: numbered options go inside the text
     if (channel === "whatsapp" && reply.options?.length) {
+      if (reply.options.every((o) => PHRASES.includes(o))) {
+        return NextResponse.json({ messages: [...reply.messages.slice(0, -1), `${reply.messages.at(-1) ?? ""}\n\n(اكتب ${reply.options.map((o) => `«${o}»`).join(" أو ")})`.trim()] });
+      }
       const list = reply.options.map((o, i) => `${i + 1}. ${o}`).join("\n");
       return NextResponse.json({ messages: [...reply.messages.slice(0, -1), `${reply.messages.at(-1) ?? ""}\n\n${list}\n\n(ابعت الرقم)`.trim()] });
     }
@@ -70,7 +104,11 @@ async function whatsappReceipt(phone: string, base64: string, mime: string): Pro
   const db = supabaseAdmin();
   const { data: open } = await db.rpc("latest_open_request", { p_phone: phone });
   const r = open as { token: string; code: number; total: number; paid: number; deposit_due: number } | null;
-  if (!r) return "استلمنا الصورة 👍 بس مش لاقيين طلب مفتوح على رقمك. لو عايز تحجز اكتب «ابدأ».";
+  // before the final price nobody is asked to pay, so a photo then is a prescription or a wound, not a receipt
+  const { data: t } = r ? await db.rpc("public_track", { p_token: r.token }) : { data: null };
+  if (!r || (t as { price_confirmed?: boolean } | null)?.price_confirmed === false) {
+    return "وصلتنا الصورة 👍 الفريق هيشوفها هنا في المحادثة. أنا مابقدرش أقرا الصور، فلو دي روشتة اكتبلي المطلوب فيها" + (r ? ` وهنراعيه في طلب #${r.code}.` : " وأنا أكمّل معاك الحجز.");
+  }
   const left = Number(r.total) - Number(r.paid);
   if (left <= 0) return `طلب #${r.code} متدفع بالكامل، شكراً ليك 💚`;
   const saved = await saveReceipt(db, r.code, Buffer.from(base64, "base64"), mime);

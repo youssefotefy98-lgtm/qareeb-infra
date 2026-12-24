@@ -27,6 +27,12 @@ export async function POST(req: Request) {
   if (!b.full_name || !b.category) return NextResponse.json({ error: "الاسم والفئة مطلوبين" }, { status: 400 });
 
   const admin = supabaseAdmin();
+  if (b.applicant_id) {
+    // the account is step 4: only after the orientation, and only once
+    const { data: a } = await admin.from("applicants").select("stage, nurse_id").eq("id", b.applicant_id).maybeSingle();
+    if (!a || a.stage !== "documents") return NextResponse.json({ error: "لازم يعدّي الأورينتيشن الأول" }, { status: 400 });
+    if (a.nurse_id) return NextResponse.json({ error: "الحساب ده اتعمل خلاص. لو محتاج باسورد جديد اعمله من صفحة الممرضين" }, { status: 400 });
+  }
   const password = makePassword();
   const { data: created, error: authError } = await admin.auth.admin.createUser({
     email: phoneToEmail(phone), password, email_confirm: true,
@@ -40,7 +46,8 @@ export async function POST(req: Request) {
   const p = await admin.from("profiles").insert({ id, role: "nurse", full_name: b.full_name, phone });
   const n = p.error ? p : await admin.from("nurses").insert({
     profile_id: id, full_name: b.full_name, phone, gender: b.gender || null, category: b.category,
-    status: "approved", zone_ids: (b.zone_ids || []).map(Number),
+    // from hiring: stays "onboarding" until papers and contract are done, then the database activates it
+    status: b.applicant_id ? "onboarding" : "approved", zone_ids: (b.zone_ids || []).map(Number),
     home_lat: b.home_lat ?? null, home_lng: b.home_lng ?? null,
   }).select("id").single();
   if (n.error) {
@@ -49,7 +56,10 @@ export async function POST(req: Request) {
   }
   const nurseId = (n.data as { id: string } | null)?.id;
   // hired from the hiring board: link the applicant (moves them to "papers and contract")
-  if (b.applicant_id && nurseId) await admin.rpc("link_applicant_nurse", { p_applicant: b.applicant_id, p_nurse: nurseId });
+  if (b.applicant_id && nurseId) {
+    const { error } = await admin.rpc("link_applicant_nurse", { p_applicant: b.applicant_id, p_nurse: nurseId });
+    if (error) return NextResponse.json({ error: "الحساب اتعمل بس ماتربطش بالتقديم: " + error.message }, { status: 500 });
+  }
   return NextResponse.json({ phone, password, nurse_id: nurseId });
 }
 

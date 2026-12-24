@@ -1,32 +1,47 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { timeOnly } from "@/lib/format";
+import { errorText, waLink } from "@/lib/format";
+import { VISIT_LABEL, ago, whenText } from "@/lib/admin";
+import Icon from "@/components/admin/icons";
 
 type Live = {
-  id: string; status: string; starts_at: string; late_minutes: number | null; not_moving_alert_at: string | null;
-  nurses: { full_name: string; phone: string; gender: string | null } | null;
-  requests: { code: number; services: { name_ar: string } | null; patients: { full_name: string; address: string; lat: number | null; lng: number | null; zones: { name_ar: string } | null } | null } | null;
-  visit_events: { type: string; at: string; lat: number | null; lng: number | null }[];
+  id: string; status: string; starts_at: string; late_minutes: number | null;
+  nurses: { full_name: string; phone: string } | null;
+  requests: { id: string; code: number; services: { name_ar: string } | null; patients: { full_name: string; address: string; district: string | null; lat: number | null; lng: number | null; zones: { name_ar: string } | null } | null; customers: { full_name: string; phone: string } | null } | null;
+  visit_events: { type: string; at: string; lat: number | null; lng: number | null; note: string | null }[];
 };
+const STEPS: { key: string; label: string }[] = [{ key: "confirmed", label: "مؤكدة" }, { key: "on_the_way", label: "في الطريق" }, { key: "arrived", label: "وصل" }, { key: "started", label: "شغال" }];
+const REPORTS: Record<string, string> = { emergency: "الممرض ضغط طوارئ", nurse_problem: "الممرض بلّغ عن مشكلة", nurse_late: "الممرض بلّغ إنه هيتأخر" };
 
-const ORDER = ["confirmed", "on_the_way", "arrived", "started"];
-const LABEL: Record<string, string> = { scheduled: "مؤكدة", confirmed: "مؤكدة، لسه ماتحركش", on_the_way: "في الطريق", arrived: "وصل", started: "شغال عند المريض", handed_over: "سلّم الشيفت" };
+/** Why this visit needs a call right now, or null when it is going fine */
+function riskOf(v: Live): string | null {
+  const report = [...v.visit_events].filter((e) => REPORTS[e.type]).sort((a, b) => b.at.localeCompare(a.at))[0];
+  const mins = Math.round((new Date(v.starts_at).getTime() - Date.now()) / 60000);
+  if (report) return REPORTS[report.type] + (report.note ? `: ${report.note}` : "");
+  if (["scheduled", "confirmed"].includes(v.status)) {
+    if (!v.nurses) return "الزيارة من غير ممرض";
+    if (mins <= 30) return mins >= 0 ? `الميعاد ${ago(v.starts_at)} ولسه ماتحركش` : `الميعاد فات ${ago(v.starts_at)} ولسه ماتحركش`;
+  }
+  if (v.status === "on_the_way" && mins < -10) return `الميعاد فات ${ago(v.starts_at)} ولسه في الطريق`;
+  return null;
+}
 
 export default function LiveBoard() {
   const supabase = supabaseBrowser();
-  const [rows, setRows] = useState<Live[]>([]);
+  const [rows, setRows] = useState<Live[] | null>(null);
+  const [error, setError] = useState("");
   const [, tick] = useState(0);
 
   const load = useCallback(async () => {
-    const from = new Date(Date.now() - 12 * 3600000).toISOString();
-    const to = new Date(Date.now() + 24 * 3600000).toISOString();
-    const { data } = await supabase.from("visits")
-      .select("id, status, starts_at, late_minutes, not_moving_alert_at, nurses(full_name, phone, gender), requests(code, services(name_ar), patients(full_name, address, lat, lng, zones(name_ar))), visit_events(type, at, lat, lng)")
+    const from = new Date(Date.now() - 12 * 3600000).toISOString(), to = new Date(Date.now() + 24 * 3600000).toISOString();
+    const { data, error } = await supabase.from("visits")
+      .select("id, status, starts_at, late_minutes, nurses!visits_nurse_id_fkey(full_name, phone), requests(id, code, services(name_ar), patients(full_name, address, district, lat, lng, zones(name_ar)), customers(full_name, phone)), visit_events(type, at, lat, lng, note)")
       .in("status", ["scheduled", "confirmed", "on_the_way", "arrived", "started", "handed_over"])
       .gte("starts_at", from).lte("starts_at", to).order("starts_at");
-    setRows((data as unknown as Live[]) || []);
+    if (error) setError(errorText(error)); else { setRows((data as unknown as Live[]) || []); setError(""); }
   }, [supabase]);
 
   useEffect(() => {
@@ -35,54 +50,50 @@ export default function LiveBoard() {
       .on("postgres_changes", { event: "*", schema: "public", table: "visits" }, () => load())
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "visit_events" }, () => load())
       .subscribe();
+    const poll = setInterval(load, 60000);
     const clock = setInterval(() => tick((t) => t + 1), 30000);
-    return () => { supabase.removeChannel(ch); clearInterval(clock); };
+    return () => { supabase.removeChannel(ch); clearInterval(poll); clearInterval(clock); };
   }, [supabase, load]);
 
-  const counts = ORDER.map((k) => ({ k, n: rows.filter((r) => (r.status === "scheduled" ? "confirmed" : r.status) === k).length }));
+  const all = (rows || []).map((v) => ({ v, risk: riskOf(v) }));
+  const groups = [
+    { title: "محتاجة تتدخل", list: all.filter((x) => x.risk) },
+    { title: "شغالة دلوقتي", list: all.filter((x) => !x.risk && !["scheduled", "confirmed"].includes(x.v.status)) },
+    { title: "جاية خلال 24 ساعة", list: all.filter((x) => !x.risk && ["scheduled", "confirmed"].includes(x.v.status)) },
+  ];
 
   return (
     <>
-      <div className="page-head">
-        <div><h1>التتبع المباشر</h1><div className="muted small">زيارات آخر 12 ساعة والـ 24 ساعة الجاية، بتتحدث لوحدها</div></div>
-      </div>
-      <div className="grid-3 stats-4" style={{ gridTemplateColumns: "repeat(4, minmax(0,1fr))", marginBottom: 16 }}>
-        {counts.map((c) => <div key={c.k} className="card stat"><span className="muted small">{LABEL[c.k]}</span><b>{c.n}</b></div>)}
-      </div>
-      {rows.length === 0 && <div className="card empty">مفيش زيارات شغالة أو قريبة دلوقتي</div>}
-      <div className="stack" style={{ gap: 10 }}>
-        {rows.map((v) => {
-          const st = v.status === "scheduled" ? "confirmed" : v.status;
-          const step = ORDER.indexOf(st);
-          const p = v.requests?.patients;
-          const lastLoc = [...(v.visit_events || [])].filter((e) => e.lat).sort((a, b) => b.at.localeCompare(a.at))[0];
-          const minsToStart = Math.round((new Date(v.starts_at).getTime() - Date.now()) / 60000);
-          const risky = st === "confirmed" && minsToStart <= 30;
-          return (
-            <div key={v.id} className="card card-pad" style={{ borderColor: risky || (v.late_minutes ?? 0) > 10 ? "var(--danger)" : undefined }}>
-              <div className="row-between">
-                <div>
-                  <b>#{v.requests?.code} · {v.requests?.services?.name_ar}</b>
-                  <div className="small muted">{p?.full_name} · {p?.zones?.name_ar} · الميعاد {timeOnly(v.starts_at)}</div>
-                </div>
-                <span className={"chip " + (risky ? "chip-danger" : st === "started" ? "chip-success" : "chip-brand")}>{LABEL[v.status] || v.status}</span>
-              </div>
-              <div className="steps" style={{ margin: "10px 0" }}>{ORDER.map((s, i) => <span key={s} className={i <= step ? "on" : ""} />)}</div>
-              <div className="row-between small">
-                <div>
-                  <b>{v.nurses?.full_name}</b> · <a className="ltr" href={`tel:${v.nurses?.phone}`}>{v.nurses?.phone}</a>
-                  {(v.late_minutes ?? 0) > 0 && <span style={{ color: "var(--danger)" }}> · اتأخر {v.late_minutes} دقيقة</span>}
-                  {risky && <span style={{ color: "var(--danger)" }}> · فاضل {Math.max(minsToStart, 0)} دقيقة ولسه ماتحركش</span>}
-                </div>
-                <div className="row">
-                  {lastLoc && <a className="btn btn-sm" target="_blank" rel="noreferrer" href={`https://maps.google.com/?q=${lastLoc.lat},${lastLoc.lng}`}>آخر مكان للممرض</a>}
-                  <a className="btn btn-sm" target="_blank" rel="noreferrer" href={p?.lat ? `https://maps.google.com/?q=${p.lat},${p.lng}` : `https://maps.google.com/?q=${encodeURIComponent(p?.address || "")}`}>عنوان المريض</a>
-                </div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      <div className="page-head"><h1>التتبع المباشر</h1><span className="muted small">بتتحدث لوحدها</span></div>
+      {error && <div className="alert alert-danger" style={{ marginBottom: 12 }}>{error}</div>}
+      {!rows && !error && <div className="card empty">بيحمّل...</div>}
+      {rows?.length === 0 && <div className="card empty">مفيش زيارات شغالة أو جاية خلال 24 ساعة</div>}
+      {groups.filter((g) => g.list.length).map((g, gi) => (
+        <section key={g.title} className="a-live-group">
+          <h2>{g.title} <span className="muted">{g.list.length}</span></h2>
+          <div className="a-live">
+            {g.list.map(({ v, risk }) => {
+              const p = v.requests?.patients;
+              const step = v.status === "handed_over" ? 3 : Math.max(0, STEPS.findIndex((s) => s.key === v.status));
+              const loc = [...v.visit_events].filter((e) => e.lat).sort((a, b) => b.at.localeCompare(a.at))[0];
+              return (
+                <article key={v.id} className={risk ? "risk" : ""}>
+                  <header><Link href={`/admin/requests?r=${v.requests?.id}`}><b>{p?.full_name}</b></Link><span>{whenText(v.starts_at)}</span></header>
+                  <p className="muted">#{v.requests?.code} · {v.requests?.services?.name_ar} · {p?.district || p?.zones?.name_ar || "—"}</p>
+                  {risk && <p className="a-bad"><b>{risk}</b></p>}
+                  <ol className="a-steps four">{STEPS.map((s, i) => <li key={s.key} className={i < step ? "done" : i === step ? "now" : ""}>{s.label}</li>)}</ol>
+                  <footer>
+                    {v.nurses ? <a className={"btn btn-sm" + (gi === 0 ? " btn-primary" : "")} href={`tel:${v.nurses.phone}`}><Icon name="phone" size={15} />{v.nurses.full_name}</a> : <Link className="btn btn-sm btn-primary" href={`/admin/requests?r=${v.requests?.id}`}>حط ممرض</Link>}
+                    <a className="btn btn-sm" href={waLink(v.requests?.customers?.phone) || "#"} target="_blank" rel="noreferrer"><Icon name="chat" size={15} />العميل</a>
+                    <a className="btn btn-sm" target="_blank" rel="noreferrer" href={p?.lat ? `https://maps.google.com/?q=${p.lat},${p.lng}` : `https://maps.google.com/?q=${encodeURIComponent(p?.address || "")}`}><Icon name="live" size={15} />المريض</a>
+                    {loc && <a className="btn btn-sm" target="_blank" rel="noreferrer" href={`https://maps.google.com/?q=${loc.lat},${loc.lng}`} title={VISIT_LABEL[loc.type] || ""}><Icon name="live" size={15} />مكان الممرض ({ago(loc.at)})</a>}
+                  </footer>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      ))}
     </>
   );
 }

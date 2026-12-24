@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
-import AdminNav from "@/components/AdminNav";
+import AdminShell from "@/components/AdminNav";
+import "./admin.css";
 
 // the admin panel installs as its own app ("إدارة قريب")
 export const metadata = {
@@ -9,7 +10,7 @@ export const metadata = {
   icons: { icon: "/icons/admin-any-192.png", apple: "/icons/admin-apple-180.png" },
   appleWebApp: { capable: true, title: "إدارة قريب", statusBarStyle: "default" as const },
 };
-export const viewport = { themeColor: "#1E293B" };
+export const viewport = { themeColor: "#0A3A32" };
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const supabase = await supabaseServer();
@@ -19,9 +20,6 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   if (!profile || !["admin", "ops"].includes(profile.role)) redirect(profile?.role === "nurse" ? "/nurse" : "/admin/login");
 
   return (
-    <div className="shell">
-      <AdminNav name={profile.full_name} role={profile.role} isOwner={!!profile.is_owner} />
-      <main className="main">{children}</main>
-    </div>
+    <AdminShell name={profile.full_name} role={profile.role} isOwner={!!profile.is_owner}>{children}</AdminShell>
   );
 }

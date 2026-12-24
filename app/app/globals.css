@@ -514,3 +514,46 @@ button { -webkit-tap-highlight-color: transparent; }
 /* long chip labels (service names) wrap instead of pushing the page sideways on phones */
 .lp .chip { max-width: 100%; white-space: normal; text-align: start; line-height: 1.5; }
 .install-card { border: 1px solid var(--brand); background: var(--brand-tint); }
+
+/* ---------- Provider onboarding: steps, hiring board ---------- */
+.ob-track, .ob-mini, .ob-list { list-style: none; margin: 0; padding: 0; }
+.ob-step { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; position: relative; padding-bottom: 18px; }
+.ob-step:last-child { padding-bottom: 0; }
+.ob-step:not(:last-child)::before { content: ""; position: absolute; inset-inline-start: 14px; top: 32px; bottom: 2px; width: 2px; background: var(--border); }
+.ob-step.done:not(:last-child)::before { background: var(--brand); }
+.ob-dot { width: 30px; height: 30px; border-radius: 999px; display: grid; place-items: center; font-weight: 700; font-size: 13px; background: var(--surface); border: 1.5px solid var(--border); color: var(--ink-muted); }
+.ob-step.done .ob-dot { background: var(--brand-tint); border-color: var(--brand); color: var(--brand-deep); }
+.ob-step.now .ob-dot { background: var(--brand); border-color: var(--brand); color: #fff; }
+.ob-title { font-weight: 700; display: flex; align-items: center; gap: 8px; min-height: 30px; }
+.ob-step.next .ob-title { color: var(--ink-muted); font-weight: 600; }
+.ob-now { margin-top: 10px; }
+.ob-mini { display: grid; gap: 10px; margin: 12px 0; }
+.ob-mini li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; align-items: center; line-height: 1.5; }
+.ob-mini .ob-dot { background: var(--brand-tint); border-color: transparent; color: var(--brand-deep); }
+.ob-list li { padding-inline-start: 24px; position: relative; }
+.ob-list li + li { margin-top: 6px; }
+.ob-list li::before { content: "○"; position: absolute; inset-inline-start: 0; color: var(--border-strong); }
+.ob-list li.ok::before { content: "✓"; color: var(--success); font-weight: 700; }
+.ob-pick { display: flex; flex-direction: column; gap: 2px; text-align: start; padding: 11px 14px; border: 1.5px solid var(--border); border-radius: 12px; background: var(--surface-raised); font: inherit; color: inherit; cursor: pointer; }
+.ob-pick.on { border-color: var(--brand); background: var(--brand-tint); }
+.ob-task { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; }
+.ob-task .btn { flex-shrink: 0; }
+.ob-task.ok { background: var(--success-tint); border-color: transparent; }
+
+.hr-steps { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+.hr-step { text-align: start; font: inherit; color: inherit; cursor: pointer; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-raised); display: flex; flex-direction: column; gap: 2px; }
+.hr-step:hover { border-color: var(--border-strong); }
+.hr-step b { font-size: 22px; line-height: 1.2; }
+.hr-step.on { border-color: var(--brand); background: var(--brand-tint); }
+.hr-step .due { color: var(--warning); font-weight: 700; }
+.hr-next { display: flex; align-items: center; gap: 6px; font-size: 13px; margin-top: 4px; font-weight: 600; }
+.hr-next.us { color: var(--warning); }
+.hr-next.them, .hr-next.wait { color: var(--ink-muted); font-weight: 400; }
+.hr-bar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin-top: 12px; font-size: 11.5px; color: var(--ink-muted); }
+.hr-bar span { border-top: 4px solid var(--border); padding-top: 4px; }
+.hr-bar .done { border-color: var(--brand); }
+.hr-bar .now { border-color: var(--accent); color: var(--ink); font-weight: 700; }
+.hr-q { padding: 10px 0; border-bottom: 1px solid var(--border); }
+.hr-q .seg3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
+@media (max-width: 1100px) { .hr-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .hr-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

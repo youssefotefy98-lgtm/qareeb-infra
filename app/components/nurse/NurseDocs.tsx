@@ -49,14 +49,21 @@ export default function NurseDocs({ compact = false }: { compact?: boolean }) {
   const st = DOCS_STATUS[me.docs_status] || DOCS_STATUS.missing;
 
   if (compact) {
-    if (me.docs_status === "approved") return null;
+    if (me.docs_status === "approved") {
+      if (!me.criminal_waived_until || docs.some((d) => d.kind === "criminal_record")) return null;
+      return (
+        <a href="/nurse/account#docs" className="alert alert-warning" style={{ display: "block", color: "inherit" }}>
+          <b>ارفع الفيش قبل {me.criminal_waived_until}</b><div className="small">بعد التاريخ ده الطلبات الجديدة بتقف لحد ما ترفعه.</div>
+        </a>
+      );
+    }
     return (
       <a href="/nurse/account#docs" className={"alert " + (me.docs_status === "rejected" ? "alert-danger" : me.docs_status === "pending" ? "alert-info" : "alert-warning")} style={{ display: "block", color: "inherit" }}>
         <b>{st.label}</b>
         <div className="small">
           {me.docs_status === "pending" ? "الإدارة بتراجع ورقك، وأول ما يتقبل هتبدأ توصلك طلبات." :
            me.docs_status === "rejected" ? (me.docs_note || "افتح حسابي وشوف المطلوب.") :
-           "مش هتوصلك طلبات قبل ما ترفع كارنيه النقابة والبطاقة. اضغط هنا."}
+           "مش هتوصلك طلبات قبل ما ترفع ورقك والفيش. اضغط هنا."}
         </div>
       </a>
     );
@@ -123,7 +130,7 @@ export default function NurseDocs({ compact = false }: { compact?: boolean }) {
               </div>
             ))}
           </div>
-          {!locked && (
+          {(!locked || (k.key === "criminal_record" && !has(k.key))) && (
             <label className={"btn btn-sm" + (has(k.key) ? "" : " btn-primary")} style={{ cursor: "pointer" }}>
               {busy === k.key ? "بيرفع..." : has(k.key) ? "ضيف" : "ارفع"}
               <input type="file" accept="image/*,application/pdf" multiple hidden onChange={(e) => upload(k.key, e.target.files)} />

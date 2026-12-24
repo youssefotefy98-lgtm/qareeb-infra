@@ -15,10 +15,17 @@ that touches `supabase/` or `tests/` (`.github/workflows/tests.yml`).
 | 20_packages_refunds | package prices and discounts, sessions, top-up reminder, every refund rule |
 | 30_roster_swaps | swap one session / from a date, busy check, open shifts, claims, renewal |
 | 40_hiring_points | apply, screen, interview slots, booking clash, rebook, reminder, decision, papers, contract, leaderboard |
+| 45_onboarding_steps | orientation sessions, seats, reminders, results, papers, postponed criminal record, activation |
 | 50_privacy_access | what a visitor, a nurse and management can read or change |
 | 80_order_journey | next nurses asked automatically, reply windows, what the nurse sees, arrival time, late, problem, door code |
+| 80_admin_control_room | the to-do list at every stage, search, customers and reports, and that only management can read them |
 | n8n/messages.test.mjs | no empty texts, no "undefined/null", valid WhatsApp numbers, no leaked address or phone |
 
 `tests/n8n/wf01.js`, `wf02.js`, `wf05.js` are copies of the code nodes in n8n. After changing a message in n8n,
 copy the node's code here (or the other way round) so the test checks what is live.
 Never run `run.sh` against the production database: it drops and recreates the database it is given (`qareeb_test`).
+
+## The booking bot
+- `node --experimental-strip-types tests/bot/brain.test.mjs`: the bot's fixed rules (no database, no model). Runs in CI.
+- `tests/bot/flow.mjs`: whole conversations on the website and WhatsApp against the local stack (see its header).
+- `tests/bot/cases.mjs`: real-life messages for the model itself. `build` them, run them with n8n "Qareeb 09t", then `check`.
