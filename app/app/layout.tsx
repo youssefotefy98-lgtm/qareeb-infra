@@ -1,17 +1,19 @@
 import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/alexandria";
 import "./globals.css";
-import { SITE_URL } from "@/lib/site";
+import "./site.css";
+import { BRAND, SITE_URL } from "@/lib/site";
+import { OG_IMAGE } from "@/lib/seo";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: { default: "قريب | تمريض منزلي بممرضين مرخصين", template: "%s" },
+  title: { default: `${BRAND.ar} | تمريض منزلي بممرضين مرخصين`, template: "%s" },
   description: "رعاية تمريضية في البيت بممرضين مرخصين: حقن ومحاليل، غيار جروح، كانيولا وقسطرة، مساعد تمريض، ورعاية مسنين ورعاية مركزة في البيت. القاهرة والجيزة.",
-  openGraph: { siteName: "قريب", locale: "ar_EG", type: "website", images: ["/icon.svg"] },
+  openGraph: { siteName: BRAND.ar, locale: "ar_EG", type: "website", images: [OG_IMAGE] },
   formatDetection: { telephone: false },
   icons: { icon: [{ url: "/icon.svg", type: "image/svg+xml" }, { url: "/icons/customer-any-192.png", sizes: "192x192" }], apple: "/icons/customer-apple-180.png" },
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, title: "قريب", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: BRAND.ar, statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = { themeColor: "#087F6B" };

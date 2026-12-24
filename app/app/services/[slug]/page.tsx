@@ -1,28 +1,28 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import ChatWidget from "@/components/customer/ChatWidget";
+import SiteShell, { Crumbs, CtaBand, Faq } from "@/components/customer/SiteShell";
 import ChatButton from "@/components/customer/ChatButton";
-import { publicCatalog, publicPackages } from "@/lib/public-data";
 import PackageCards from "@/components/customer/PackageCards";
+import { publicCatalog, publicPackages } from "@/lib/public-data";
 import { GENERAL_FAQ, NOT_INCLUDED, SERVICE_PAGES } from "@/lib/services-content";
+import { GUIDES } from "@/lib/guides";
+import { AREAS } from "@/lib/areas";
 import { SITE_URL } from "@/lib/site";
+import { CITIES, crumbsLd, faqLd, pageMeta, provider } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
+type P = { params: Promise<{ slug: string }> };
 
-export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+export async function generateMetadata({ params }: P) {
   const { slug } = await params;
   const p = SERVICE_PAGES.find((x) => x.slug === slug);
-  if (!p) return {};
-  return {
-    title: `${p.seoTitle} | قريب`, description: p.summary,
-    alternates: { canonical: `${SITE_URL}/services/${p.slug}` },
-    openGraph: { title: p.seoTitle, description: p.summary, url: `${SITE_URL}/services/${p.slug}`, locale: "ar_EG", type: "website", siteName: "قريب" },
-  };
+  return p ? pageMeta({ title: `${p.seoTitle}: القاهرة والجيزة`, description: p.summary, path: `/services/${p.slug}` }) : {};
 }
 
 const KIND: Record<string, string> = { quick: "زيارة", shift_12: "شيفت 12 ساعة", shift_24: "شيفت 24 ساعة" };
+const List = ({ title, items, no }: { title: string; items: string[]; no?: boolean }) => <div><h2>{title}</h2><ul className={"st-list" + (no ? " no" : "")}>{items.map((x) => <li key={x}>{x}</li>)}</ul></div>;
 
-export default async function ServicePage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function ServicePage({ params }: P) {
   const { slug } = await params;
   const p = SERVICE_PAGES.find((x) => x.slug === slug);
   if (!p) notFound();
@@ -30,86 +30,36 @@ export default async function ServicePage({ params }: { params: Promise<{ slug: 
   const list = services.filter((s) => p.match(s.name_ar));
   const pkgs = allPackages.filter((x) => list.some((s) => s.id === x.service_id));
   const others = SERVICE_PAGES.filter((x) => x.slug !== p.slug);
-  const faq = [...p.faq, ...GENERAL_FAQ.slice(0, 3)];
-  const url = `${SITE_URL}/services/${p.slug}`;
-
+  const guides = GUIDES.filter((g) => g.services.includes(p.slug));
+  const faq = [...p.faq, ...GENERAL_FAQ.slice(0, 2)];
+  const path = `/services/${p.slug}`;
+  const book = list[0] ? `/book?service=${list[0].id}` : "/book";
+  const ask = `محتاج ${p.title}`;
   const jsonLd = [
-    {
-      "@context": "https://schema.org", "@type": "Service", name: p.title, description: p.summary, url,
-      serviceType: "Home nursing", provider: { "@id": `${SITE_URL}/#org`, "@type": "MedicalBusiness", name: "قريب", url: SITE_URL },
-      areaServed: [{ "@type": "City", name: "القاهرة" }, { "@type": "City", name: "الجيزة" }],
-    },
-    { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) },
-    { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [
-      { "@type": "ListItem", position: 1, name: "قريب", item: SITE_URL },
-      { "@type": "ListItem", position: 2, name: p.title, item: url },
-    ] },
+    { "@context": "https://schema.org", "@type": "Service", name: p.title, description: p.summary, url: SITE_URL + path, serviceType: "Home nursing", provider, areaServed: CITIES },
+    faqLd(faq), crumbsLd([{ name: p.title, path }]),
   ];
-
   return (
-    <div className="lp">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-      <header className="lp-hero lp-hero-sm">
-        <div className="lp-wrap">
-          <nav className="lp-nav">
-            <Link href="/" className="row" style={{ gap: 10, color: "#fff" }}>
-              <img src="/logo-mark.svg" alt="قريب" width={36} height={36} className="lp-logo" /><b style={{ fontSize: 20 }}>قريب</b>
-            </Link>
-            <Link href="/#services" className="btn btn-sm lp-ghost">كل الخدمات</Link>
-          </nav>
-          <h1>{p.title}</h1>
-          <p className="lp-lead">{p.summary}</p>
-          <div className="lp-cta">
-            <Link href={list[0] ? `/book?service=${list[0].id}` : "/book"} className="btn btn-primary lp-big">اطلب الخدمة دي</Link>
-          </div>
-        </div>
-      </header>
-
-      <section className="lp-wrap lp-section">
+    <SiteShell bookHref={book} bookText="اطلب الخدمة" chatText={ask} jsonLd={jsonLd}>
+      <div className="st-top"><div className="lp-wrap">
+        <Crumbs items={[{ t: "الخدمات", href: "/#services" }, { t: p.title }]} />
+        <h1>{p.title}</h1>
+        <p className="lp-lead">{p.summary}</p>
+        <div className="lp-cta"><Link href={book} className="btn btn-primary lp-big">اطلب الخدمة دي</Link><ChatButton className="btn lp-big" text={ask}>احجز بالشات</ChatButton></div>
+      </div></div>
+      <section className="lp-wrap st-sec st-cols"><List title="الخدمة بتشمل إيه" items={p.includes} /><List title="مناسبة لمين" items={p.forWho} /></section>
+      <section className="lp-wrap st-sec st-cols"><List title="جهّز قبل الزيارة" items={p.prepare} />{NOT_INCLUDED[p.slug] && <List title="مش بتشمل" items={NOT_INCLUDED[p.slug]} no />}</section>
+      <section className="lp-wrap st-sec"><div className="st-price">
         <h2>السعر على حسب حالة المريض</h2>
-        <p className="muted">مفيش حالتين زي بعض: نوع العلاج، والمدة، والأجهزة اللي عند المريض بتفرق. احكيلنا الحالة في الشات وهتعرف السعر المبدئي على طول، والسعر النهائي بيوصلك على واتساب بعد ما مختص يراجع الحالة، وقبل أي دفع.</p>
-        {list.length > 0 && (
-          <div className="row" style={{ flexWrap: "wrap", gap: 8, margin: "10px 0" }}>
-            {list.map((s) => <Link key={s.id} href={`/book?service=${s.id}`} className="chip" style={{ padding: "8px 12px" }}>{s.name_ar} · {KIND[s.kind] || ""}</Link>)}
-          </div>
-        )}
-        <ChatButton text={`عايز أعرف سعر ${p.title}`}>اعرف السعر في الشات</ChatButton>
-      </section>
-
-      {pkgs.length > 0 && (
-        <section className="lp-wrap lp-section" id="packages">
-          <h2>باقات بخصم</h2>
-          <p className="muted">لو محتاج الخدمة دي كذا يوم، الباقة أوفر.</p>
-          <PackageCards list={pkgs} />
-        </section>
-      )}
-
-      <section className="lp-wrap lp-section lp-cols">
-        <div><h2>الخدمة بتشمل إيه</h2><ul className="lp-when">{p.includes.map((x) => <li key={x}>{x}</li>)}</ul></div>
-        <div><h2>مناسبة لمين</h2><ul className="lp-when">{p.forWho.map((x) => <li key={x}>{x}</li>)}</ul></div>
-      </section>
-
-      <section className="lp-wrap lp-section lp-cols">
-        <div><h2>جهّز قبل الزيارة</h2><ul className="lp-when">{p.prepare.map((x) => <li key={x}>{x}</li>)}</ul></div>
-        {NOT_INCLUDED[p.slug] && <div><h2>الخدمة دي مش بتشمل</h2><ul className="lp-when lp-not">{NOT_INCLUDED[p.slug].map((x) => <li key={x}>{x}</li>)}</ul></div>}
-      </section>
-
-      <section className="lp-wrap lp-section">
-        <h2>أسئلة عن {p.title}</h2>
-        <div className="lp-faq">{faq.map((f, i) => <details key={f.q} className="lp-q" open={i === 0}><summary>{f.q}</summary><p>{f.a}</p></details>)}</div>
-      </section>
-
-      <section className="lp-wrap lp-section">
-        <h2>خدمات تانية</h2>
-        <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>{others.map((o) => <Link key={o.slug} href={`/services/${o.slug}`} className="chip" style={{ padding: "8px 12px" }}>{o.title}</Link>)}</div>
-      </section>
-
-      <footer className="lp-foot"><div className="lp-wrap row-between" style={{ flexWrap: "wrap", gap: 10 }}>
-        <span>© قريب {new Date().getFullYear()}</span>
-        <div className="row" style={{ gap: 16 }}><Link href="/terms">الشروط</Link><Link href="/privacy">الخصوصية</Link></div>
-      </div></footer>
-      <div className="lp-sticky"><Link href={list[0] ? `/book?service=${list[0].id}` : "/book"} className="btn btn-primary lp-big">اطلب الخدمة</Link></div>
-      <ChatWidget />
-    </div>
+        <p>ابعت الطلب من الموقع أو الشات، والسعر النهائي بيوصلك على واتساب بعد ما مختص يراجع الحالة، وقبل أي دفع. <Link href="/guides/home-nursing-cost">إيه اللي بيحدد السعر؟</Link></p>
+        {list.length > 1 && <div className="st-chips" style={{ marginTop: 0 }}>{list.map((s) => <Link key={s.id} href={`/book?service=${s.id}`}>{s.name_ar}{s.name_ar.includes("ساعة") ? "" : ` · ${KIND[s.kind] || ""}`}</Link>)}</div>}
+      </div></section>
+      {pkgs.length > 0 && <section className="lp-wrap st-sec" id="packages"><h2>محتاجها كذا يوم؟ الباقة أوفر</h2><PackageCards list={pkgs} /></section>}
+      <section className="lp-wrap st-sec st-split"><div><h2>أسئلة عن الخدمة</h2></div><Faq list={faq} /></section>
+      {guides.length > 0 && <section className="lp-wrap st-sec"><h2>اقرا قبل ما تطلب</h2><div className="st-guides">{guides.slice(0, 3).map((g) => <Link key={g.slug} href={`/guides/${g.slug}`}><h3>{g.title}</h3><p>{g.summary}</p></Link>)}</div></section>}
+      <section className="lp-wrap st-sec"><h2>خدمات تانية</h2><div className="st-chips">{others.map((o) => <Link key={o.slug} href={`/services/${o.slug}`}>{o.title}</Link>)}</div></section>
+      <section className="lp-wrap st-sec"><h2>متاحة في</h2><div className="st-chips">{AREAS.slice(0, 10).map((a) => <Link key={a.slug} href={`/areas/${a.slug}`}>{a.name}</Link>)}<Link href="/#areas">كل المناطق</Link></div></section>
+      <CtaBand title={`محتاج ${p.title}؟`} text="احكيلنا الحالة والميعاد، ونبعتلك السعر قبل أي دفع." bookHref={book} chatText={ask} />
+    </SiteShell>
   );
 }
