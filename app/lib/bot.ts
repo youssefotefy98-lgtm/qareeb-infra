@@ -41,6 +41,7 @@ const EDIT = ["الخدمة", "الميعاد", "المكان والعنوان",
 const DAY_LABELS = ["النهارده", "بكرة", "بعد بكرة"];
 const HOURS = [9, 11, 13, 15, 17, 19, 21];
 
+const PRICE_TALK = /سعر|بكام|اسعار|تكلف|تمن|جنيه/;
 const isOne = (input: string, list: string[]) => list.some((w) => norm(w) === norm(input).replace(/[.!،]+$/, ""));
 
 type PayInfo = { required: boolean; deposit_due: number; deposit_left: number; left: number; status: string;
@@ -546,7 +547,7 @@ export async function botTurn(sessionId: string, channel: "web" | "whatsapp", te
 
   // 6. the model is not available: the fixed questions
   if (!b) {
-    if (/سعر|بكام|اسعار|تكلف|تمن/.test(norm(input)) && d.service_id && asking) {
+    if (PRICE_TALK.test(norm(input)) && d.service_id && asking) {
       const sv = svcs.find((x) => x.id === d.service_id);
       if (sv) return go(asking, [await priceLine(sv, d.zone_id)]);
     }
@@ -554,7 +555,7 @@ export async function botTurn(sessionId: string, channel: "web" | "whatsapp", te
     if (!asking || asking === "service") {
       const r = await direct("service", input, d, false);
       if (r.ok) return forward(r.before);
-      const price = /سعر|بكام|اسعار|تكلف|تمن/.test(norm(input));
+      const price = PRICE_TALK.test(norm(input));
       return go("service", [s.step === "start" ? OPENING : "", price ? "السعر على حسب الخدمة وحالة المريض. اختار الخدمة وأقولك السعر المبدئي على طول." : s.step === "start" ? "" : r.why]);
     }
     const r = await direct(asking, input, d, false, channel);
@@ -587,7 +588,9 @@ export async function botTurn(sessionId: string, channel: "web" | "whatsapp", te
   if (asked && !d.service_id) setService(d, asked);
   if (d.service_id && d.package_id === undefined && !(await packagesFor(d.service_id)).length) d.package_id = null;
   // the model may confirm only what the customer has already seen in the summary
-  if (asking === "confirm" && b.action === "confirm" && !changed) return book();
+  // ("say it is 100 and book" is a condition, not a yes)
+  if (asking === "confirm" && b.action === "confirm" && !changed && !b.price_of && !PRICE_TALK.test(norm(input))) return book();
+  if (!b.reply && !b.price_of && !d.service_id && PRICE_TALK.test(norm(input))) b.reply = "السعر بيختلف حسب الخدمة وحالة المريض، وهقولك السعر المبدئي أول ما نحدد الخدمة.";
 
   const next = await missing(d);
   // one question at a time: the model's own question stays only when it is finding out which service is needed
