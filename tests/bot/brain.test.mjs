@@ -22,6 +22,7 @@ ok(c("خد باراسيتامول 500 مجم. الأحسن تسأل الطبيب
 ok(c("تم حجز الزيارة. تمام.") === "تمام.", "fake booking kept: " + c("تم حجز الزيارة. تمام."));
 ok(c("الممرض في الطريق.") === "", "fake 'on the way' kept");
 ok(c("شيفت 12 ساعة مناسب أكتر لوالدتك.") === "شيفت 12 ساعة مناسب أكتر لوالدتك.", "hours were dropped");
+ok(c("تمام. السيستم هيكتب الرقم.") === "تمام.", "internal word kept");
 ok(c("كلمنا على 01012345678.") === "", "invented phone kept");
 
 ok(B.dropQuestions("ألف سلامة عليه. تحب نكمل الحجز؟") === "ألف سلامة عليه.", "trailing question kept");
@@ -29,6 +30,8 @@ ok(B.dropQuestions("تمام، سجلت العنوان.") === "تمام، سجل
 ok(B.dropQuestions("محتاجينه 12 ولا 24 ساعة؟") === "", "lone question kept");
 
 ok(B.parseBrain("كلام") === null, "text accepted as JSON");
+const w = B.parseBrain("ألف سلامة عليه. ده قرار الطبيب المعالج. تم تأكيد الحجز.");
+ok(w && w.action === "none" && !Object.keys(w.set).length && w.reply === "ألف سلامة عليه. ده قرار الطبيب المعالج.", "plain-words answer");
 const p = B.parseBrain('```json\n{"reply":"تمام","set":{"service_id":3},"price_of":3,"action":"hack","ask_next":true}\n```');
 ok(p && p.set.service_id === 3 && p.action === "none" && p.price_of === 3, "fenced JSON");
 for (const t of ["تمام", "اه", "أيوه", "أكّد الطلب", "ماشي.", "OK"]) ok(B.YES.test(B.norm(t)), "yes missed: " + t);

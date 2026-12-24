@@ -73,6 +73,7 @@ export const SYSTEM_MESSAGE = `إنت "قريب"، مساعد خدمة العم�
 - confirm: لما asking = "confirm" والعميل وافق بوضوح ومطلبش تعديل.
 - human: طلب يكلم حد بنفسه، أو سؤال إجابته مش موجودة فوق خالص. لو المعلومات اللي فوق بترد على السؤال (زي "بتضمنوا الممرضين ازاي")، رد منها وخلّي action = none، وماتعرضش توصيل للفريق. complaint: شكوى أو زعل من خدمة أو تأخير.
 - status: بيسأل عن طلب محجوز (فين الممرض، اتأكد ولا لسه). cancel: عايز يلغي طلب محجوز.
+- لو قال غالي أو طلب خصم: action = none. رد بلطف إن السعر النهائي على حسب الحالة، ولو فيه باقة للخدمة قول إنها أوفر. ماتوعدش بخصم.
 - restart: عايز يبدأ حجز جديد من الأول. غير كده none.
 
 # ask_next
@@ -99,6 +100,7 @@ export function brainFacts(c: BrainContext): string {
     `بيانات الطلب لحد دلوقتي: ${JSON.stringify(c.known)}`,
     `asking (اللي السيستم بيسأل عنه دلوقتي): ${c.asking ?? "مفيش"}`,
     c.booked ? `العميل عنده طلب محجوز رقم ${c.booked}` : "العميل لسه ماحجزش",
+    "ردك JSON واحد بس بالشكل المطلوب، حتى لو السؤال طبي أو بعيد عن الحجز.",
   ].join("\n");
 }
 
@@ -136,7 +138,7 @@ const FAKE_DONE = /(تم|اتأكد|اتاكد|أكدنا|اكدنا|سجلت|س
 /** Drops any sentence the model is not allowed to say: money, doses, "your booking is confirmed", links and numbers */
 export function cleanReply(s: string): string {
   return s.slice(0, 900).split("\n").map((line) => (line.match(/[^.!؟?]+[.!؟?]*/g) || [])
-    .filter((x) => !MONEY.test(x) && !DOSE.test(x) && !FAKE_DONE.test(x) && !/https?:|www\.|wa\.me/i.test(x) && maskPhones(x) === x)
+    .filter((x) => !MONEY.test(x) && !DOSE.test(x) && !FAKE_DONE.test(x) && !/https?:|www\.|wa\.me|السيستم|system prompt/i.test(x) && maskPhones(x) === x)
     .join("").trim()).filter(Boolean).join("\n").replace(/\*\*/g, "").slice(0, 600).trim();
 }
 
@@ -147,6 +149,11 @@ const ACTIONS: BrainAction[] = ["none", "confirm", "human", "complaint", "emerge
 /** Reads the model's JSON; null when it is not usable (the caller falls back to the fixed questions) */
 export function parseBrain(raw: string): BrainReply | null {
   const a = raw.indexOf("{"), b = raw.lastIndexOf("}");
+  // now and then the model answers in plain words: they are kept as words only, with no details and no action
+  if (a < 0 && b < 0) {
+    const words = raw.trim().length >= 20 ? cleanReply(raw) : "";
+    return words ? { reply: words, set: {}, price_of: null, action: "none", ask_next: true } : null;
+  }
   if (a < 0 || b <= a) return null;
   try {
     const j = JSON.parse(raw.slice(a, b + 1)) as Record<string, unknown>;

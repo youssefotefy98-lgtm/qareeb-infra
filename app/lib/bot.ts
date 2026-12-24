@@ -427,7 +427,8 @@ export async function botTurn(sessionId: string, channel: "web" | "whatsapp", te
   const say = async (step: string, r: BotReply, heard = input): Promise<BotReply> => {
     const secret = ["patient_name", "customer_name", "address", "phone", "handoff_phone"].includes(s.step) && !isTalk(heard);
     const hist: Turn[] = [...(d.hist || []), { r: "u" as const, t: secret ? "(كتب البيانات المطلوبة)" : heard.slice(0, 300) }];
-    if (r.messages.length) hist.push({ r: "b", t: r.messages.join("\n").slice(0, 400) });
+    // the summary carries the name, address and number: the model only needs to know that it was shown
+    if (r.messages.length) hist.push({ r: "b", t: r.messages.map((m) => (m.startsWith("راجع طلبك") ? "(ملخص الطلب ظهر للعميل، ومستنيين تأكيده)" : m)).join("\n").slice(0, 400) });
     d.hist = hist.slice(-8);
     await db.from("bot_sessions").upsert({ id: s.id, channel, step, data: d, turns: s.turns + 1, updated_at: new Date().toISOString() });
     return r;
@@ -511,6 +512,8 @@ export async function botTurn(sessionId: string, channel: "web" | "whatsapp", te
   if (asking) {
     const r = await direct(asking, input, d, true, channel);
     if (r.ok) return r.step === "book" ? book() : r.step ? go(r.step) : forward(r.before);
+    // a mistyped number is not a sentence for the model to read
+    if (asking === "phone" && /^[+\d\s-]+$/.test(norm(input))) return go(asking, [r.why]);
   }
   const phone = findPhone(input);
   if (phone && !d.code) d.phone = phone;
