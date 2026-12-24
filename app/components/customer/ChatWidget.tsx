@@ -63,7 +63,7 @@ export default function ChatWidget({ startOpen = false, mode = "booking" }: { st
       {open && (
         <div className="chat-box" role="dialog" aria-label={mode === "hiring" ? "أسئلة الشغل" : "حجز بالشات"}>
           <div className="chat-head">
-            <div className="row" style={{ gap: 8 }}><img src="/logo-mark.svg" alt="" width={28} height={28} style={{ background: "#fff", borderRadius: 8, padding: 2 }} /><div><b>قريب</b><div className="small" style={{ opacity: .85 }}>بنرد في ثواني</div></div></div>
+            <div className="row" style={{ gap: 8 }}><img src="/logo-mark.svg" alt="" width={28} height={28} style={{ background: "#fff", borderRadius: 8, padding: 2 }} /><div><b>قريب</b><div className="small" style={{ opacity: .85 }}>مساعد آلي بيرد في ثواني</div></div></div>
             <div className="row" style={{ gap: 4 }}>
               <button className="chat-x" onClick={() => send("ابدأ من الأول")} title="ابدأ من الأول">↺</button>
               <button className="chat-x" onClick={() => setOpen(false)} aria-label="إغلاق">✕</button>

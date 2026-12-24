@@ -17,14 +17,14 @@ const empty = {
   serviceId: "", packageId: "", when: "", urgent: false, promo: "", note: "",
 };
 
-export default function NewRequestModal({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string) => void }) {
+export default function NewRequestModal({ onClose, onCreated, phone = "" }: { onClose: () => void; onCreated: (id: string) => void; phone?: string }) {
   const supabase = supabaseBrowser();
   const [zones, setZones] = useState<Zone[]>([]);
   const [services, setServices] = useState<Service[]>([]);
   const [partners, setPartners] = useState<Partner[]>([]);
   const [pkgs, setPkgs] = useState<PkgOpt[]>([]);
   const [customer, setCustomer] = useState<Customer | null>(null);
-  const [f, setF] = useState(empty);
+  const [f, setF] = useState({ ...empty, phone });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const set = (k: keyof typeof empty, v: string | boolean) => setF((s) => ({ ...s, [k]: v }));
@@ -50,6 +50,9 @@ export default function NewRequestModal({ onClose, onCreated }: { onClose: () =>
       }));
     }
   }
+
+  // opened from a customer's page: their details are filled in
+  useEffect(() => { if (phone) lookup(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();

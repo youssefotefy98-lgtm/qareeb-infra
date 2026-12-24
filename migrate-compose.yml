@@ -59,6 +59,12 @@ services:
         target: /migrations/022_case_pricing_reviews.sql
       - source: m_023
         target: /migrations/023_services_catalog.sql
+      - source: m_025
+        target: /migrations/025_onboarding_steps.sql
+      - source: m_035
+        target: /migrations/035_bot_handoff.sql
+      - source: m_040
+        target: /migrations/040_admin_control_room.sql
     command:
       - sh
       - -c
@@ -4923,6 +4929,608 @@ configs:
         ('رعاية الأم والمولود بعد الولادة', 'زيارة ممرضة للأم والمولود: جرح الولادة، الرضاعة، سُرّة المولود وحمّامه، والعلامات اللي محتاجة طبيب.')
       ) v(name, d)
       where s.name_ar = v.name;
+  m_025:
+    content: |
+      -- 025: provider onboarding in five clear steps
+      --   1 apply -> 2 interview accepted -> 3 orientation accepted -> 4 papers, criminal record and contract -> 5 activated
+      --
+      -- applicant_stage:
+      --   applied / screening -> step 1 done, picks an interview time        interview  -> step 2
+      --   orientation (new)   -> passed the interview, picks a session       documents  -> passed orientation: account made, step 4
+      --   accepted            -> activated (step 5)
+      -- The nurse account made at step 4 stays 'onboarding' until the papers are approved AND the contract is accepted;
+      -- then it becomes 'approved' by itself. Until then the nurse is in no list that hands out requests.
+      --
+      -- A new enum value cannot be used in the transaction that adds it: here it appears only inside plpgsql bodies.
+      alter type applicant_stage add value if not exists 'orientation' after 'interview';
+
+      -- ---------- orientation sessions ----------
+      create table if not exists orientation_sessions (
+        id           uuid primary key default gen_random_uuid(),
+        starts_at    timestamptz not null,
+        minutes      smallint not null default 120 check (minutes between 15 and 600),
+        mode         text not null default 'online' check (mode in ('online', 'in_person')),
+        place        text not null check (trim(place) <> ''),      -- meeting link, or the address
+        capacity     smallint not null default 10 check (capacity between 1 and 200),
+        cancelled_at timestamptz,
+        created_by   uuid references profiles(id) default auth.uid(),
+        created_at   timestamptz not null default now()
+      );
+      create index if not exists orientation_sessions_when on orientation_sessions (starts_at) where cancelled_at is null;
+      alter table orientation_sessions enable row level security;
+      drop policy if exists orientation_staff on orientation_sessions;
+      create policy orientation_staff on orientation_sessions for all to authenticated using (is_staff()) with check (is_staff());
+      grant select, insert, update on orientation_sessions to authenticated;
+      grant all on orientation_sessions to service_role;
+      drop trigger if exists orientation_sessions_audit on orientation_sessions;
+      create trigger orientation_sessions_audit after insert or update or delete on orientation_sessions for each row execute function audit_row();
+
+      alter table applicants add column if not exists stage_since timestamptz not null default now();
+      alter table applicants add column if not exists interview_scores jsonb;            -- { question key: points }
+      alter table applicants add column if not exists orientation_id uuid references orientation_sessions(id);
+      alter table applicants add column if not exists orientation_reminded smallint not null default 0;  -- 1 = day before, 2 = two hours before
+      alter table applicants add column if not exists orientation_missed smallint not null default 0;
+      alter table applicants add column if not exists orientation_passed_at timestamptz;
+      alter table applicants add column if not exists orientation_note text;
+      alter table applicants add column if not exists activated_at timestamptz;
+      create index if not exists applicants_orientation on applicants (orientation_id) where orientation_id is not null;
+      create index if not exists applicants_nurse on applicants (nurse_id) where nurse_id is not null;
+
+      -- how long each person has been waiting in the current step
+      alter table applicants disable trigger user;
+      update applicants set stage_since = coalesce(decided_at, updated_at, created_at);
+      update applicants set score = score * 10 where score between 1 and 10;            -- the old mark was out of 10
+      alter table applicants enable trigger user;
+      create or replace function applicant_stage_since() returns trigger language plpgsql as $$$$
+      begin
+        if new.stage is distinct from old.stage then new.stage_since := now(); end if;
+        return new;
+      end $$$$;
+      drop trigger if exists applicants_stage_since on applicants;
+      create trigger applicants_stage_since before update of stage on applicants for each row execute function applicant_stage_since();
+
+      -- "28/12 الساعة 07:00 م"
+      create or replace function cairo_label(p_at timestamptz) returns text language sql stable set search_path = public as $$$$
+        select to_char(p_at at time zone 'Africa/Cairo', 'DD/MM الساعة HH12:MI')
+            || case when extract(hour from p_at at time zone 'Africa/Cairo') >= 12 then ' م' else ' ص' end
+      $$$$;
+
+      -- ---------- events to n8n: same as 020 plus the orientation session and the criminal-record deadline ----------
+      create or replace function hiring_event(p_applicant uuid, p_event text, p_note text default null)
+      returns void language plpgsql security definer set search_path = public, extensions as $$$$
+      declare
+        v_url    text := (select value #>> '{}' from settings where key = 'n8n_hiring_url');
+        v_secret text := (select value #>> '{}' from settings where key = 'n8n_webhook_secret');
+        a applicants; o orientation_sessions; n nurses; mins int := setting_int('interview_minutes', 20);
+      begin
+        if v_url is null or v_url = '' then return; end if;
+        select * into a from applicants where id = p_applicant;
+        select * into o from orientation_sessions where id = a.orientation_id;
+        select * into n from nurses where id = a.nurse_id;
+        perform net.http_post(
+          url := v_url,
+          body := jsonb_build_object(
+            'event', p_event, 'note', p_note,
+            'applicant', jsonb_build_object('id', a.id, 'name', a.full_name, 'phone', a.phone, 'email', a.email, 'gender', a.gender,
+              'category', a.category, 'stage', a.stage, 'token', a.token, 'district', a.district, 'experience_years', a.experience_years,
+              'skills', a.skills, 'reject_reason', a.reject_reason, 'meet_link', a.meet_link,
+              'has_criminal_record', a.has_criminal_record, 'criminal_waived_until', to_char(n.criminal_waived_until, 'DD/MM/YYYY'),
+              'calendar_event_id', a.calendar_event_id, 'old_event_id', a.old_event_id),
+            'interview', case when a.interview_at is null then null else jsonb_build_object(
+              'start', to_char(a.interview_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+              'end', to_char((a.interview_at + make_interval(mins => mins)) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+              'label', cairo_label(a.interview_at)) end,
+            'orientation', case when o.id is null then null else jsonb_build_object(
+              'label', cairo_label(o.starts_at), 'minutes', o.minutes, 'mode', o.mode, 'place', o.place) end,
+            'interviewer', jsonb_build_object('name', setting_text('interviewer_name'), 'email', nullif(setting_text('interviewer_email'), ''),
+              'whatsapp', nullif(setting_text('interviewer_whatsapp'), ''))),
+          headers := jsonb_build_object('Content-Type', 'application/json', 'x-qareeb-secret', coalesce(v_secret, '')),
+          timeout_milliseconds := 5000);
+      exception when others then
+        raise warning 'hiring_event failed: %', sqlerrm;
+      end $$$$;
+
+      -- ---------- step 2: interview result ----------
+      -- p_score is now out of 100 (the sum of interview_scores)
+      create or replace function decide_applicant(p_applicant uuid, p_pass boolean, p_note text default null, p_score smallint default null)
+      returns void language plpgsql security definer set search_path = public as $$$$
+      declare a applicants;
+      begin
+        if not is_staff() then raise exception 'Only management'; end if;
+        select * into a from applicants where id = p_applicant for update;
+        if a.id is null then raise exception 'مش موجود'; end if;
+        if a.stage not in ('applied', 'screening', 'interview') then raise exception 'المتقدم ده عدّى خطوة الإنترفيو خلاص، حدّث الصفحة'; end if;
+        if not p_pass and coalesce(trim(p_note), '') = '' then raise exception 'اكتب سبب الرفض (بيوصله برسالة محترمة)'; end if;
+        update applicants set stage = case when p_pass then 'orientation' else 'rejected' end::applicant_stage,
+          notes = coalesce(nullif(trim(p_note), ''), notes), score = coalesce(p_score, score),
+          reject_reason = case when p_pass then null else trim(p_note) end, decided_by = auth.uid(), decided_at = now()
+        where id = p_applicant;
+        perform hiring_event(p_applicant, case when p_pass then 'hiring_interview_passed' else 'hiring_rejected' end, nullif(trim(p_note), ''));
+      end $$$$;
+
+      -- 'documents' is reached only by passing the orientation
+      create or replace function move_applicant(p_applicant uuid, p_stage text)
+      returns void language plpgsql security definer set search_path = public as $$$$
+      begin
+        if not is_staff() then raise exception 'Only management'; end if;
+        if p_stage <> 'screening' then raise exception 'مرحلة مش معروفة'; end if;
+        update applicants set stage = 'screening', screen_note = null where id = p_applicant and stage = 'applied';
+        if not found then raise exception 'المتقدم ده اتنقل خلاص، حدّث الصفحة'; end if;
+        perform hiring_event(p_applicant, 'hiring_screened');
+      end $$$$;
+
+      -- ---------- step 3: orientation ----------
+      -- sessions the applicant can still join; the link or address is shown only after booking
+      create or replace function orientation_slots(p_token uuid)
+      returns table (id uuid, starts_at timestamptz, minutes smallint, mode text, seats int)
+      language plpgsql stable security definer set search_path = public as $$$$
+      declare me applicants;
+      begin
+        select * into me from applicants a where a.token = p_token;
+        if me.id is null or me.stage <> 'orientation' then return; end if;
+        return query
+          select s.id, s.starts_at, s.minutes, s.mode, s.capacity - count(a.id)::int
+          from orientation_sessions s left join applicants a on a.orientation_id = s.id and a.id <> me.id
+          where s.cancelled_at is null and s.starts_at > now() + interval '2 hours'
+          group by s.id having s.capacity > count(a.id)
+          order by s.starts_at;
+      end $$$$;
+
+      create or replace function book_orientation(p_token uuid, p_session uuid)
+      returns jsonb language plpgsql security definer set search_path = public as $$$$
+      declare a applicants; s orientation_sessions; cur orientation_sessions;
+      begin
+        select * into a from applicants where token = p_token for update;
+        if a.id is null then raise exception 'اللينك مش صحيح'; end if;
+        if a.stage <> 'orientation' then raise exception 'مش محتاج تحجز أورينتيشن دلوقتي'; end if;
+        if a.orientation_id = p_session then return public_applicant(p_token); end if;
+        select * into cur from orientation_sessions where id = a.orientation_id;
+        if cur.id is not null and cur.starts_at < now() + interval '2 hours' then raise exception 'الأورينتيشن قرب، لو محتاج تغيّره كلمنا على واتساب'; end if;
+        select * into s from orientation_sessions where id = p_session for update;   -- two people cannot take the last seat
+        if s.id is null or s.cancelled_at is not null or s.starts_at < now() + interval '2 hours'
+           or (select count(*) from applicants x where x.orientation_id = s.id) >= s.capacity then
+          raise exception 'الميعاد ده اكتمل أو مش متاح، اختار ميعاد تاني';
+        end if;
+        update applicants set orientation_id = s.id,
+          orientation_reminded = case when s.starts_at < now() + interval '26 hours' then 1 else 0 end   -- booked for tomorrow: the confirmation is the first reminder
+        where id = a.id;
+        perform hiring_event(a.id, 'hiring_orientation_booked');
+        return public_applicant(p_token);
+      end $$$$;
+
+      -- management cancels a session: whoever booked it picks another one
+      create or replace function cancel_orientation(p_session uuid)
+      returns int language plpgsql security definer set search_path = public as $$$$
+      declare r record; k int := 0;
+      begin
+        if not is_staff() then raise exception 'Only management'; end if;
+        update orientation_sessions set cancelled_at = now() where id = p_session and cancelled_at is null;
+        if not found then return 0; end if;
+        for r in select id from applicants where orientation_id = p_session and stage = 'orientation' loop
+          perform hiring_event(r.id, 'hiring_orientation_cancelled');       -- sent first: the message names the cancelled time
+          update applicants set orientation_id = null, orientation_reminded = 0 where id = r.id;
+          k := k + 1;
+        end loop;
+        return k;
+      end $$$$;
+
+      -- management: result of the orientation. pass | absent | repeat | reject
+      create or replace function decide_orientation(p_applicant uuid, p_result text, p_note text default null)
+      returns void language plpgsql security definer set search_path = public as $$$$
+      declare a applicants; v_note text := nullif(trim(p_note), '');
+      begin
+        if not is_staff() then raise exception 'Only management'; end if;
+        select * into a from applicants where id = p_applicant for update;
+        if a.id is null then raise exception 'مش موجود'; end if;
+        if a.stage <> 'orientation' then raise exception 'المتقدم ده مش في خطوة الأورينتيشن، حدّث الصفحة'; end if;
+        if p_result = 'pass' then
+          update applicants set stage = 'documents', orientation_passed_at = now(), orientation_note = coalesce(v_note, orientation_note) where id = a.id;
+        elsif p_result in ('absent', 'repeat') then
+          if p_result = 'repeat' and v_note is null then raise exception 'اكتب إيه اللي محتاج يراجعه (بيوصله في الرسالة)'; end if;
+          update applicants set orientation_id = null, orientation_reminded = 0, orientation_note = coalesce(v_note, orientation_note),
+            orientation_missed = orientation_missed + (p_result = 'absent')::int, stage_since = now() where id = a.id;
+          perform hiring_event(a.id, 'hiring_orientation_' || p_result, v_note);
+        elsif p_result = 'reject' then
+          if v_note is null then raise exception 'اكتب سبب الرفض (بيوصله برسالة محترمة)'; end if;
+          update applicants set stage = 'rejected', reject_reason = v_note, decided_by = auth.uid(), decided_at = now() where id = a.id;
+          perform hiring_event(a.id, 'hiring_rejected', v_note);
+        else
+          raise exception 'نتيجة مش معروفة';
+        end if;
+      end $$$$;
+
+      -- what the applicant sees on their link: every step and what is asked of them now
+      create or replace function public_applicant(p_token uuid)
+      returns jsonb language sql stable security definer set search_path = public as $$$$
+        select jsonb_build_object('name', split_part(a.full_name, ' ', 1), 'stage', a.stage, 'category', a.category,
+          'interview_at', a.interview_at, 'meet_link', a.meet_link, 'screen_note', a.screen_note, 'reject_reason', a.reject_reason,
+          'interviewer', setting_text('interviewer_name'), 'minutes', setting_int('interview_minutes', 20),
+          'orientation', case when o.id is null then null else jsonb_build_object('id', o.id, 'starts_at', o.starts_at, 'minutes', o.minutes, 'mode', o.mode, 'place', o.place) end,
+          'account', a.nurse_id is not null, 'docs_status', n.docs_status, 'contract', n.contract_accepted_at is not null)
+        from applicants a left join orientation_sessions o on o.id = a.orientation_id left join nurses n on n.id = a.nurse_id
+        where a.token = p_token
+      $$$$;
+
+      -- ---------- step 4: papers, criminal record, contract ----------
+      -- once the nurse account exists (created by /api/admin/nurses): same as 020, only for people who passed the orientation
+      create or replace function link_applicant_nurse(p_applicant uuid, p_nurse uuid)
+      returns void language plpgsql security definer set search_path = public as $$$$
+      declare a applicants;
+      begin
+        if not is_staff() and coalesce(auth.role(), '') <> 'service_role' then raise exception 'Only management'; end if;
+        select * into a from applicants where id = p_applicant;
+        if a.stage::text <> 'documents' then raise exception 'لازم يعدّي الأورينتيشن الأول'; end if;
+        update applicants set nurse_id = p_nurse where id = p_applicant;
+        update nurses set gender = coalesce(gender, a.gender), zone_ids = case when zone_ids = '{}' then a.zone_ids else zone_ids end,
+                          notes = coalesce(notes, '') || case when a.experience_years is not null then 'خبرة ' || a.experience_years || ' سنة. ' else '' end
+                                  || case when array_length(a.skills, 1) > 0 then 'مهارات: ' || array_to_string(a.skills, '، ') else '' end
+        where id = p_nurse;
+        perform hiring_event(p_applicant, 'hiring_hired');
+      end $$$$;
+
+      -- Approving needs the criminal record, or a postponement that is still running
+      create or replace function review_nurse_docs(p_nurse uuid, p_approve boolean, p_note text default null)
+      returns void language plpgsql security definer set search_path = public as $$$$
+      declare v_app uuid;
+      begin
+        if not is_staff() then raise exception 'Only management'; end if;
+        if not p_approve and coalesce(trim(p_note), '') = '' then raise exception 'اكتب سبب الرفض عشان الممرض يعرف يصلّح إيه'; end if;
+        if p_approve and not exists (select 1 from nurse_documents where nurse_id = p_nurse and kind = 'criminal_record')
+           and coalesce((select criminal_waived_until from nurses where id = p_nurse), current_date - 1) < current_date then
+          raise exception 'الفيش لسه مش مرفوع. استنى يرفعه، أو أجّله بمدة محددة وبعدين وافق';
+        end if;
+        update nurses set docs_status = case when p_approve then 'approved' else 'rejected' end,
+                          docs_note = nullif(trim(p_note), ''), docs_reviewed_at = now(), docs_reviewed_by = auth.uid()
+        where id = p_nurse;
+        update nurse_documents set verified = p_approve where nurse_id = p_nurse;
+        if not p_approve then
+          select id into v_app from applicants where nurse_id = p_nurse order by created_at desc limit 1;
+          if v_app is not null then perform hiring_event(v_app, 'hiring_docs_rejected', trim(p_note)); end if;
+        end if;
+      end $$$$;
+
+      -- A postponed criminal record can be uploaded after the other papers were approved; management is told to check it
+      create or replace function late_criminal_record() returns trigger language plpgsql security definer set search_path = public as $$$$
+      declare v_app uuid;
+      begin
+        if new.kind = 'criminal_record' and exists (select 1 from nurses where id = new.nurse_id and docs_status = 'approved') then
+          select id into v_app from applicants where nurse_id = new.nurse_id order by created_at desc limit 1;
+          if v_app is not null then perform hiring_event(v_app, 'hiring_criminal_uploaded'); end if;
+        end if;
+        return new;
+      end $$$$;
+      drop trigger if exists nurse_docs_late_criminal on nurse_documents;
+      create trigger nurse_docs_late_criminal after insert on nurse_documents for each row execute function late_criminal_record();
+
+      -- Every morning: remind 7 days and 1 day before the postponement ends; when it ends, new requests stop until it is uploaded.
+      -- Visits already confirmed stay. Only nurses whose record was postponed are touched.
+      create or replace function check_criminal_waivers()
+      returns int language plpgsql security definer set search_path = public as $$$$
+      declare r record; k int := 0; d date := (now() at time zone 'Africa/Cairo')::date;
+      begin
+        for r in
+          select n.id, n.criminal_waived_until as till, a.id as app
+          from nurses n left join lateral (select id from applicants where nurse_id = n.id order by created_at desc limit 1) a on true
+          where n.criminal_waived_until is not null and n.status in ('approved', 'onboarding') and n.docs_status = 'approved'
+            and n.criminal_waived_until <= d + 7
+            and not exists (select 1 from nurse_documents x where x.nurse_id = n.id and x.kind = 'criminal_record')
+        loop
+          if r.till < d then
+            update nurses set docs_status = 'rejected', docs_note = 'مدة تأجيل الفيش خلصت. ارفع الفيش والتشبيه وابعت ورقك للمراجعة عشان الطلبات ترجع توصلك.' where id = r.id;
+            if r.app is not null then perform hiring_event(r.app, 'hiring_criminal_expired'); end if;
+            k := k + 1;
+          elsif r.till in (d + 7, d + 1) and r.app is not null then
+            perform hiring_event(r.app, 'hiring_criminal_due');
+            k := k + 1;
+          end if;
+        end loop;
+        return k;
+      end $$$$;
+      select cron.unschedule(jobid) from cron.job where jobname = 'qareeb-criminal-waivers';
+      select cron.schedule('qareeb-criminal-waivers', '0 8 * * *', 'select public.check_criminal_waivers();');
+
+      -- ---------- step 5: activation, by itself once papers and contract are both done ----------
+      create or replace function activate_nurse() returns trigger language plpgsql security definer set search_path = public as $$$$
+      begin
+        if new.docs_status = 'approved' and new.contract_accepted_at is not null and new.status = 'onboarding' then
+          new.status := 'approved';
+        end if;
+        return new;
+      end $$$$;
+      drop trigger if exists nurses_activate on nurses;
+      create trigger nurses_activate before update of docs_status, contract_accepted_at on nurses for each row execute function activate_nurse();
+
+      create or replace function applicant_on_docs() returns trigger language plpgsql security definer set search_path = public as $$$$
+      declare v_app uuid;
+      begin
+        if new.docs_status = 'approved' and new.contract_accepted_at is not null and new.status = 'approved' then
+          update applicants set stage = 'accepted', activated_at = now() where nurse_id = new.id and stage = 'documents' returning id into v_app;
+          if v_app is not null then perform hiring_event(v_app, 'hiring_activated'); end if;
+        end if;
+        return new;
+      end $$$$;
+      drop trigger if exists nurses_applicant_accept on nurses;
+      create trigger nurses_applicant_accept after update of docs_status, contract_accepted_at, status on nurses for each row execute function applicant_on_docs();
+
+      -- ---------- reminders (same 10-minute job as the interviews) ----------
+      create or replace function remind_orientation()
+      returns int language plpgsql security definer set search_path = public as $$$$
+      declare r record; k int := 0;
+      begin
+        for r in
+          select a.id, case when s.starts_at <= now() + interval '2 hours' then 2 else 1 end as level
+          from applicants a join orientation_sessions s on s.id = a.orientation_id
+          where a.stage = 'orientation' and s.cancelled_at is null and s.starts_at > now()
+            and ((a.orientation_reminded < 1 and s.starts_at <= now() + interval '24 hours')
+              or (a.orientation_reminded < 2 and s.starts_at <= now() + interval '2 hours'))
+        loop
+          update applicants set orientation_reminded = r.level where id = r.id;
+          perform hiring_event(r.id, 'hiring_orientation_reminder');
+          k := k + 1;
+        end loop;
+        return k;
+      end $$$$;
+      select cron.unschedule(jobid) from cron.job where jobname = 'qareeb-orientation-reminders';
+      select cron.schedule('qareeb-orientation-reminders', '*/10 * * * *', 'select public.remind_orientation();');
+
+      -- the hiring board listens for changes, but the table was never published
+      do $$$$ begin
+        if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+           and not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'applicants') then
+          execute 'alter publication supabase_realtime add table applicants';
+        end if;
+      end $$$$;
+
+      -- ---------- grants ----------
+      revoke all on function orientation_slots(uuid), book_orientation(uuid, uuid) from public;
+      grant execute on function orientation_slots(uuid), book_orientation(uuid, uuid) to anon, authenticated, service_role;
+      revoke all on function cancel_orientation(uuid), decide_orientation(uuid, text, text) from public, anon;
+      grant execute on function cancel_orientation(uuid), decide_orientation(uuid, text, text) to authenticated, service_role;
+      revoke all on function remind_orientation(), check_criminal_waivers(), late_criminal_record(), activate_nurse(), applicant_on_docs() from public, anon, authenticated;
+  m_035:
+    content: |
+      -- The booking bot hands a conversation to the team: one row per hand-off, so a request for a person is
+      -- never lost even if the WhatsApp alert fails. Written by the server only; management can read and close them.
+      create table if not exists bot_handoffs (
+        id          bigserial primary key,
+        session_id  text not null,
+        channel     text not null check (channel in ('web', 'whatsapp')),
+        phone       text,
+        kind        text not null check (kind in ('human', 'emergency', 'complaint')),
+        reason      text,
+        alerted     boolean not null default false,       -- the WhatsApp alert reached n8n
+        created_at  timestamptz not null default now(),
+        closed_at   timestamptz
+      );
+      create index if not exists bot_handoffs_session on bot_handoffs (session_id, created_at desc);
+      create index if not exists bot_handoffs_open on bot_handoffs (created_at desc) where closed_at is null;
+      alter table bot_handoffs enable row level security;
+      drop policy if exists bot_handoffs_staff_read on bot_handoffs;
+      create policy bot_handoffs_staff_read on bot_handoffs for select using (is_staff());
+      drop policy if exists bot_handoffs_staff_close on bot_handoffs;
+      create policy bot_handoffs_staff_close on bot_handoffs for update using (is_staff()) with check (is_staff());
+      revoke all on bot_handoffs from anon, authenticated;
+      grant select on bot_handoffs to authenticated;
+      grant update (closed_at) on bot_handoffs to authenticated;
+      grant all on bot_handoffs to service_role;
+      grant usage, select on sequence bot_handoffs_id_seq to service_role;
+  m_040:
+    content: |
+      -- Management control room: one ordered to-do list, one search box, the customers file and the reports page.
+      -- Read-only functions. Nothing here changes a request, a price or a payment.
+
+      -- ---------- What needs management now, most urgent first ----------
+      -- level: 3 = someone is waiting at a door or in danger, 2 = a customer or nurse is waiting on us, 1 = today, not this minute
+      -- since = when the item started waiting. Event types are compared as text so new ones can be added by later migrations.
+      create or replace function admin_queue()
+      returns jsonb language plpgsql stable security definer set search_path = public as $$$$
+      declare res jsonb; today date := (now() at time zone 'Africa/Cairo')::date;
+      begin
+        if not is_staff() then raise exception 'Only management'; end if;
+        with req as (
+          select r.*, p.full_name as patient, c.full_name as customer, c.phone as customer_phone, s.name_ar as service,
+                 coalesce(r.deposit_due, 0) > coalesce(r.paid_amount, 0) and r.payment_status <> 'waived' as needs_deposit
+          from requests r
+          left join patients p on p.id = r.patient_id
+          left join customers c on c.id = r.customer_id
+          left join services s on s.id = r.service_id
+        ), stage as (
+          select id, case
+            when status in ('new', 'offered', 'nurse_accepted') and price_confirmed_at is null then 'price'
+            when status in ('new', 'offered') then 'nurse'
+            when status = 'nurse_accepted' and needs_deposit then 'deposit'
+            when status = 'nurse_accepted' then 'confirm'
+            when status = 'confirmed' then 'upcoming'
+            when status = 'in_progress' then 'active' end as key
+          from req where status not in ('completed', 'cancelled')
+        ), v as (
+          select v.*, n.full_name as nurse, n.phone as nurse_phone, r.code, r.patient, r.service
+          from visits v join req r on r.id = v.request_id left join nurses n on n.id = v.nurse_id
+          where r.status <> 'cancelled'
+        ), items as (
+          -- a nurse pressed the emergency button, or reported a problem or a delay, and the visit is still open
+          select distinct on (e.visit_id, e.type::text)
+                 case e.type::text when 'emergency' then 'emergency' when 'nurse_problem' then 'problem' else 'nurse_late' end as kind,
+                 case when e.type::text = 'nurse_late' then 2 else 3 end as level,
+                 v.request_id, v.code, v.patient as title, concat_ws(' · ', v.nurse, nullif(e.note, '')) as detail, v.nurse_phone as phone, e.at as since, null::uuid as ref
+          from visit_events e join v on v.id = e.visit_id
+          where e.type::text in ('emergency', 'nurse_problem', 'nurse_late') and e.at > now() - interval '24 hours'
+            and v.status not in ('completed', 'cancelled', 'no_show')
+          union all
+          select 'not_moving', 3, v.request_id, v.code, v.patient, v.nurse, v.nurse_phone, v.starts_at, v.id from v
+          where v.status in ('scheduled', 'confirmed') and v.nurse_id is not null
+            and v.starts_at between now() - interval '12 hours' and now() + make_interval(mins => setting_int('not_moving_alert_minutes', 30))
+          union all
+          select 'no_nurse_session', case when v.starts_at < now() + interval '24 hours' then 3 else 2 end, v.request_id, v.code, v.patient, v.service, null, v.starts_at, v.id from v
+          where v.status in ('scheduled', 'confirmed') and v.nurse_id is null and v.starts_at between now() - interval '12 hours' and now() + interval '3 days'
+            and not exists (select 1 from shift_claims sc where sc.visit_id = v.id and sc.status = 'pending')
+          union all
+          select 'claim', 2, v.request_id, v.code, v.patient, string_agg(n.full_name, '، ' order by sc.created_at), null, min(sc.created_at), v.id
+          from shift_claims sc join v on v.id = sc.visit_id join nurses n on n.id = sc.nurse_id
+          where sc.status = 'pending' and v.status in ('scheduled', 'confirmed') group by v.request_id, v.code, v.patient, v.id
+          union all
+          select 'payment', 2, r.id, r.code, r.customer, p.amount::text, r.customer_phone, p.created_at, p.id
+          from payments p join req r on r.id = p.request_id where p.status = 'pending'
+          union all
+          select 'confirm', case when r.scheduled_at < now() + interval '2 hours' then 3 else 2 end, r.id, r.code, r.patient,
+                 (select n.full_name from offers o join nurses n on n.id = o.nurse_id where o.request_id = r.id and o.status = 'accepted' limit 1), null,
+                 coalesce((select max(o.responded_at) from offers o where o.request_id = r.id and o.status = 'accepted'), r.updated_at), null
+          from req r join stage st on st.id = r.id and st.key = 'confirm'
+          union all
+          select 'price', case when r.urgent then 3 else 2 end, r.id, r.code, r.patient, r.service, r.customer_phone, r.created_at, null
+          from req r join stage st on st.id = r.id and st.key = 'price'
+          union all
+          select 'pick_nurse', case when r.urgent or r.scheduled_at < now() + interval '3 hours' then 3 else 2 end, r.id, r.code, r.patient, r.service, null,
+                 coalesce((select max(coalesce(o.responded_at, o.expires_at, o.sent_at)) from offers o where o.request_id = r.id), r.created_at), null
+          from req r where r.status = 'new' and r.price_confirmed_at is not null
+          union all
+          select 'no_reply', 2, r.id, r.code, r.patient, count(*)::text, null, min(o.sent_at), null
+          from req r join offers o on o.request_id = r.id and o.status = 'sent'
+          where r.status = 'offered' and r.price_confirmed_at is not null
+          group by r.id, r.code, r.patient having min(o.sent_at) < now() - make_interval(mins => setting_int('offer_whatsapp_after_minutes', 30))
+          union all
+          select 'deposit', 1, r.id, r.code, r.customer, (r.deposit_due - r.paid_amount)::text, r.customer_phone, r.price_confirmed_at, null
+          from req r join stage st on st.id = r.id and st.key = 'deposit'
+          where r.price_confirmed_at < now() - interval '2 hours'
+            and not exists (select 1 from payments p where p.request_id = r.id and p.status = 'pending')
+          union all
+          select 'refund', 2, r.id, r.code, r.customer, (r.refund_due - r.refunded_amount)::text, r.customer_phone, coalesce(r.cancelled_at, r.updated_at), null
+          from req r where coalesce(r.refund_due, 0) > coalesce(r.refunded_amount, 0)
+          union all
+          select 'balance', 1, r.id, r.code, r.customer, (r.total - r.paid_amount - r.refunded_amount)::text, r.customer_phone, r.updated_at, null
+          from req r where r.status = 'completed' and r.total > r.paid_amount + r.refunded_amount and r.payment_status <> 'waived'   -- money given back is not a debt
+          union all
+          select 'complaint', 2, vv.request_id, r.code, c.full_name, k.body, c.phone, k.created_at, k.id
+          from complaints k left join customers c on c.id = k.customer_id left join visits vv on vv.id = k.visit_id left join requests r on r.id = vv.request_id
+          where k.status <> 'closed'
+          union all
+          select 'docs', 2, null, null, n.full_name, null, n.phone, coalesce((select max(d.uploaded_at) from nurse_documents d where d.nurse_id = n.id), n.created_at), n.id
+          from nurses n where n.docs_status = 'pending' and n.status not in ('banned', 'removed')
+          union all
+          select case when a.interview_at < now() then 'interview_result' else 'interview' end, 1, null, null, a.full_name, null, a.phone, a.interview_at, a.id
+          from applicants a where a.stage = 'interview' and (a.interview_at at time zone 'Africa/Cairo')::date <= today
+        )
+        select jsonb_build_object(
+          'items', coalesce((select jsonb_agg(to_jsonb(i) order by i.level desc, i.since) from items i), '[]'),
+          'stages', coalesce((select jsonb_object_agg(key, n) from (select key, count(*) n from stage group by key) x), '{}'),
+          'today', coalesce((select jsonb_agg(jsonb_build_object('id', v.id, 'request_id', v.request_id, 'code', v.code, 'patient', v.patient, 'service', v.service,
+              'nurse', v.nurse, 'status', v.status, 'starts_at', v.starts_at) order by v.starts_at)
+            from v where (v.starts_at at time zone 'Africa/Cairo')::date = today and v.status <> 'cancelled'), '[]')
+        ) into res;
+        return res;
+      end $$$$;
+
+      -- ---------- Search from any page: code, name or phone ----------
+      create or replace function admin_search(p_q text)
+      returns jsonb language plpgsql stable security definer set search_path = public as $$$$
+      declare t text := trim(coalesce(p_q, '')); d text; k text; res jsonb;
+      begin
+        if not is_staff() then raise exception 'Only management'; end if;
+        t := translate(t, '٠١٢٣٤٥٦٧٨٩', '0123456789');
+        d := regexp_replace(t, '[^0-9]', '', 'g');
+        if d like '20%' and length(d) > 10 then d := substr(d, 2); end if;                -- +2010… is stored as 010…
+        if length(t) < 2 and d = '' then return '{"requests": [], "customers": [], "nurses": []}'; end if;
+        k := '%' || replace(replace(replace(t, '\', '\\'), '%', '\%'), '_', '\_') || '%';
+        select jsonb_build_object(
+          'requests', coalesce((select jsonb_agg(x) from (
+            select r.id, r.code, r.status, r.scheduled_at, p.full_name as patient, c.full_name as customer, s.name_ar as service
+            from requests r left join patients p on p.id = r.patient_id left join customers c on c.id = r.customer_id left join services s on s.id = r.service_id
+            where (d <> '' and r.code::text = d) or p.full_name ilike k or c.full_name ilike k or (length(d) >= 4 and c.phone like '%' || d || '%')
+            order by (d <> '' and r.code::text = d) desc, r.created_at desc limit 6) x), '[]'),
+          'customers', coalesce((select jsonb_agg(x) from (
+            select c.id, c.full_name, c.phone from customers c
+            where c.full_name ilike k or (length(d) >= 4 and c.phone like '%' || d || '%') order by c.created_at desc limit 5) x), '[]'),
+          'nurses', coalesce((select jsonb_agg(x) from (
+            select n.id, n.full_name, n.phone, n.status from nurses n
+            where n.status <> 'removed' and (n.full_name ilike k or (length(d) >= 4 and n.phone like '%' || d || '%')) order by n.full_name limit 5) x), '[]')
+        ) into res;
+        return res;
+      end $$$$;
+
+      -- ---------- Customers with their history in one line ----------
+      create or replace function admin_customers(p_q text default null, p_filter text default 'all', p_limit integer default 50, p_offset integer default 0)
+      returns jsonb language plpgsql stable security definer set search_path = public as $$$$
+      declare t text := translate(trim(coalesce(p_q, '')), '٠١٢٣٤٥٦٧٨٩', '0123456789'); d text; k text; res jsonb;
+      begin
+        if not is_staff() then raise exception 'Only management'; end if;
+        d := regexp_replace(t, '[^0-9]', '', 'g');
+        if d like '20%' and length(d) > 10 then d := substr(d, 2); end if;
+        k := '%' || replace(replace(replace(t, '\', '\\'), '%', '\%'), '_', '\_') || '%';
+        with base as (
+          select c.id, c.full_name, c.phone, c.source, c.created_at, pr.name as partner,
+            count(r.id) as requests, count(r.id) filter (where r.status = 'completed') as completed,
+            count(r.id) filter (where r.status not in ('completed', 'cancelled')) as open,
+            coalesce(sum(r.paid_amount), 0) as paid,                                   -- already net of refunds
+            coalesce(sum(r.total - r.paid_amount - r.refunded_amount) filter (where r.status = 'completed' and r.total > r.paid_amount + r.refunded_amount and r.payment_status <> 'waived'), 0) as owes,
+            max(r.created_at) as last_request,
+            (select count(*) from complaints q where q.customer_id = c.id and q.status <> 'closed') as complaints
+          from customers c left join requests r on r.customer_id = c.id left join partners pr on pr.id = c.partner_id
+          where t = '' or c.full_name ilike k or (length(d) >= 4 and c.phone like '%' || d || '%')
+          group by c.id, pr.name
+        ), f as (
+          select * from base where case p_filter when 'open' then open > 0 when 'repeat' then completed > 1 when 'owes' then owes > 0
+            when 'complaints' then complaints > 0 else true end
+        )
+        select jsonb_build_object('total', (select count(*) from f),
+          'rows', coalesce((select jsonb_agg(x) from (select * from f order by last_request desc nulls last, created_at desc
+            limit least(greatest(p_limit, 1), 200) offset greatest(p_offset, 0)) x), '[]')) into res;
+        return res;
+      end $$$$;
+
+      -- ---------- Reports for a period, with the period before it for comparison ----------
+      create or replace function admin_reports(p_from date, p_to date)
+      returns jsonb language plpgsql stable security definer set search_path = public as $$$$
+      declare res jsonb; days integer := p_to - p_from + 1;
+      begin
+        if not is_staff() then raise exception 'Only management'; end if;
+        if p_from is null or p_to is null or days < 1 or days > 400 then raise exception 'الفترة مش مظبوطة'; end if;
+        with r as (
+          select q.*, (q.created_at at time zone 'Africa/Cairo')::date as made, (q.scheduled_at at time zone 'Africa/Cairo')::date as due
+          from requests q where (q.created_at at time zone 'Africa/Cairo')::date between p_from - days and p_to
+             or (q.scheduled_at at time zone 'Africa/Cairo')::date between p_from - days and p_to
+        ), sums as (
+          select w.k,
+            count(*) filter (where made between w.a and w.b) as requests,
+            count(*) filter (where made between w.a and w.b and status = 'cancelled') as cancelled,
+            count(*) filter (where due between w.a and w.b and status = 'completed') as completed,
+            coalesce(sum(total) filter (where due between w.a and w.b and status = 'completed'), 0) as revenue,
+            coalesce(sum(nurse_amount) filter (where due between w.a and w.b and status = 'completed'), 0) as nurses,
+            coalesce(sum(partner_amount) filter (where due between w.a and w.b and status = 'completed'), 0) as partners,
+            coalesce(sum(company_amount) filter (where due between w.a and w.b and status = 'completed'), 0) as company
+          from (values ('now', p_from, p_to), ('before', p_from - days, p_from - 1)) w(k, a, b) left join r on true group by w.k
+        ), made as (select * from r where made between p_from and p_to)
+        select jsonb_build_object(
+          'now', (select to_jsonb(s) - 'k' from sums s where k = 'now'),
+          'before', (select to_jsonb(s) - 'k' from sums s where k = 'before'),
+          'days', (select jsonb_agg(jsonb_build_object('day', g::date,
+              'requests', (select count(*) from r where r.made = g::date),
+              'revenue', (select coalesce(sum(total), 0) from r where r.due = g::date and status = 'completed')) order by g)
+            from generate_series(p_from, p_to, interval '1 day') g),
+          'funnel', (select jsonb_build_object('requests', count(*), 'priced', count(*) filter (where price_confirmed_at is not null),
+              'accepted', count(*) filter (where exists (select 1 from offers o where o.request_id = made.id and o.status in ('accepted', 'confirmed'))),
+              'confirmed', count(*) filter (where exists (select 1 from offers o where o.request_id = made.id and o.status = 'confirmed')),
+              'completed', count(*) filter (where status = 'completed')) from made),
+          'sources', coalesce((select jsonb_agg(x order by n desc) from (select source::text as key, count(*) n, count(*) filter (where status = 'completed') as done from made group by 1) x), '[]'),
+          'services', coalesce((select jsonb_agg(x order by n desc) from (select s.name_ar as key, count(*) n, coalesce(sum(m.total) filter (where m.status = 'completed'), 0) as revenue
+              from made m join services s on s.id = m.service_id group by 1) x), '[]'),
+          'areas', coalesce((select jsonb_agg(x order by n desc) from (select coalesce(nullif(p.district, ''), z.name_ar, 'مش محددة') as key, count(*) n
+              from made m join patients p on p.id = m.patient_id left join zones z on z.id = p.zone_id group by 1 order by 2 desc limit 10) x), '[]'),
+          'cancel_reasons', coalesce((select jsonb_agg(x order by n desc) from (select coalesce(nullif(cancel_reason, ''), 'من غير سبب') as key, count(*) n
+              from made where status = 'cancelled' group by 1 order by 2 desc limit 6) x), '[]'),
+          'nurses', coalesce((select jsonb_agg(x order by visits desc, full_name) from (
+              select n.id, n.full_name,
+                (select count(*) from visits v where v.nurse_id = n.id and v.status = 'completed' and (v.starts_at at time zone 'Africa/Cairo')::date between p_from and p_to) as visits,
+                (select count(*) from visits v where v.nurse_id = n.id and v.late_minutes > 10 and (v.starts_at at time zone 'Africa/Cairo')::date between p_from and p_to) as late,
+                (select count(*) from offers o where o.nurse_id = n.id and (o.sent_at at time zone 'Africa/Cairo')::date between p_from and p_to) as offers,
+                (select count(*) from offers o where o.nurse_id = n.id and o.status in ('accepted', 'confirmed') and (o.sent_at at time zone 'Africa/Cairo')::date between p_from and p_to) as accepted,
+                (select round(avg(g.stars), 1) from ratings g join visits v on v.id = g.visit_id where v.nurse_id = n.id and (g.created_at at time zone 'Africa/Cairo')::date between p_from and p_to) as rating
+              from nurses n where n.status in ('approved', 'due_payment')) x), '[]')
+        ) into res;
+        return res;
+      end $$$$;
+
+      revoke all on function admin_queue(), admin_search(text), admin_customers(text, text, integer, integer), admin_reports(date, date) from public, anon;
+      grant execute on function admin_queue(), admin_search(text), admin_customers(text, text, integer, integer), admin_reports(date, date) to authenticated, service_role;
 networks:
   qareeb_internal:
     external: true

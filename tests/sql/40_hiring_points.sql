@@ -63,7 +63,11 @@ select t.eq((select body->>'event' from net.sent where url like '%qareeb-hiring'
 select t.anon();
 select t.throws($$select public_apply('هبة','01155554447','female','aide',null,null,0::smallint,'{}',array[1]::smallint[],'','')$$, 'بعد', 'المرفوض مايقدمش تاني قبل 3 شهور');
 select t.login('00000000-0000-0000-0000-00000000000d');
-select t.lives(format('select decide_applicant(%L, true, %L, 8::smallint)', :'aid', 'كويسة'), 'منة عدّت الإنترفيو');
+select t.lives(format('select decide_applicant(%L, true, %L, 80::smallint)', :'aid', 'كويسة'), 'منة عدّت الإنترفيو');
+select t.eq((select stage::text from applicants where id=:'aid'), 'orientation', 'منة دلوقتي في خطوة الأورينتيشن');
+select t.throws(format('select decide_applicant(%L, true, null, null)', :'aid'), 'عدّى خطوة الإنترفيو', 'القرار مايتاخدش مرتين');
+select t.throws(format('select link_applicant_nurse(%L, %L)', :'aid', '10000000-0000-0000-0000-000000000001'), 'الأورينتيشن', 'مفيش حساب قبل الأورينتيشن');
+select t.lives(format('select decide_orientation(%L, %L)', :'aid', 'pass'), 'منة عدّت الأورينتيشن');
 select t.eq((select stage::text from applicants where id=:'aid'), 'documents', 'منة دلوقتي في خطوة الورق');
 -- the account is made, then papers. Criminal record is required unless management waives it.
 insert into auth.users (id) values ('00000000-0000-0000-0000-0000000000c1');
@@ -95,8 +99,12 @@ select t.throws($$select set_my_avatar('00000000-0000-0000-0000-0000000000b1/me.
 select t.lives($$select set_my_avatar('00000000-0000-0000-0000-0000000000c1/me.jpg')$$, 'تحط صورتها');
 -- approving papers marks the applicant accepted
 reset role;
-update nurses set docs_status='approved', status='approved' where id='10000000-0000-0000-0000-0000000000c1';
-select t.eq((select stage::text from applicants where id=:'aid'), 'accepted', 'بعد قبول الورق: المتقدمة "اتقبلت"');
+select t.login('00000000-0000-0000-0000-00000000000d');
+select t.eq((select status::text from nurses where id='10000000-0000-0000-0000-0000000000c1'), 'onboarding', 'قبل قبول الورق: الحساب لسه مش متفعل');
+select t.lives($$select review_nurse_docs('10000000-0000-0000-0000-0000000000c1', true)$$, 'الإدارة قبلت الورق (الفيش متأجل)');
+select t.eq((select stage::text from applicants where id=:'aid'), 'accepted', 'الورق اتقبل والعقد متوافق عليه: المتقدمة اتفعلت');
+select t.eq((select status::text from nurses where id='10000000-0000-0000-0000-0000000000c1'), 'approved', 'الحساب اتفعل لوحده');
+select t.anon();
 -- applicants list is management only
 set role anon;
 select t.eq((select count(*)::int from applicants), 0, 'زائر مايشوفش المتقدمين');

@@ -1,5 +1,6 @@
 import NurseHome from "@/components/nurse/NurseHome";
+import NurseJourney from "@/components/nurse/NurseJourney";
 
 export default function Page() {
-  return <NurseHome />;
+  return <NurseJourney><NurseHome /></NurseJourney>;
 }

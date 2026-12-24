@@ -9,7 +9,7 @@
   "background_color": "#F6F8F7",
   "start_url": "/admin/requests?source=app",
   "scope": "/admin",
-  "theme_color": "#1E293B",
+  "theme_color": "#0A3A32",
   "icons": [
     {
       "src": "/icons/admin-any-192.png",
