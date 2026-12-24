@@ -19,7 +19,7 @@ type Zone = { id: number; name_ar: string };
 type Creds = { name: string; phone: string; password: string };
 
 const STATUS: Record<string, string> = {
-  onboarding: "لسه مااتفعلش", approved: "شغال", due_payment: "عليه مستحقات", banned: "موقوف", removed: "مشال",
+  onboarding: "لسه ماتفعلش", approved: "شغال", due_payment: "عليه مستحقات", banned: "موقوف", removed: "مشال",
 };
 
 const DOCS: Record<string, string> = { missing: "ورقه لسه مترفعش", pending: "ورقه مستني مراجعة", approved: "ورقه متراجع", rejected: "ورقه مرفوض" };
@@ -28,7 +28,7 @@ const FILTERS: { key: string; label: string; test: (n: Nurse) => boolean }[] = [
   { key: "all", label: "الكل", test: (n) => n.status !== "removed" },
   { key: "ready", label: "جاهزين للشغل", test: (n) => n.status === "approved" && n.docs_status === "approved" },
   { key: "docs", label: "ورقهم مستني مراجعة", test: (n) => n.docs_status === "pending" && !["banned", "removed"].includes(n.status) },
-  { key: "onboarding", label: "لسه مااتفعلوش", test: (n) => n.status === "onboarding" },
+  { key: "onboarding", label: "لسه ماتفعلوش", test: (n) => n.status === "onboarding" },
   { key: "stopped", label: "موقوفين", test: (n) => ["banned", "due_payment", "removed"].includes(n.status) },
 ];
 

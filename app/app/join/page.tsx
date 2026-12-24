@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import ApplyForm from "@/components/customer/ApplyForm";
 import ChatWidget from "@/components/customer/ChatWidget";
+import { STEPS } from "@/lib/hiring";
 import { SITE_URL } from "@/lib/site";
 
 export const metadata = {
@@ -30,12 +31,11 @@ export default function JoinPage() {
       </header>
       <div className="m-body">
         <div className="m-card">
-          <b>إزاي بيمشي التقديم؟</b>
-          <ol className="small" style={{ margin: "8px 0 0", paddingInlineStart: 18, lineHeight: 1.9 }}>
-            <li>تملا البيانات دي (دقيقتين).</li>
-            <li>لو مناسب، تختار على طول ميعاد إنترفيو أونلاين على جوجل ميت.</li>
-            <li>بعد الإنترفيو بتنزل التطبيق، وترفع ورقك، وتوافق على العقد، وتبدأ تستقبل طلبات.</li>
+          <b>من التقديم لأول طلب في 5 خطوات</b>
+          <ol className="ob-mini">
+            {STEPS.map((x, i) => <li key={x.title}><span className="ob-dot">{i + 1}</span><div><b>{x.title}</b><div className="small muted">{x.what}</div></div></li>)}
           </ol>
+          <div className="small muted">بعد التقديم بيبقى معاك لينك خاص بيك، بتشوف منه وصلت لفين والمطلوب منك.</div>
         </div>
         <Suspense><ApplyForm /></Suspense>
       </div>

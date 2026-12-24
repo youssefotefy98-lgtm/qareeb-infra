@@ -8,6 +8,10 @@ const wa = (phone) => { let d = String(phone || '').replace(/[^0-9]/g, ''); if (
 const site = String(cfg.siteUrl || 'https://qareeb-admin.youssefotefy.cloud').replace(/\/$/, '');
 const link = site + '/join/' + a.token;
 const first = String(a.name || '').split(' ')[0];
+const o = e.orientation || {};
+const aide = a.category === 'aide';
+const oWhere = o.mode === 'in_person' ? 'المكان: ' + o.place : 'أونلاين، لينك الدخول: ' + o.place;
+const app = site + '/nurse';
 const cats = { technician: 'ممرض', specialist: 'أخصائي تمريض', aide: 'مساعد تمريض' };
 const out = [];
 const send = (to, number, text) => { if (number) out.push({ json: { instance: cfg.evolutionInstance, to, number, text, event: e.event } }); };
@@ -43,10 +47,46 @@ switch (e.event) {
     team('⏰ فاضل ساعة على إنترفيو ' + a.name + ' (' + (i.label || '') + ')\n' + (a.meet_link ? a.meet_link + '\n' : '') + card());
     break;
   case 'hiring_rejected':
-    applicant('أهلاً ' + first + '، شكراً على وقتك في الإنترفيو 💚\nللأسف مش هنكمل في التقديم ده' + (e.note ? ': ' + e.note : '') + '.\nتقدر تقدّم تاني بعد 3 شهور، وبنتمنالك كل التوفيق.\n— قريب');
+    applicant('أهلاً ' + first + '، شكراً على وقتك معانا 💚\nللأسف مش هنكمل في التقديم ده' + (e.note ? ': ' + e.note : '') + '.\nتقدر تقدّم تاني بعد 3 شهور، وبنتمنالك كل التوفيق.\n— قريب');
+    break;
+  case 'hiring_interview_passed':
+    applicant('مبروك يا ' + first + ' 🎉 عدّيت الإنترفيو.\n\nالخطوة الجاية: الأورينتيشن. اختار الميعاد اللي يناسبك من هنا:\n' + link + '\n\nوابدأ من دلوقتي تجهّز ورقك عشان مايأخركش: '
+      + (a.has_criminal_record ? 'الفيش والتشبيه' : 'طلّع فيش وتشبيه (بياخد كام يوم)') + '، والبطاقة' + (aide ? '' : '، وكارنيه النقابة، وترخيص المزاولة') + '. هترفعهم بعد الأورينتيشن.\n— قريب');
+    break;
+  case 'hiring_orientation_booked':
+    applicant('✅ الأورينتيشن اتحجز يا ' + first + '\nالميعاد: ' + (o.label || '-') + ' (بتوقيت مصر)\n' + oWhere + '\n\nهيوصلك تذكير قبلها. لو محتاج تغيّر الميعاد: ' + link + '\n— قريب');
+    break;
+  case 'hiring_orientation_reminder':
+    applicant('⏰ تذكير بالأورينتيشن يا ' + first + '\nالميعاد: ' + (o.label || '-') + '\n' + oWhere + '\n— قريب');
+    break;
+  case 'hiring_orientation_cancelled':
+    applicant('أهلاً ' + first + '، معلش اضطرينا نلغي أورينتيشن ' + (o.label || '') + '.\nاختار ميعاد تاني يناسبك من هنا:\n' + link + '\n— قريب');
+    break;
+  case 'hiring_orientation_absent':
+    applicant('أهلاً ' + first + '، ماقدرناش نشوفك في الأورينتيشن.\nلو لسه حابب تكمل معانا، اختار ميعاد تاني من هنا:\n' + link + '\n— قريب');
+    break;
+  case 'hiring_orientation_repeat':
+    applicant('أهلاً ' + first + ' 👋 شكراً إنك حضرت الأورينتيشن.\nمحتاجين تحضره مرة تانية قبل ما نكمل' + (e.note ? '، وركّز على: ' + e.note : '') + '.\nاختار ميعاد من هنا:\n' + link + '\n— قريب');
     break;
   case 'hiring_hired':
-    applicant('مبروك يا ' + first + ' 🎉 عدّيت الإنترفيو وبقيت من فريق قريب.\nاتعملك حساب على التطبيق، وبيانات الدخول هتوصلك في رسالة من الإدارة.\nأول ما تدخل: ارفع ورقك من "حسابي"، ووافق على عقد العمل الحر، وحط صورتك.\n— قريب');
+    applicant('مبروك يا ' + first + ' 🎉 عدّيت الأورينتيشن.\nاتعملك حساب على التطبيق، وبيانات الدخول هتوصلك في رسالة من الإدارة.\n\nفاضل عليك حاجتين من التطبيق:\n1. ترفع ورقك والفيش وتدوس "ابعت للمراجعة"\n2. توافق على عقد العمل الحر\n\nأول ما نراجع الورق حسابك بيتفعل وتبدأ توصلك الطلبات.\n— قريب');
+    break;
+  case 'hiring_docs_rejected':
+    applicant('أهلاً ' + first + '، راجعنا ورقك وفيه حاجة محتاجة تتعدل' + (e.note ? ': ' + e.note : '') + '.\nعدّلها من التطبيق وابعته للمراجعة تاني: ' + app + '\n— قريب');
+    break;
+  case 'hiring_activated':
+    applicant('🎉 حسابك اتفعل يا ' + first + '، أهلاً بيك في فريق قريب 💚\nسجّل الأيام اللي تقدر تشتغلها وشغّل الإشعارات من التطبيق، وأول ما ييجي طلب مناسب هيوصلك: ' + app + '\n— قريب');
+    team('✅ مقدم خدمة جديد اتفعل\n' + card() + (a.criminal_waived_until ? '\nالفيش متأجل لحد ' + a.criminal_waived_until : ''));
+    break;
+  case 'hiring_criminal_due':
+    applicant('⏰ تذكير يا ' + first + ': لازم ترفع الفيش والتشبيه من التطبيق قبل ' + (a.criminal_waived_until || 'نهاية المدة') + '، عشان الطلبات ماتقفش.\n' + app + '\n— قريب');
+    break;
+  case 'hiring_criminal_expired':
+    applicant('أهلاً ' + first + '، مدة تأجيل الفيش خلصت، فالطلبات الجديدة وقفت مؤقتاً.\nارفع الفيش من التطبيق وابعت ورقك للمراجعة، وأول ما نراجعه الطلبات ترجع توصلك: ' + app + '\n— قريب');
+    team('⚠️ ' + a.name + ' ماسلّمش الفيش والمدة خلصت، فالطلبات الجديدة وقفت عنه.\nموبايل: ' + (a.phone || '-') + '\nلو محتاج وقت زيادة أجّله من ' + site + '/admin/hiring');
+    break;
+  case 'hiring_criminal_uploaded':
+    team('📄 ' + a.name + ' رفع الفيش اللي كان متأجل. راجعه من ' + site + '/admin/hiring');
     break;
 }
 return out;

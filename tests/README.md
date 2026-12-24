@@ -15,6 +15,7 @@ that touches `supabase/` or `tests/` (`.github/workflows/tests.yml`).
 | 20_packages_refunds | package prices and discounts, sessions, top-up reminder, every refund rule |
 | 30_roster_swaps | swap one session / from a date, busy check, open shifts, claims, renewal |
 | 40_hiring_points | apply, screen, interview slots, booking clash, rebook, reminder, decision, papers, contract, leaderboard |
+| 45_onboarding_steps | orientation sessions, seats, reminders, results, papers, postponed criminal record, activation |
 | 50_privacy_access | what a visitor, a nurse and management can read or change |
 | 80_admin_control_room | the to-do list at every stage, search, customers and reports, and that only management can read them |
 | n8n/messages.test.mjs | no empty texts, no "undefined/null", valid WhatsApp numbers, no leaked address or phone |
