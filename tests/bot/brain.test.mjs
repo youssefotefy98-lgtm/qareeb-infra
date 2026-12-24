@@ -27,6 +27,8 @@ ok(c("كلمنا على 01012345678.") === "", "invented phone kept");
 
 ok(B.dropQuestions("ألف سلامة عليه. تحب نكمل الحجز؟") === "ألف سلامة عليه.", "trailing question kept");
 ok(B.dropQuestions("تمام، سجلت العنوان.") === "تمام، سجلت العنوان.", "statement was dropped");
+ok(B.dropQuestions("الكورس أوفر في الجلسة. اكتب العنوان بالتفصيل: الشارع ورقم العمارة، عشان نكمل الحجز.") === "الكورس أوفر في الجلسة.", "repeated request kept: " + B.dropQuestions("الكورس أوفر في الجلسة. اكتب العنوان بالتفصيل: الشارع ورقم العمارة، عشان نكمل الحجز."));
+ok(B.dropQuestions("لو محتاج حاجة معينة، قولي وأنا أوضحلك.") === "لو محتاج حاجة معينة، قولي وأنا أوضحلك.", "offer dropped");
 ok(B.dropQuestions("محتاجينه 12 ولا 24 ساعة؟") === "", "lone question kept");
 
 ok(B.parseBrain("كلام") === null, "text accepted as JSON");

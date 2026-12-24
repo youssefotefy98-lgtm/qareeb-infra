@@ -142,8 +142,8 @@ export function cleanReply(s: string): string {
     .join("").trim()).filter(Boolean).join("\n").replace(/\*\*/g, "").slice(0, 600).trim();
 }
 
-/** Drops questions from the end of a reply: the system asks its own question right after it */
-export const dropQuestions = (s: string) => s.replace(/(^|[.!؟?،\n])[^.!؟?\n]*[؟?]\s*$/, "$1").replace(/،$/, "").trim();
+/** Drops questions from the end of a reply, and requests for a booking detail: the system asks its own question right after it */
+export const dropQuestions = (s: string) => s.replace(/(^|[.!؟?\n]\s*)(من فضلك |لو سمحت |ممكن )?(اكتب|اكتبلي|ابعت|ابعتلي|قولي|قوللي|اختار)\s[^.!؟?\n]*(العنوان|عنوان|الحي|المنطقة|المحافظة|اليوم|الميعاد|الساعة|الاسم|اسم|السن|الموبايل|رقم)[^.!؟?\n]*[.!؟?]?/g, "$1").replace(/(^|[.!؟?،\n])[^.!؟?\n]*[؟?]\s*$/, "$1").replace(/،$/, "").trim();
 
 const ACTIONS: BrainAction[] = ["none", "confirm", "human", "complaint", "emergency", "status", "cancel", "restart"];
 /** Reads the model's JSON; null when it is not usable (the caller falls back to the fixed questions) */
