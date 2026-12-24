@@ -162,7 +162,7 @@ with sync_playwright() as p:
             pg.wait_for_timeout(2500); shot(pg, "8-applicant-booked")
             assert q(f"select stage from applicants where full_name='سلمى اختبار {STAMP}'") == "interview"
             adm.goto(BASE + "/admin/hiring", wait_until="networkidle")
-            adm.get_by_role("tab", name=re.compile("إنترفيو")).click()
+            adm.locator(".hr-step", has_text="الإنترفيو").click()
             expect(adm.get_by_text(f"سلمى اختبار {STAMP}")).to_be_visible()
         step("متقدمة تقدّم من صفحة التوظيف وتحجز ميعاد، والإدارة شايفاها", hire)
     except Exception:

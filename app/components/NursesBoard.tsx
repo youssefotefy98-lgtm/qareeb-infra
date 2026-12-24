@@ -14,7 +14,7 @@ type Zone = { id: number; name_ar: string };
 type Creds = { name: string; phone: string; password: string };
 
 const STATUS: Record<string, string> = {
-  onboarding: "تحت التجربة", approved: "شغال", due_payment: "عليه مستحقات", banned: "موقوف", removed: "مشال",
+  onboarding: "لسه ماتفعلش", approved: "شغال", due_payment: "عليه مستحقات", banned: "موقوف", removed: "مشال",
 };
 
 export default function NursesBoard() {

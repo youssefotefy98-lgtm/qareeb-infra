@@ -37,7 +37,7 @@ export default function ApplyForm() {
     setBusy(false);
     if (error) { setError(errorText(error)); return; }
     const r = data as { token: string; stage: string; note?: string };
-    if (["screening", "interview", "documents", "accepted"].includes(r.stage)) router.push(`/join/${r.token}`);
+    if (["screening", "interview", "orientation", "documents", "accepted"].includes(r.stage)) router.push(`/join/${r.token}`);
     else setDone(r.note || "");
   }
 
