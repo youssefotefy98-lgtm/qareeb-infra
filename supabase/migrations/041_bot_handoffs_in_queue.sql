@@ -138,5 +138,5 @@ do $$ begin
   end if;
 end $$;
 
--- the row left by the live check of the bot on 24 December
-update bot_handoffs set closed_at = now() where phone = '01000000000' and closed_at is null;
+-- the rows left by the live checks of the bot on 24 December
+update bot_handoffs set closed_at = now() where (phone = '01000000000' or reason like 'تجربة من فريق قريب%') and closed_at is null;

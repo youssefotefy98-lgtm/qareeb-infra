@@ -141,7 +141,8 @@ export default function RequestsBoard() {
         </div>
       )}
 
-      {selected && <RequestDetail key={selected.id} r={selected} onClose={() => show(null)} onChanged={() => { load(); if (!inList) loadLinked(); }} />}
+      {selected && <RequestDetail key={selected.id} r={selected} onClose={() => show(null)} onChanged={() => { load(); if (!inList) loadLinked(); }}
+        onDeleted={() => { setRows((x) => x.filter((r) => r.id !== selected.id)); setLinked(null); show(null); load(); }} />}
       {showNew && <NewRequestModal onClose={() => { setShowNew(false); if (params.get("new")) show(null); }} onCreated={(id) => { setShowNew(false); setView("open"); show(id); load(); }} />}
     </>
   );
