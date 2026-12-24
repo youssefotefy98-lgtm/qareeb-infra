@@ -125,11 +125,12 @@ export default function NurseVisits() {
       {reportFor && (
         <VisitReport visitId={reportFor.visit_id} isShift={reportFor.service_kind !== "quick"}
           onCancel={() => setReportFor(null)}
-          onDone={() => { setMsg({ id: reportFor.visit_id, kind: "success", text: "شكراً! التقرير اتحفظ والزيارة اتقفلت." }); setReportFor(null); load(); }} />
+          onDone={() => { setMsg({ id: reportFor.visit_id, kind: "success", text: "شكراً! التقرير اتحفظ، والزيارة اتقفلت ومبلغك اتسجل." }); setReportFor(null); load(); }} />
       )}
       <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden
         onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadDoorPhoto(f); e.target.value = ""; }} />
       <div className="m-body">
+        {msg && msg.id !== focus?.visit_id && <div className={"alert alert-" + msg.kind}>{msg.text}</div>}
         {loading && <div className="m-card empty">بيحمّل...</div>}
         {!loading && active.length === 0 && <div className="m-card empty">مفيش زيارات مؤكدة دلوقتي.</div>}
         {focus && (

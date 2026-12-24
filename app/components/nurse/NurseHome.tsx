@@ -53,13 +53,13 @@ export default function NurseHome() {
   const female = summary?.gender === "female";
   const g = (f: string, m: string) => (female ? f : m);
 
-  async function respond(o: Offer, available: boolean) {
+  async function respond(o: Offer, available: boolean, reason?: string) {
     setBusy(o.offer_id); setMsg(null);
-    const { error } = await supabase.rpc("respond_offer", { p_offer: o.offer_id, p_available: available });
+    const { error } = await supabase.rpc("respond_offer", { p_offer: o.offer_id, p_available: available, p_reason: reason ?? null });
     setBusy(null);
     if (error) setMsg({ kind: "danger", text: /no longer open/i.test(error.message) ? "الطلب ده اتقفل أو راح لحد تاني" : errorText(error) });
     else {
-      setMsg({ kind: "success", text: available ? "تمام، اتسجلت موافقتك." : "تمام، شكراً إنك رديت." });
+      setMsg({ kind: "success", text: available ? "تمام، اتسجلت موافقتك." : reason === "day" ? `تمام، شيلنا ${dayText(o.scheduled_at)} من إتاحتك.` : "تمام، شكراً إنك رديت." });
       load();
     }
   }
@@ -100,7 +100,7 @@ export default function NurseHome() {
         )}
 
         {open.length > 0 && <h2 className="m-title">{open.length === 1 ? "طلب جديد ليك" : `${open.length} طلبات جديدة ليك`}</h2>}
-        {open.map((o) => <OfferCard key={o.offer_id} o={o} female={female} busy={busy === o.offer_id} onReply={(yes) => respond(o, yes)} />)}
+        {open.map((o) => <OfferCard key={o.offer_id} o={o} female={female} busy={busy === o.offer_id} onReply={(yes, why) => respond(o, yes, why)} />)}
 
         {waiting.length > 0 && <h2 className="m-title">{g("وافقتي", "وافقت")} عليها، ومستنية التأكيد</h2>}
         {waiting.map((o) => <WaitingCard key={o.offer_id} o={o} female={female} />)}

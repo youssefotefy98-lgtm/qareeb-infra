@@ -55,3 +55,7 @@
 .j-nurse .av { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; background: var(--brand-tint); color: var(--brand-deep); display: grid; place-items: center; font-size: 22px; font-weight: 700; flex-shrink: 0; }
 .j-todo { border-color: var(--accent); border-width: 2px; }
 .j-more summary { cursor: pointer; font-weight: 700; }
+.j-past { display: grid; gap: 8px; margin-top: 12px; }
+.j-past .alert { margin: 0; }
+.j-more .item { padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+.j-more .item:last-child { border-bottom: 0; padding-bottom: 0; }
