@@ -1,5 +1,5 @@
 /** Shared wording and helpers for the management screens */
-import { dateTime, money, timeOnly } from "@/lib/format";
+import { dateTime, money, timeOnly, waLink } from "@/lib/format";
 
 export type QueueItem = {
   kind: string; level: 1 | 2 | 3; request_id: string | null; code: number | null; title: string | null;
@@ -19,6 +19,8 @@ export const STAGES: { key: StageKey; label: string; hint: string }[] = [
   { key: "active", label: "شغال دلوقتي", hint: "في الطريق أو عند المريض" },
 ];
 
+const chatText = (i: QueueItem) => [i.phone || "ماسابش رقمه", i.detail && `"${i.detail}"`].filter(Boolean).join(" · ");
+
 /** What each to-do means, and the word on its button */
 export const QUEUE_KIND: Record<string, { label: string; action: string; detail?: (i: QueueItem) => string }> = {
   emergency: { label: "طوارئ من الممرض", action: "افتح الطلب" },
@@ -35,13 +37,19 @@ export const QUEUE_KIND: Record<string, { label: string; action: string; detail?
   deposit: { label: "العميل لسه مادفعش العربون", action: "فكّره", detail: (i) => money(i.detail) },
   refund: { label: "فلوس لازم ترجع للعميل", action: "سجّل الاسترداد", detail: (i) => money(i.detail) },
   balance: { label: "باقي فلوس بعد الزيارة", action: "حصّل", detail: (i) => money(i.detail) },
+  bot_emergency: { label: "طوارئ من الشات", action: "كلّمه واتساب", detail: chatText },
+  bot_complaint: { label: "شكوى من الشات", action: "كلّمه واتساب", detail: chatText },
+  bot_human: { label: "عايز يكلم حد من الفريق", action: "كلّمه واتساب", detail: chatText },
   complaint: { label: "شكوى مفتوحة", action: "افتح الطلب" },
   docs: { label: "ورق ممرض مستني مراجعة", action: "راجع الورق" },
   interview: { label: "إنترفيو النهارده", action: "التفاصيل" },
   interview_result: { label: "سجّل نتيجة الإنترفيو", action: "سجّلها" },
 };
 
+export const fromChat = (i: QueueItem) => i.kind.startsWith("bot_");
+
 export function queueHref(i: QueueItem) {
+  if (fromChat(i)) return waLink(i.phone, "أهلاً بيك 👋 معاك فريق قريب، وصلنا إنك محتاج تكلمنا. نقدر نساعدك في إيه؟") || "";
   if (i.request_id) return `/admin/requests?r=${i.request_id}`;
   if (i.kind === "docs") return `/admin/nurses?docs=${i.ref}`;
   if (i.kind.startsWith("interview")) return "/admin/hiring";

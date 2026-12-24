@@ -20,6 +20,8 @@ that touches `supabase/` or `tests/` (`.github/workflows/tests.yml`).
 | 80_order_journey | next nurses asked automatically, reply windows, what the nurse sees, arrival time, late, problem, door code |
 | 81_provider_extras | decline reasons, the last visits of a patient (only for the nurse holding the next one), earnings visit by visit |
 | 80_admin_control_room | the to-do list at every stage, search, customers and reports, and that only management can read them |
+| 81_bot_handoffs_queue | who asked the bot for a person: one line per chat, number, closing, who may see it |
+| 82_delete_request | the owner deletes a request: who may, what blocks it, and that nothing is left behind |
 | n8n/messages.test.mjs | no empty texts, no "undefined/null", valid WhatsApp numbers, no leaked address or phone |
 
 `tests/n8n/wf01.js`, `wf02.js`, `wf05.js` are copies of the code nodes in n8n. After changing a message in n8n,

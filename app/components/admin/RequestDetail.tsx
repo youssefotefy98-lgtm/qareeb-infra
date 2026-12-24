@@ -8,6 +8,7 @@ import { SITE_URL } from "@/lib/site";
 import PaymentPanel, { depositMissing } from "@/components/PaymentPanel";
 import CancelModal from "@/components/CancelModal";
 import SessionPanel, { type Session } from "@/components/SessionPanel";
+import DeleteRequestModal from "./DeleteRequestModal";
 import Icon from "./icons";
 import { useQueue } from "./QueueContext";
 import { latestOffer, moneyPending, openOffers, refundOwed, stageOf, type Req, type Suggestion } from "./request-data";
@@ -17,7 +18,7 @@ type Event = { id: number; type: string; at: string; note: string | null; profil
 const TABS: { key: Tab; label: string }[] = [{ key: "info", label: "الحالة" }, { key: "nurse", label: "الممرض" }, { key: "money", label: "الفلوس" }, { key: "log", label: "السجل" }];
 
 /** One request in a side drawer: where it is, the one next step on top, then the details by subject */
-export default function RequestDetail({ r, onClose, onChanged: changed }: { r: Req; onClose: () => void; onChanged: () => void }) {
+export default function RequestDetail({ r, onClose, onChanged: changed, onDeleted }: { r: Req; onClose: () => void; onChanged: () => void; onDeleted: () => void }) {
   const supabase = supabaseBrowser();
   const { reload } = useQueue();
   const stage = stageOf(r);
@@ -33,6 +34,8 @@ export default function RequestDetail({ r, onClose, onChanged: changed }: { r: R
   const [finalPrice, setFinalPrice] = useState(String(Math.round(Number(r.total || 0))));
   const [priceNote, setPriceNote] = useState(r.price_note || "");
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [owner, setOwner] = useState(false);
   const [sessionOpen, setSessionOpen] = useState<Session | null>(null);
   const [events, setEvents] = useState<Event[] | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -51,11 +54,12 @@ export default function RequestDetail({ r, onClose, onChanged: changed }: { r: R
 
   // close with Escape, unless a window on top of the drawer is open
   useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !cancelOpen && !sessionOpen && !document.querySelector(".a-search")) onClose(); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !cancelOpen && !deleteOpen && !sessionOpen && !document.querySelector(".a-search")) onClose(); };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [onClose, cancelOpen, sessionOpen]);
+  }, [onClose, cancelOpen, deleteOpen, sessionOpen]);
   useEffect(() => { box.current?.focus(); }, []);
+  useEffect(() => { supabase.rpc("is_owner").then(({ data }: { data: boolean | null }) => setOwner(!!data)); }, [supabase]);
 
   useEffect(() => {
     if (!canOffer) return;
@@ -178,9 +182,12 @@ export default function RequestDetail({ r, onClose, onChanged: changed }: { r: R
                 <a className="btn btn-sm" href={waLink(r.customers?.phone) || "#"} target="_blank" rel="noreferrer"><Icon name="chat" size={15} />واتساب</a>
               </div>
               <a className="small" href={`/t/${r.track_token}`} target="_blank" rel="noreferrer">شوف صفحة المتابعة زي ما العميل شايفها</a>
-              {!["completed", "cancelled"].includes(r.status) && (
-                <button className="btn btn-danger btn-sm a-cancel" disabled={busy} onClick={() => setCancelOpen(true)}>{Number(r.sessions) > 1 && r.status === "in_progress" ? "إيقاف الباقة" : "إلغاء الطلب"}</button>
-              )}
+              <div className="row a-cancel">
+                {!["completed", "cancelled"].includes(r.status) && (
+                  <button className="btn btn-danger btn-sm" disabled={busy} onClick={() => setCancelOpen(true)}>{Number(r.sessions) > 1 && r.status === "in_progress" ? "إيقاف الباقة" : "إلغاء الطلب"}</button>
+                )}
+                {owner && <button className="btn btn-sm" disabled={busy} onClick={() => setDeleteOpen(true)}>مسح الطلب نهائي</button>}
+              </div>
             </>
           )}
 
@@ -296,6 +303,7 @@ export default function RequestDetail({ r, onClose, onChanged: changed }: { r: R
       </aside>
       <div onClick={(e) => e.stopPropagation()}>
         {sessionOpen && <SessionPanel s={visits.find((v) => v.id === sessionOpen.id) || sessionOpen} title={`${p?.full_name} · #${r.code}`} sessions={Number(r.sessions)} onClose={() => setSessionOpen(null)} onDone={onChanged} />}
+        {deleteOpen && <DeleteRequestModal requestId={r.id} code={r.code} onClose={() => setDeleteOpen(false)} onDone={() => { reload(); onDeleted(); }} />}
         {cancelOpen && <CancelModal requestId={r.id} code={r.code} onClose={() => setCancelOpen(false)} onDone={(m) => { setCancelOpen(false); setMsg({ kind: "success", text: m }); onChanged(); }} />}
       </div>
     </div>

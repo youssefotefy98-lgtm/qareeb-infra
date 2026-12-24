@@ -16,6 +16,8 @@ const PAGES: Record<string, string> = {
 };
 const STATUS: Record<string, string> = { new: "جديد", offered: "اتبعت لممرض", nurse_accepted: "الممرض وافق", confirmed: "اتأكد", in_progress: "شغال", completed: "خلص", cancelled: "اتلغى",
   sent: "اتبعت", accepted: "قال متاح", declined: "اعتذر", expired: "انتهى", withdrawn: "اتسحب", approved: "اتقبل", onboarding: "لسه ماتفعلش", rejected: "اترفض", pending: "بيتراجع", paid: "اتقبض", open: "مفتوح", closed: "اتقفل" };
+const DELETED: Record<string, string> = { requests: "طلب", offers: "عرض لممرض", visits: "زيارة", payments: "دفعة", invoices: "فاتورة", payouts: "مستحقات ممرض", complaints: "شكوى",
+  customers: "ملف عميل", patients: "ملف مريض", shift_claims: "طلب ممرض ياخد زيارة", services: "خدمة", price_rules: "قاعدة سعر", promo_codes: "كود خصم", partners: "شريك", availability: "إتاحة ممرض", nurses: "ممرض" };
 const st = (v: unknown) => STATUS[String(v)] || String(v);
 
 /** Turns a raw database change into one plain sentence */
@@ -25,6 +27,7 @@ function describe(e: Entry): string {
   const d = (e.details || {}) as Diff & Record<string, unknown>;
   const ch = (k: string) => (d[k] && typeof d[k] === "object" && "to" in (d[k] as object) ? (d[k] as { to: unknown }).to : undefined);
   const [table, op] = e.action.split(".");
+  if (op === "delete") return `مسح ${DELETED[table] || table}${table === "requests" && d.code ? ` #${d.code}` : d.full_name ? ` ${d.full_name}` : ""} نهائي`;
   switch (table) {
     case "team": return { add: `ضاف ${d.full_name} للإدارة`, reset_password: `عمل باسورد جديد لـ ${d.full_name}`, disable: `وقّف حساب ${d.full_name}`, enable: `رجّع حساب ${d.full_name}` }[op] || e.action;
     case "offers":

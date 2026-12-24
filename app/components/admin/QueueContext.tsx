@@ -27,7 +27,7 @@ export function QueueProvider({ children }: { children: React.ReactNode }) {
     // one step often touches several tables, so a burst of changes becomes one refresh
     const soon = () => { if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(reload, 600); };
     const ch = supabase.channel("admin-queue");
-    for (const table of ["requests", "offers", "payments", "visits", "visit_events"]) ch.on("postgres_changes", { event: "*", schema: "public", table }, soon);
+    for (const table of ["requests", "offers", "payments", "visits", "visit_events", "bot_handoffs"]) ch.on("postgres_changes", { event: "*", schema: "public", table }, soon);
     ch.subscribe();
     const poll = setInterval(reload, 45000);
     return () => { supabase.removeChannel(ch); clearInterval(poll); if (timer.current) clearTimeout(timer.current); };

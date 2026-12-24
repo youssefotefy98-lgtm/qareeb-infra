@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText, money, timeOnly } from "@/lib/format";
-import { QUEUE_KIND, STAGES, VISIT_LABEL, ago, queueHref, type QueueItem } from "@/lib/admin";
+import { QUEUE_KIND, STAGES, VISIT_LABEL, ago, fromChat, queueHref, type QueueItem } from "@/lib/admin";
 import { useQueue } from "@/components/admin/QueueContext";
 import Icon from "@/components/admin/icons";
 
@@ -32,6 +32,12 @@ export default function AdminDashboard() {
     const { error } = await supabase.from("complaints").update({ status: "closed" }).eq("id", id);
     if (error) setError(errorText(error)); else reload();
   }
+
+  async function closeChat(ref: string) {
+    const { error } = await supabase.rpc("close_bot_handoff", { p_id: Number(ref) });
+    if (error) setError(errorText(error)); else { setError(""); reload(); }
+  }
+  const closer = (i: QueueItem) => (i.kind === "complaint" ? () => closeComplaint(i.ref!) : fromChat(i) ? () => closeChat(i.ref!) : undefined);
 
   const n = (k: string) => Number(s?.[k] ?? 0);
   const items = queue?.items || [];
@@ -73,7 +79,7 @@ export default function AdminDashboard() {
             return (
               <div key={level} className={"a-q-group l" + level}>
                 <h3>{title}</h3>
-                {shown.map((i) => <Row key={i.kind + (i.ref || i.request_id)} i={i} onClose={i.kind === "complaint" ? () => closeComplaint(i.ref!) : undefined} />)}
+                {shown.map((i) => <Row key={i.kind + (i.ref || i.request_id)} i={i} onClose={closer(i)} />)}
                 {shown.length < list.length && <button className="a-link" onClick={() => setOpen({ ...open, [level]: true })}>اعرض الباقي ({list.length - shown.length})</button>}
               </div>
             );
@@ -120,6 +126,7 @@ export default function AdminDashboard() {
 function Row({ i, onClose }: { i: QueueItem; onClose?: () => void }) {
   const k = QUEUE_KIND[i.kind] || { label: i.kind, action: "افتح" };
   const detail = k.detail ? k.detail(i) : i.detail;
+  const chat = fromChat(i), href = queueHref(i), cls = "btn btn-sm" + (i.level === 3 ? " btn-primary" : "");
   return (
     <div className="a-q-row">
       <div className="a-q-text">
@@ -129,8 +136,9 @@ function Row({ i, onClose }: { i: QueueItem; onClose?: () => void }) {
       <span className="a-q-time">{ago(i.since)}</span>
       <div className="a-q-act">
         {i.phone && <a className="a-icon-btn" href={`tel:${i.phone}`} aria-label={`كلم ${i.title}`} title={i.phone}><Icon name="phone" size={16} /></a>}
-        {onClose && <button className="btn btn-sm" onClick={onClose}>اتحلت</button>}
-        {(!onClose || i.request_id) && <Link className={"btn btn-sm" + (i.level === 3 ? " btn-primary" : "")} href={queueHref(i)}>{k.action}</Link>}
+        {onClose && <button className="btn btn-sm" onClick={onClose}>{chat ? "خلص" : "اتحلت"}</button>}
+        {chat ? href && <a className={cls} href={href} target="_blank" rel="noreferrer">{k.action}</a>
+          : (!onClose || i.request_id) && <Link className={cls} href={href}>{k.action}</Link>}
       </div>
     </div>
   );
