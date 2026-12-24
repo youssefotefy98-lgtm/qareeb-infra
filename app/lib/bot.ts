@@ -3,7 +3,7 @@ import { errorText } from "@/lib/format";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { SITE_URL } from "@/lib/site";
 import { askBrain, type Turn } from "@/lib/bot-ai";
-import { YES, findPhone, isDanger, isTalk, norm, type BrainReply } from "@/lib/bot-brain";
+import { YES, dropQuestions, findPhone, isDanger, isTalk, norm, type BrainReply } from "@/lib/bot-brain";
 import { alertTeam } from "@/lib/bot-handoff";
 
 /**
@@ -576,8 +576,10 @@ export async function botTurn(sessionId: string, channel: "web" | "whatsapp", te
   // the model may confirm only what the customer has already seen in the summary
   if (asking === "confirm" && b.action === "confirm" && !changed) return book();
 
-  const before = [hello, b.reply, ...notes].filter(Boolean);
   const next = await missing(d);
+  // one question at a time: the model's own question stays only when it is finding out which service is needed
+  const choosing = next === "service" && /[?؟]\s*$/.test(b.reply);
+  const before = [hello, b.ask_next && !choosing ? dropQuestions(b.reply) : b.reply, ...notes].filter(Boolean);
   // a price when asked, and once when the service becomes known (the plan step shows it by itself)
   const priced = svcs.find((x) => x.id === (b.price_of ?? (d.service_id !== had ? d.service_id : undefined)));
   if (priced && !(b.ask_next && next === "plan" && priced.id === d.service_id)) before.push(await priceLine(priced, d.zone_id));
@@ -586,6 +588,7 @@ export async function botTurn(sessionId: string, channel: "web" | "whatsapp", te
     return say(next, { messages: before, options });
   }
   // on WhatsApp the long list of services is sent once, at the start; after that people just write
+  if (choosing) return say("service", { messages: before, options: channel === "web" ? svcs.map((x) => x.name_ar) : undefined });
   if (next === "service" && channel === "whatsapp" && before.length) return say("service", { messages: [...before, "قولي المريض محتاج إيه، أو اكتب «ابدأ» وأبعتلك قايمة الخدمات."] });
   return go(next, before);
 }

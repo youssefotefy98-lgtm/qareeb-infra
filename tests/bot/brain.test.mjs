@@ -24,6 +24,10 @@ ok(c("الممرض في الطريق.") === "", "fake 'on the way' kept");
 ok(c("شيفت 12 ساعة مناسب أكتر لوالدتك.") === "شيفت 12 ساعة مناسب أكتر لوالدتك.", "hours were dropped");
 ok(c("كلمنا على 01012345678.") === "", "invented phone kept");
 
+ok(B.dropQuestions("ألف سلامة عليه. تحب نكمل الحجز؟") === "ألف سلامة عليه.", "trailing question kept");
+ok(B.dropQuestions("تمام، سجلت العنوان.") === "تمام، سجلت العنوان.", "statement was dropped");
+ok(B.dropQuestions("محتاجينه 12 ولا 24 ساعة؟") === "", "lone question kept");
+
 ok(B.parseBrain("كلام") === null, "text accepted as JSON");
 const p = B.parseBrain('```json\n{"reply":"تمام","set":{"service_id":3},"price_of":3,"action":"hack","ask_next":true}\n```');
 ok(p && p.set.service_id === 3 && p.action === "none" && p.price_of === 3, "fenced JSON");
