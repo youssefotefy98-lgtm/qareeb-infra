@@ -1,6 +1,7 @@
+import { pageMeta } from "@/lib/seo";
 import LegalPage from "@/components/customer/LegalPage";
 
-export const metadata = { title: "سياسة الخصوصية · قريب" };
+export const metadata = pageMeta({ title: "سياسة الخصوصية", description: "إيه البيانات اللي بنجمعها عن المريض والعميل، وليه، ومين يشوفها، وحقوقك.", path: "/privacy" });
 
 export default function Privacy() {
   return (
