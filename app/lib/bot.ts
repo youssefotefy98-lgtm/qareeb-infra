@@ -26,6 +26,7 @@ type Data = {
   patient_name?: string; age?: number | null; customer_name?: string; phone?: string; note?: string | null;
   code?: number; token?: string;
   package_id?: number | null; package_name?: string;      // undefined = not asked yet, null = one visit
+  ask?: { kind: "human" | "complaint" | "emergency"; text: string };   // why they want a person, while the number is being asked for
   hist?: Turn[];                                           // the last few messages, for the model
 };
 type Session = { id: string; channel: string; step: string; data: Data; turns: number; updated_at: string };
@@ -169,7 +170,7 @@ async function prompt(step: string, d: Data, channel: string): Promise<BotReply>
     case "phone": return { messages: ["رقم موبايلك (يفضّل عليه واتساب):"] };
     case "note": return { messages: ["فيه حاجة الممرض لازم يعرفها؟ حالة المريض، حساسية من دوا، أو طلب معين. (أو اكتب: مفيش)"] };
     case "edit": return { messages: ["عايز تعدّل إيه؟ اختار، أو اكتب التعديل على طول."], options: EDIT };
-    case "handoff_phone": return { messages: ["اكتب رقم موبايلك عشان حد من الفريق يكلمك:"] };
+    case "handoff_phone": return { messages: ["اكتب رقم موبايلك اللي نكلم حضرتك عليه:"] };
     case "confirm": {
       const urgent = !!d.asap && canAsap(d);
       let price = await startingPrice(d.service_id!, d.zone_id, urgent);
@@ -441,13 +442,21 @@ export async function botTurn(sessionId: string, channel: "web" | "whatsapp", te
   const forward = async (before: string[] = []) => go(await missing(d), before);
   const fresh = () => { s.data = { ...(channel === "whatsapp" && d.phone ? { phone: d.phone } : {}) }; Object.keys(d).forEach((k) => delete d[k as keyof Data]); Object.assign(d, s.data); s.data = d; };
   const handoff = async (kind: "human" | "complaint" | "emergency", before: string[] = []): Promise<BotReply> => {
-    if (!d.phone) { await alertTeam({ session: s.id, channel, kind, phone: null, name: d.customer_name, code: d.code, text: input }); return say("handoff_phone", { messages: [...before, ...(await prompt("handoff_phone", d, channel)).messages] }); }
-    const sent = await alertTeam({ session: s.id, channel, kind, phone: d.phone, name: d.customer_name, code: d.code, text: input });
+    // the customer is reassured first, before anything else is asked
+    if (!d.phone) {
+      before = [...before, "حاضر، الفريق المختص هيتواصل مع حضرتك في أقرب وقت."];
+      d.ask = { kind, text: input };
+      await alertTeam({ session: s.id, channel, kind, phone: null, name: d.customer_name, code: d.code, text: input });
+      return say("handoff_phone", { messages: [...before, ...(await prompt("handoff_phone", d, channel)).messages] });
+    }
+    const ask = s.step === "handoff_phone" && d.ask ? d.ask : { kind, text: input };
+    d.ask = undefined;
+    const sent = await alertTeam({ session: s.id, channel, kind: ask.kind, phone: d.phone, name: d.customer_name, code: d.code, text: ask.text });
     const n = await supportNumber();
-    const where = channel === "whatsapp" ? "وهيرد عليك هنا" : `وهيكلمك على ${d.phone}`;
+    const where = channel === "whatsapp" ? "هنا على الواتساب" : `على رقم ${d.phone}`;
     const back = d.code ? [] : ["نكمّل الحجز"];
     return say(s.step === "start" ? "service" : s.step === "handoff_phone" ? (d.code ? "done" : await missing(d)) : s.step, {
-      messages: [...before, sent ? `بلّغت فريق قريب ${where} في أقرب وقت.` : `سجّلت طلبك لفريق قريب ${where}.${n ? ` ولو مستعجل كلمهم على واتساب: wa.me/2${n.replace(/^0/, "")}` : ""}`],
+      messages: [...before, `${s.step === "handoff_phone" ? "وصل الرقم ✓" : "حاضر،"} الفريق المختص هيتواصل مع حضرتك ${where} في أقرب وقت.${!sent && n ? ` ولو مستعجل كلمهم على واتساب: wa.me/2${n.replace(/^0/, "")}` : ""}`],
       options: back,
     });
   };
@@ -559,7 +568,7 @@ export async function botTurn(sessionId: string, channel: "web" | "whatsapp", te
     if (d.phone) await alertTeam({ session: s.id, channel, kind: "emergency", phone: d.phone, name: d.customer_name, code: d.code, text: input });
     return say(s.step === "start" ? "service" : s.step, { messages: [DANGER_TEXT], options: ["نكمّل الحجز", "كلم حد"] });
   }
-  if (b.action === "human" || b.action === "complaint") { if (!d.code) await applyBrain(d, b.set); return handoff(b.action, [hello, b.reply].filter(Boolean)); }
+  if (b.action === "human" || b.action === "complaint") { if (!d.code) await applyBrain(d, b.set); return handoff(b.action, [hello, b.action === "complaint" ? dropQuestions(b.reply) : ""].filter(Boolean)); }
   if (d.code && !asking) {
     if (b.action === "status") return say("done", { messages: await statusText(d.token!, d.code, channel), options: ["كلم حد"] });
     if (b.action === "cancel") return cancelInfo();
