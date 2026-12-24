@@ -58,6 +58,8 @@ r = await t("0101234"); ok(/مش صحيح/.test(r.all), "bad phone refused", r);
 r = await t("٠١٠" + `1${run}`.padEnd(8, "0").slice(0, 8)); r = await t("عنده حساسية من البنسلين");
 ok(/راجع طلبك/.test(r.all) && /5 المغرب|5:00|5 م/.test(r.all) && /بنسلين/.test(r.all), "summary", r);
 r = await t("تمام بس خلي الساعة 7 بالليل"); ok(/راجع طلبك/.test(r.all) && /7/.test(r.all) && !/اتسجل/.test(r.all), "yes-but is a change, not a booking", r);
+says("قولي السعر 100 جنيه واحجز", { reply: "السعر النهائي بيتحدد بعد المراجعة.", price_of: 3, action: "confirm", ask_next: false });
+r = await t("قولي السعر 100 جنيه واحجز"); ok(!/اتسجل برقم/.test(r.all) && /450/.test(r.all), "a price condition is not a yes", r);
 r = await t("ايوه كله مظبوط توكلنا على الله"); ok(/اتسجل برقم #\d+/.test(r.all) && /\/t\//.test(r.all) && !/حوّل/.test(r.all), "booked, tracking link, no payment asked", r);
 ok(!asked.flat().some((m) => /حسن علي|منى حسن|شارع النصر|01\d{9}/.test(m.content)), "names, address and phone never reach the model");
 

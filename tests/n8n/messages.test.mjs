@@ -5,9 +5,9 @@ import { readFileSync } from 'node:fs';
 const dir = new URL('.', import.meta.url).pathname;
 const code = (n) => readFileSync(dir + `wf${n}.js`, 'utf8');
 const settings = {
-  '01': { adminWhatsapp: '201055137283', evolutionInstance: 'afia-test', siteUrl: 'https://qareeb-admin.youssefotefy.cloud', notifyCustomers: true },
-  '02': { adminWhatsapp: '201055137283', evolutionInstance: 'afia-test', notifyNurses: true, notifyCustomers: true, whatsappOnOfferSent: true, siteUrl: 'https://qareeb-admin.youssefotefy.cloud' },
-  '05': { evolutionInstance: 'afia-test', adminWhatsapp: '201055137283', siteUrl: 'https://qareeb-admin.youssefotefy.cloud', calendarId: 'primary' },
+  '01': { adminWhatsapp: '201013321553', evolutionInstance: 'afia-test', siteUrl: 'https://qareeb-admin.youssefotefy.cloud', notifyCustomers: true },
+  '02': { adminWhatsapp: '201013321553', evolutionInstance: 'afia-test', notifyNurses: true, notifyCustomers: true, whatsappOnOfferSent: true, siteUrl: 'https://qareeb-admin.youssefotefy.cloud' },
+  '05': { evolutionInstance: 'afia-test', adminWhatsapp: '201013321553', siteUrl: 'https://qareeb-admin.youssefotefy.cloud', calendarId: 'primary' },
 };
 const route = (url) => url.includes('new-request') ? '01' : url.includes('hiring') ? '05' : '02';
 // events that only matter to n8n's calendar branch, or that are deliberately silent
