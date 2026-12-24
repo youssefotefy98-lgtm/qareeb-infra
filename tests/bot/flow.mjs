@@ -86,10 +86,12 @@ r = await booked("صورة", { image_base64: "A".repeat(200), mimetype: "image/j
 // 4. a person, a complaint, danger
 says("الممرض اتأخر ساعتين وده استهتار", { reply: "حقك علينا.", action: "complaint", ask_next: false });
 let n = alerts.length; r = await booked("الممرض اتأخر ساعتين وده استهتار"); ok(alerts.length === n + 1 && alerts.at(-1).kind === "complaint" && alerts.at(-1).phone && alerts.at(-1).code && alerts.at(-1).secret === SECRET, "complaint alerts the team", alerts.at(-1));
-t = talk("web"); await t("ابدأ"); n = alerts.length; r = await t("كلم حد"); ok(/رقم موبايلك/.test(r.all) && alerts.length === n, "a person needs a number first", r);
-r = await t("01055512345"); ok(alerts.length === n + 1 && /بلّغت/.test(r.all), "then the team is told", r);
+t = talk("web"); await t("ابدأ"); n = alerts.length; r = await t("كلم حد"); ok(/^حاضر، الفريق المختص هيتواصل مع حضرتك/.test(r.all) && /رقم موبايلك/.test(r.all) && alerts.length === n, "reassured at once, then asked for a number", r);
+r = await t("01055512345"); ok(alerts.length === n + 1 && alerts.at(-1).text === "كلم حد" && alerts.at(-1).phone === "01055512345" && /الفريق المختص هيتواصل مع حضرتك على رقم 01055512345/.test(r.all), "then the team is told", r);
 r = await t("نكمّل الحجز"); ok(/خدمة/.test(r.all), "and the booking goes on", r);
 r = await t("ابويا مش بيتنفس"); ok(/123/.test(r.all) && alerts.at(-1).kind === "emergency", "danger: ambulance first, team told", r);
+says("عايز اكلم موظف", { reply: "x", action: "human", ask_next: false });
+r = await talk("whatsapp")("عايز اكلم موظف"); ok(/الفريق المختص هيتواصل مع حضرتك هنا على الواتساب/.test(r.all) && !/رقم موبايلك/.test(r.all), "asked in a sentence on WhatsApp", r);
 says("ماما وشها اتعوج فجأة", { reply: "x", action: "emergency", ask_next: false });
 r = await talk("web")("ماما وشها اتعوج فجأة"); ok(/123/.test(r.all), "danger understood by the model", r);
 
