@@ -12,5 +12,7 @@ PostgREST version the server runs, and `gateway.py` standing in for Supabase's l
    JS errors, failed API calls, broken text ("undefined", "NaN"), sideways scrolling and prices shown to visitors.
 5. `python3 flows.py` clicks through booking → final price → payment → approval → nurse accepts → admin confirms →
    nurse on the way / arrived → family sees it, and an applicant booking an interview.
+6. `python3 onboarding.py` takes one applicant through all five steps: apply → interview → orientation → papers,
+   criminal record and contract → activated, checking her link, her app and the hiring board at each step.
 
 Screenshots go to `$E2E_OUT` (default `/tmp/qareeb-e2e`). Never point these at the production database.
