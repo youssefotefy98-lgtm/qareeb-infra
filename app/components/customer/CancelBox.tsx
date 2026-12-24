@@ -31,7 +31,7 @@ export default function CancelBox({ token, quote, isPackage, onDone }: { token: 
       {quote && Number(quote.paid) > 0 && (
         <div className="price-row total" style={{ borderTop: 0, marginTop: 0 }}><span>هيرجعلك</span><span>{money(quote.refund)}</span></div>
       )}
-      {quote && Number(quote.paid) > 0 && <div className="small muted">خلال 7 أيام بنفس طريقة الدفع. <a href="/terms#refunds" target="_blank">سياسة الإلغاء</a></div>}
+      {quote && Number(quote.paid) > 0 && <div className="small muted">خلال 7 أيام بنفس طريقة الدفع.</div>}
       <input className="input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="السبب (اختياري، بيساعدنا نتحسن)" />
       <div className="grid-2">
         <button className="btn" onClick={() => setOpen(false)}>رجوع</button>

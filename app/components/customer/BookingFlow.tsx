@@ -264,7 +264,7 @@ export default function BookingFlow() {
             </div>
             <label className="check" style={{ alignItems: "flex-start", gap: 10 }}>
               <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} style={{ marginTop: 5 }} />
-              <span className="small">موافق على <a href="/terms" target="_blank">شروط الخدمة وسياسة الإلغاء</a> و<a href="/privacy" target="_blank">سياسة الخصوصية</a>، وإن أي دوا أو محلول هيكون بروشتة طبيب.</span>
+              <span className="small">موافق على <a href="/terms" target="_blank">شروط الخدمة</a> و<a href="/privacy" target="_blank">سياسة الخصوصية</a>، وإن أي دوا أو محلول هيكون بروشتة طبيب.</span>
             </label>
           </>
         )}

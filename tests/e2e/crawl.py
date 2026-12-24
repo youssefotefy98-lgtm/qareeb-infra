@@ -23,7 +23,7 @@ track_cancel = q("select track_token from requests where status = 'cancelled' li
 track_done = q("select track_token from requests where status = 'completed' limit 1") or track_pkg
 apply_tok = q("select token from applicants where stage = 'screening' order by created_at desc limit 1")
 areas = ["nasr-city", "haram", "sheikh-zayed"]
-services = ["injections-iv", "wound-care", "patient-care-aide", "icu-at-home", "blood-test-at-home", "mother-newborn", "ryle-tube"]
+services = ["injections-iv", "wound-care", "patient-care-aide", "icu-at-home", "nebulizer", "ryle-tube"]
 
 ROLES = {
     "visitor": (None, ["/", "/book", "/packages", "/after-hospital", "/standards", "/guides", "/guides/home-nursing-cost", "/guides/nurse-or-aide", "/join", "/terms", "/privacy", "/login", "/llms.txt", "/sitemap.xml",

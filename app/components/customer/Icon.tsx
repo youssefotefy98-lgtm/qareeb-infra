@@ -36,6 +36,6 @@ export default function Icon({ name, size = 22 }: { name: IconName; size?: numbe
 
 export const SERVICE_ICON: Record<string, IconName> = {
   "injections-iv": "syringe", cannula: "drop", "wound-care": "bandage", "urinary-catheter": "tube", "patient-care-aide": "hands",
-  "elderly-care": "elder", "nursing-shifts": "clock", "icu-at-home": "monitor", "blood-test-at-home": "vial", "ryle-tube": "tube",
-  nebulizer: "lungs", "vital-signs": "pulse", "mother-newborn": "baby",
+  "elderly-care": "elder", "nursing-shifts": "clock", "icu-at-home": "monitor", "ryle-tube": "tube",
+  nebulizer: "lungs",
 };

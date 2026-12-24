@@ -20,11 +20,11 @@ const NEEDS: { icon: IconName; t: string; d: string; href: string }[] = [
   { icon: "bandage", t: "عنده جرح أو قرحة فراش", d: "غيار معقّم ومتابعة للالتئام", href: "/services/wound-care" },
   { icon: "elder", t: "كبير سن محتاج حد جنبه", d: "مرافقة 12 أو 24 ساعة", href: "/services/elderly-care" },
   { icon: "monitor", t: "على أجهزة في البيت", d: "ممرض رعاية مركزة", href: "/services/icu-at-home" },
-  { icon: "baby", t: "أم ومولود جديد", d: "زيارة بعد الولادة", href: "/services/mother-newborn" },
+  { icon: "lungs", t: "محتاج جلسات بخار", d: "بالدوا اللي الطبيب كاتبه", href: "/services/nebulizer" },
 ];
 const GROUPS = [
-  { t: "زيارات تمريض", d: "الممرض بييجي يعمل المطلوب ويمشي", slugs: ["injections-iv", "cannula", "wound-care", "urinary-catheter", "ryle-tube", "nebulizer", "blood-test-at-home", "vital-signs"] },
-  { t: "رعاية بالساعات", d: "حد يفضل مع المريض", slugs: ["patient-care-aide", "elderly-care", "nursing-shifts", "icu-at-home", "mother-newborn"] },
+  { t: "زيارات تمريض", d: "الممرض بييجي يعمل المطلوب ويمشي", slugs: ["injections-iv", "cannula", "wound-care", "urinary-catheter", "ryle-tube", "nebulizer"] },
+  { t: "رعاية بالساعات", d: "حد يفضل مع المريض", slugs: ["patient-care-aide", "elderly-care", "nursing-shifts", "icu-at-home"] },
 ];
 const STEPS = [
   { t: "احكيلنا الحالة", d: "من الموقع أو الشات. الخدمة، والعنوان، والميعاد، من غير تسجيل حساب." },

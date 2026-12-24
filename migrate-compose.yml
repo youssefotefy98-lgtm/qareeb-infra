@@ -71,6 +71,8 @@ services:
         target: /migrations/041_bot_handoffs_in_queue.sql
       - source: m_042
         target: /migrations/042_delete_request.sql
+      - source: m_045
+        target: /migrations/045_retire_services.sql
     command:
       - sh
       - -c
@@ -6099,6 +6101,15 @@ configs:
 
       revoke all on function request_delete_check(uuid), delete_request(uuid, boolean) from public, anon;
       grant execute on function request_delete_check(uuid), delete_request(uuid, boolean) to authenticated, service_role;
+  m_045:
+    content: |
+      -- Services the company does not offer: home sample collection, mother and newborn care, pressure and sugar checks.
+      -- Switched off, not deleted, so past requests keep their service. Customers, the bot and new requests only read active ones.
+      update packages set active = false
+       where active and service_id in (select id from services
+         where name_ar in ('سحب عينة تحاليل في البيت', 'رعاية الأم والمولود بعد الولادة', 'متابعة ضغط وسكر وعلامات حيوية'));
+      update services set active = false
+       where name_ar in ('سحب عينة تحاليل في البيت', 'رعاية الأم والمولود بعد الولادة', 'متابعة ضغط وسكر وعلامات حيوية');
 networks:
   qareeb_internal:
     external: true
