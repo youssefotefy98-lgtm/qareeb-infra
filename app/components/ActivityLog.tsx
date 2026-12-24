@@ -15,7 +15,7 @@ const PAGES: Record<string, string> = {
   "/admin/customers": "العملاء", "/admin/reports": "التقارير", "/admin/roster": "الروستر", "/admin/hiring": "التوظيف", "/admin/reviews": "التقييمات",
 };
 const STATUS: Record<string, string> = { new: "جديد", offered: "اتبعت لممرض", nurse_accepted: "الممرض وافق", confirmed: "اتأكد", in_progress: "شغال", completed: "خلص", cancelled: "اتلغى",
-  sent: "اتبعت", accepted: "قال متاح", declined: "اعتذر", expired: "انتهى", withdrawn: "اتسحب", approved: "اتقبل", rejected: "اترفض", pending: "بيتراجع", paid: "اتقبض", open: "مفتوح", closed: "اتقفل" };
+  sent: "اتبعت", accepted: "قال متاح", declined: "اعتذر", expired: "انتهى", withdrawn: "اتسحب", approved: "اتقبل", onboarding: "لسه ماتفعلش", rejected: "اترفض", pending: "بيتراجع", paid: "اتقبض", open: "مفتوح", closed: "اتقفل" };
 const st = (v: unknown) => STATUS[String(v)] || String(v);
 
 /** Turns a raw database change into one plain sentence */
@@ -31,7 +31,7 @@ function describe(e: Entry): string {
       if (op === "insert") return "بعت طلب لممرض";
       if (ch("status") === "confirmed") return "أكّد على الممرض يتحرك";
       if (ch("status") === "accepted" || ch("status") === "declined") return `سجّل رد ممرض بالتليفون: ${st(ch("status"))}`;
-      return `غيّر حالة عرض لممرض: ${st(ch("status"))}`;
+      return ch("status") === undefined ? "عدّل عرض لممرض" : `غيّر حالة عرض لممرض: ${st(ch("status"))}`;
     case "requests":
       if (op === "insert") return `عمل طلب جديد${d.code ? ` #${d.code}` : ""}`;
       if (ch("status") === "cancelled") return "لغى طلب";
@@ -58,6 +58,7 @@ function describe(e: Entry): string {
     case "complaints": return ch("status") === "closed" ? "قفل شكوى" : "عدّل شكوى";
     case "customers": return op === "insert" ? `سجّل عميل جديد ${d.full_name ?? ""}` : "عدّل بيانات عميل";
     case "patients": return op === "insert" ? `سجّل مريض ${d.full_name ?? ""}` : "عدّل بيانات مريض";
+    case "orientation_sessions": return op === "insert" ? "فتح ميعاد أورينتيشن" : ch("cancelled_at") ? "لغى ميعاد أورينتيشن" : "عدّل ميعاد أورينتيشن";
     case "availability": return "عدّل إتاحة ممرض";
     case "profiles": return "عدّل حساب";
     default: return e.action;
