@@ -5,7 +5,7 @@ import type { Metadata, Viewport } from "next";
 // so "add to home screen" on the sign-in page installs the right app
 const APPS = {
   nurse: { manifest: "/nurse.webmanifest", icon: "nurse", title: "قريب ممرض", color: "#064E42" },
-  admin: { manifest: "/admin.webmanifest", icon: "admin", title: "إدارة قريب", color: "#1E293B" },
+  admin: { manifest: "/admin.webmanifest", icon: "admin", title: "إدارة قريب", color: "#0A3A32" },
 } as const;
 
 async function app() {

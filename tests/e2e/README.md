@@ -16,3 +16,4 @@ PostgREST version the server runs, and `gateway.py` standing in for Supabase's l
    criminal record and contract → activated, checking her link, her app and the hiring board at each step.
 
 Screenshots go to `$E2E_OUT` (default `/tmp/qareeb-e2e`). Never point these at the production database.
+5. `python3 apps.py` checks that the three apps install (manifest, icons, install card on Android and iPhone) and pick up a new version.

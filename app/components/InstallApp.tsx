@@ -1,19 +1,20 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { appOf } from "@/lib/install";
 
-type PromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
+type How = "button" | "ios" | "menu";
 
 /**
- * "Install the app" card. Android/desktop Chrome: a button that opens the install dialog.
- * iPhone Safari: the two taps to add it to the home screen. Hidden inside the installed app and once dismissed.
- * Also registers the service worker (push notifications, and browsers want one before installing).
+ * "Install the app" card. Chrome: a button that opens the install dialog. iPhone: the two taps to add it to the home screen.
+ * Android without an offer from Chrome: the browser-menu steps. That is the normal case for the nurse and admin apps on a
+ * phone that already has the customer app, because its scope "/" covers theirs.
+ * Hidden inside the installed app, after installing, and once dismissed. Also registers the service worker (push).
  */
 export default function InstallApp({ name, why }: { name: string; why: string }) {
-  const [prompt, setPrompt] = useState<PromptEvent | null>(null);
-  const [ios, setIos] = useState(false);
-  const [hidden, setHidden] = useState(true);
+  const [how, setHow] = useState<How | null>(null);
   const key = `qareeb-install-dismissed:${name}`;
+  const hide = () => { try { localStorage.setItem(key, "1"); } catch { /* private mode */ } setHow(null); };
 
   useEffect(() => {
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
@@ -21,34 +22,42 @@ export default function InstallApp({ name, why }: { name: string; why: string })
     let dismissed = false;
     try { dismissed = localStorage.getItem(key) === "1"; } catch { /* private mode */ }
     if (standalone || dismissed) return;
-    const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent) && !/crios|fxios/i.test(navigator.userAgent);
-    if (isIos) { setIos(true); setHidden(false); }
-    const onPrompt = (e: Event) => { e.preventDefault(); setPrompt(e as PromptEvent); setHidden(false); };
-    const onInstalled = () => setHidden(true);
-    window.addEventListener("beforeinstallprompt", onPrompt);
+    const ua = navigator.userAgent;
+    const inApp = /; wv\)|FBAN|FBAV|Instagram/i.test(ua); // pages opened inside other apps cannot install
+    const onOffer = () => { if (window.__install?.app === appOf(location.pathname)) setHow("button"); };
+    const onInstalled = () => { try { localStorage.setItem(key, "1"); } catch { /* private mode */ } setHow(null); };
+    if (/iphone|ipad|ipod/i.test(ua) && !inApp) setHow("ios");
+    onOffer();
+    const later = setTimeout(() => { if (/android/i.test(ua) && !inApp) setHow((h) => h || "menu"); }, 3000);
+    window.addEventListener("qareeb-install", onOffer);
     window.addEventListener("appinstalled", onInstalled);
-    return () => { window.removeEventListener("beforeinstallprompt", onPrompt); window.removeEventListener("appinstalled", onInstalled); };
+    return () => { clearTimeout(later); window.removeEventListener("qareeb-install", onOffer); window.removeEventListener("appinstalled", onInstalled); };
   }, [key]);
 
-  if (hidden || (!prompt && !ios)) return null;
-  const dismiss = () => { try { localStorage.setItem(key, "1"); } catch { /* ignore */ } setHidden(true); };
+  async function install() {
+    const offer = window.__install?.event;
+    if (!offer) return setHow("menu");
+    await offer.prompt();
+    const { outcome } = await offer.userChoice;
+    window.__install = undefined; // an offer works once
+    if (outcome === "accepted") hide(); else setHow("menu");
+  }
+
+  if (!how) return null;
   return (
     <div className="m-card install-card" role="region" aria-label={`ثبّت تطبيق ${name}`}>
       <div className="row-between" style={{ alignItems: "flex-start", gap: 8 }}>
         <div>
           <b>📲 ثبّت تطبيق {name} على موبايلك</b>
           <div className="small muted" style={{ marginTop: 4, lineHeight: 1.7 }}>
-            {ios ? <>اضغط زرار المشاركة <b>⬆️</b> تحت، وبعدين <b>«إضافة إلى الشاشة الرئيسية»</b>. {why}</> : why}
+            {why}
+            {how === "ios" && <> اضغط زرار المشاركة في المتصفح، وبعدين <b>«إضافة إلى الشاشة الرئيسية»</b>.</>}
+            {how === "menu" && <> افتح قايمة المتصفح <b>⋮</b>، وبعدين <b>«إضافة إلى الشاشة الرئيسية»</b>.</>}
           </div>
         </div>
-        <button type="button" className="btn btn-ghost btn-sm" aria-label="إخفاء" onClick={dismiss}>✕</button>
+        <button type="button" className="btn btn-ghost btn-sm" aria-label="إخفاء" onClick={hide}>✕</button>
       </div>
-      {prompt && (
-        <button type="button" className="btn btn-primary btn-sm" style={{ marginTop: 8 }}
-          onClick={async () => { await prompt.prompt(); const c = await prompt.userChoice; if (c.outcome === "accepted") setHidden(true); setPrompt(null); }}>
-          ثبّت التطبيق
-        </button>
-      )}
+      {how === "button" && <button type="button" className="btn btn-primary btn-sm" style={{ marginTop: 8 }} onClick={install}>ثبّت التطبيق</button>}
     </div>
   );
 }

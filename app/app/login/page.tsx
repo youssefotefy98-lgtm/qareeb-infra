@@ -1,9 +1,11 @@
 "use client";
 
 import { Suspense, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText } from "@/lib/format";
+import InstallApp from "@/components/InstallApp";
+import { appOf } from "@/lib/install";
 import { isPhone, phoneToEmail } from "@/lib/nurse-login";
 
 function LoginForm() {
@@ -64,11 +66,16 @@ function LoginForm() {
 }
 
 export default function LoginPage() {
+  const app = appOf(usePathname());
   return (
     <main className="login-wrap">
-      <Suspense>
-        <LoginForm />
-      </Suspense>
+      <div className="login-col">
+        <Suspense>
+          <LoginForm />
+        </Suspense>
+        {app === "nurse" && <InstallApp name="قريب ممرض" why="الطلبات الجديدة توصلك إشعار حتى لو الموبايل مقفول." />}
+        {app === "admin" && <InstallApp name="إدارة قريب" why="تفتح الطلبات والروستر بلمسة من شاشة موبايلك." />}
+      </div>
     </main>
   );
 }

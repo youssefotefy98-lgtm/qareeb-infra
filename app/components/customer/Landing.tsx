@@ -8,6 +8,7 @@ import { waLink } from "@/lib/format";
 import { GENERAL_FAQ, SERVICE_PAGES } from "@/lib/services-content";
 import type { PublicPkg, PublicService, Review, Stats } from "@/lib/public-data";
 import { ADVANTAGES, DISCHARGE, WORRIES } from "@/lib/marketing";
+import InstallApp from "@/components/InstallApp";
 import { GUIDES } from "@/lib/guides";
 import { AREAS } from "@/lib/areas";
 import { BRAND, SITE_URL } from "@/lib/site";
@@ -70,6 +71,7 @@ export default function Landing({ services, whatsapp, refCode, packages = [], re
       <section className="lp-wrap st-sec" aria-labelledby="needs">
         <h2 id="needs">المريض محتاج إيه؟</h2>
         <div className="st-needs">{NEEDS.map((n) => <Link key={n.t} href={n.href}><span className="st-ic"><Icon name={n.icon} /></span><span><b>{n.t}</b><small>{n.d}</small></span></Link>)}</div>
+        <InstallApp name="قريب" why="تطلب ممرض وتتابع زيارتك بلمسة من شاشة موبايلك." />
       </section>
 
       <section className="st-band"><div className="lp-wrap">

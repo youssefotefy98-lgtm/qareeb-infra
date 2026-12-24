@@ -187,3 +187,4 @@
   .st-bar .btn { padding: 0 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .st * { transition: none !important; } }
+.st .install-card { margin-top: 18px; }
