@@ -46,8 +46,7 @@ export async function GET() {
     ...GENERAL_FAQ.map((f) => `- ${f.q} ${f.a}`),
     "",
     "## سياسات",
-    `- [شروط الخدمة وسياسة الإلغاء والاسترداد](${SITE_URL}/terms#refunds)`,
-    "- الإلغاء قبل ما الممرض يتحرك: المدفوع كله بيرجع. الاسترداد خلال 7 أيام بنفس طريقة الدفع.",
+    `- [شروط الخدمة](${SITE_URL}/terms)`,
     `- [سياسة الخصوصية](${SITE_URL}/privacy)`,
   ];
   return new Response(lines.join("\n"), { headers: { "Content-Type": "text/plain; charset=utf-8" } });

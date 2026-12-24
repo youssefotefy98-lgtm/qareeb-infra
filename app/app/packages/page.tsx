@@ -52,7 +52,7 @@ export default async function PackagesPage({ searchParams }: { searchParams: Pro
           <li><span>3</span><h3>تتابع كل جلسة</h3><p>من لينك المتابعة: الممرض اتحرك ووصل، وتقرير مكتوب بعد كل جلسة.</p></li>
         </ol>
         <div style={{ marginTop: 26 }}><ChatButton text="عايز أعرف سعر باقة">اعرف سعر الباقة في الشات</ChatButton></div>
-        <p className="small muted" style={{ marginTop: 12 }}>لو حبيت توقف الباقة، الجلسات اللي ماتنفذتش فلوسها بترجعلك حسب <Link href="/terms#refunds">سياسة الإلغاء والاسترداد</Link>. الأدوية والمستلزمات بتكون عند المريض.</p>
+        <p className="small muted" style={{ marginTop: 12 }}>الأدوية والمستلزمات بتكون عند المريض.</p>
       </section>
     </SiteShell>
   );
