@@ -12,6 +12,7 @@ const PAGES: Record<string, string> = {
   "/admin": "الرئيسية", "/admin/requests": "الطلبات", "/admin/live": "التتبع المباشر", "/admin/availability": "إتاحة الممرضين",
   "/admin/nurses": "الممرضين", "/admin/partners": "الشركاء والعمولات", "/admin/finance": "المالية", "/admin/pricing": "الأسعار والخدمات",
   "/admin/promos": "أكواد الخصم", "/admin/team": "فريق الإدارة", "/admin/activity": "سجل النشاط",
+  "/admin/customers": "العملاء", "/admin/reports": "التقارير", "/admin/roster": "الروستر", "/admin/hiring": "التوظيف", "/admin/reviews": "التقييمات",
 };
 const STATUS: Record<string, string> = { new: "جديد", offered: "اتبعت لممرض", nurse_accepted: "الممرض وافق", confirmed: "اتأكد", in_progress: "شغال", completed: "خلص", cancelled: "اتلغى",
   sent: "اتبعت", accepted: "قال متاح", declined: "اعتذر", expired: "انتهى", withdrawn: "اتسحب", approved: "اتقبل", rejected: "اترفض", pending: "بيتراجع", paid: "اتقبض", open: "مفتوح", closed: "اتقفل" };

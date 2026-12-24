@@ -68,7 +68,6 @@ with sync_playwright() as p:
 
         def price():
             adm.goto(BASE + "/admin/requests", wait_until="networkidle")
-            adm.get_by_role("tab", name=re.compile("محتاجة سعر")).click()
             adm.locator(".req-item", has_text=PATIENT).first.click()
             expect(adm.get_by_text("السعر ده مبدئي", exact=False)).to_be_visible()
             field(adm, "السعر النهائي").fill("520")
@@ -92,7 +91,7 @@ with sync_playwright() as p:
 
         def approve():
             adm.goto(BASE + "/admin/requests", wait_until="networkidle")
-            adm.get_by_role("tab", name=re.compile("تحويلات واسترداد")).click()
+            adm.get_by_role("button", name=re.compile("تحويلات واسترداد")).click()
             adm.locator(".req-item", has_text=PATIENT).first.click()
             adm.get_by_role("button", name="✓ وصل").first.click()
             expect(adm.get_by_text("اتأكد ووصل العميل رسالة", exact=False)).to_be_visible(timeout=15000)
@@ -117,7 +116,6 @@ with sync_playwright() as p:
 
         def confirm():
             adm.goto(BASE + "/admin/requests", wait_until="networkidle")
-            adm.get_by_role("tab", name=re.compile("مستنية تأكيدك")).click()
             adm.locator(".req-item", has_text=PATIENT).first.click()
             adm.get_by_role("button", name=re.compile("أكّد (عليها تتحرك|عليه يتحرك)")).click()
             expect(adm.get_by_text("اتأكد. الممرض وصله العنوان", exact=False)).to_be_visible(timeout=15000)
