@@ -18,6 +18,7 @@ that touches `supabase/` or `tests/` (`.github/workflows/tests.yml`).
 | 45_onboarding_steps | orientation sessions, seats, reminders, results, papers, postponed criminal record, activation |
 | 50_privacy_access | what a visitor, a nurse and management can read or change |
 | 80_admin_control_room | the to-do list at every stage, search, customers and reports, and that only management can read them |
+| 81_bot_handoffs_queue | who asked the bot for a person: one line per chat, number, closing, who may see it |
 | n8n/messages.test.mjs | no empty texts, no "undefined/null", valid WhatsApp numbers, no leaked address or phone |
 
 `tests/n8n/wf01.js`, `wf02.js`, `wf05.js` are copies of the code nodes in n8n. After changing a message in n8n,
