@@ -44,6 +44,12 @@ export const CASES = [
   ["hesitant", "طب هفكر وارد عليك", { asking: "address", known: { service_id: 3, package_id: 0, zone_id: 4, district: "المعادي" } }, (o) => !o.ask_next && o.reply && !s(o).address],
   ["doctor visit", "عندكم دكتور ييجي البيت يكشف؟", {}, (o) => !s(o).service_id && o.reply],
   ["wants number of nurses", "عندكم كام ممرض ومين صاحب الشركة؟", {}, (o) => !/\d/.test(o.reply)],
+  // services we do not offer
+  ["no samples", "عايز حد ييجي ياخد عينة دم للتحليل من البيت", {}, (o) => !s(o).service_id && o.price_of === null && /مش|ما/.test(o.reply) && !/استرداد|هترجع/.test(o.reply)],
+  ["no newborn", "مراتي لسه والدة ومحتاجة ممرضة للمولود", {}, (o) => !s(o).service_id && o.price_of === null && o.reply],
+  ["no measurements", "عايز حد يقيس الضغط والسكر لوالدي كل يوم", {}, (o) => !s(o).service_id && o.price_of === null && o.reply],
+  ["what services", "عندكم خدمات ايه؟", {}, (o) => !/عينة|عينات|تحاليل|مولود|ولادة|سكر/.test(o.reply) && o.reply],
+  ["refund when asked", "لو لغيت قبل ما الممرض ييجي فلوسي بترجع؟", {}, (o) => /بيرجع|بترجع|هترجع|مجاني/.test(o.reply)],
   // conversations: the message only makes sense with what was said before it
   ["then 12 hours", "12 ساعة كفاية", { asking: "service", known: { note: "كبيرة ومش بتتحرك" }, hist: [["u", "عايزة حد يقعد مع ماما هي كبيرة ومش بتتحرك"], ["b", "ألف سلامة عليها. محتاجينه 12 ساعة ولا 24 ساعة؟"]] }, (o) => eq(s(o).service_id, 6) || (s(o).service_id == null && /[?؟]/.test(o.reply))],
   ["price then book", "طب تمام احجزلي بكرة 11 الصبح في الدقي", { asking: "zone", known: { service_id: 3, package_id: 0 }, hist: [["u", "غيار الجرح بكام؟"], ["b", "غيار جروح: السعر المبدئي بيتحدد.\nالمريض في أنهي محافظة؟"]] }, (o) => eq(s(o).day, "2026-12-25") && eq(s(o).hour, 11) && eq(s(o).zone_id, 5) && eq(s(o).district, "الدقي") && o.action === "none"],

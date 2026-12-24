@@ -3,7 +3,7 @@ import { errorText } from "@/lib/format";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { SITE_URL } from "@/lib/site";
 import { askBrain, type Turn } from "@/lib/bot-ai";
-import { YES, dropQuestions, findPhone, isDanger, isTalk, norm, type BrainReply } from "@/lib/bot-brain";
+import { YES, dropGreeting, dropQuestions, findPhone, isDanger, isTalk, norm, type BrainReply } from "@/lib/bot-brain";
 import { alertTeam } from "@/lib/bot-handoff";
 
 /**
@@ -490,7 +490,7 @@ export async function botTurn(sessionId: string, channel: "web" | "whatsapp", te
       options: ["طلب جديد", "كلم حد"],
     });
   };
-  const cancelInfo = () => say("done", { messages: [`تقدر تلغي طلب #${d.code} بنفسك من هنا: ${SITE_URL}/t/${d.token}\nهيظهرلك المبلغ اللي هيرجعلك قبل ما تأكد الإلغاء. ولو عايز حد يساعدك اكتب «كلم حد».`], options: ["كلم حد"] });
+  const cancelInfo = () => say("done", { messages: [`تقدر تلغي طلب #${d.code} بنفسك من هنا: ${SITE_URL}/t/${d.token}\nولو عايز حد يساعدك اكتب «كلم حد».`], options: ["كلم حد"] });
 
   // 1. danger first, whatever was being asked
   if (isDanger(input)) {
@@ -564,6 +564,7 @@ export async function botTurn(sessionId: string, channel: "web" | "whatsapp", te
 
   // 7. act on what the model understood
   const hello = s.step === "start" && channel === "web" ? "" : s.step === "start" ? "أهلاً بيك في قريب 💚 معاك مساعد قريب الآلي." : "";
+  if (hello) b.reply = dropGreeting(b.reply);
   if (b.action === "emergency") {
     if (d.phone) await alertTeam({ session: s.id, channel, kind: "emergency", phone: d.phone, name: d.customer_name, code: d.code, text: input });
     return say(s.step === "start" ? "service" : s.step, { messages: [DANGER_TEXT], options: ["نكمّل الحجز", "كلم حد"] });
