@@ -1,12 +1,13 @@
 "use client";
 
-import { count } from "@/lib/packages";
 import OpenShifts from "@/components/nurse/OpenShifts";
 import ContractBanner from "@/components/nurse/ContractBanner";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { dateTime, durationText, errorText, minutesLeft, money } from "@/lib/format";
+import { errorText, money } from "@/lib/format";
+import { clock, dayText } from "@/lib/journey";
+import { OfferCard, WaitingCard, type Offer } from "@/components/nurse/OfferCard";
 import NurseDocs from "@/components/nurse/NurseDocs";
 import NurseLocation from "@/components/nurse/NurseLocation";
 import PushCard from "@/components/nurse/PushCard";
@@ -17,17 +18,14 @@ export type Summary = {
   full_name: string; gender: string | null; points: number; rating: number | null;
   cycle_start: string; cycle_end: string; cycle_earnings: number; cycle_visits: number;
 };
-type Offer = {
-  offer_id: string; status: "sent" | "accepted"; request_code: number; service: string; service_kind: string; hours: number;
-  scheduled_at: string; zone: string | null; amount: number; note: string | null; urgent: boolean; sent_at: string; expires_at: string | null;
-  sessions?: number; every_days?: number; package?: string | null;
-};
+type NextVisit = { visit_id: string; status: string; service: string; starts_at: string; leave_at: string | null; address: string; district: string | null };
+const MOVING = ["on_the_way", "arrived", "started", "handed_over"];
 
 export default function NurseHome() {
   const supabase = supabaseBrowser();
   const [summary, setSummary] = useState<Summary | null>(null);
   const [offers, setOffers] = useState<Offer[]>([]);
-  const [visitCount, setVisitCount] = useState(0);
+  const [visits, setVisits] = useState<NextVisit[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ kind: "danger" | "success"; text: string } | null>(null);
   const [, tick] = useState(0);
@@ -36,7 +34,7 @@ export default function NurseHome() {
     const [s, o, v] = await Promise.all([supabase.rpc("my_summary"), supabase.rpc("my_offers"), supabase.rpc("my_visits")]);
     if (s.data?.[0]) setSummary(s.data[0]);
     setOffers((o.data as Offer[]) || []);
-    setVisitCount((v.data || []).length);
+    setVisits((v.data as NextVisit[]) || []);
   }, [supabase]);
 
   useEffect(() => {
@@ -46,7 +44,7 @@ export default function NurseHome() {
       .on("postgres_changes", { event: "*", schema: "public", table: "visits" }, () => load())
       .subscribe();
     const poll = setInterval(load, 60000);
-    const clock = setInterval(() => tick((t) => t + 1), 30000);
+    const clock = setInterval(() => tick((t) => t + 1), 15000);
     const onFocus = () => load();
     window.addEventListener("focus", onFocus);
     return () => { supabase.removeChannel(ch); clearInterval(poll); clearInterval(clock); window.removeEventListener("focus", onFocus); };
@@ -61,13 +59,14 @@ export default function NurseHome() {
     setBusy(null);
     if (error) setMsg({ kind: "danger", text: /no longer open/i.test(error.message) ? "الطلب ده اتقفل أو راح لحد تاني" : errorText(error) });
     else {
-      setMsg({ kind: "success", text: available ? "تمام! الإدارة هتأكد عليك، وهيوصلك إشعار بالعنوان." : "تمام، شكراً إنك رديت." });
+      setMsg({ kind: "success", text: available ? "تمام، اتسجلت موافقتك." : "تمام، شكراً إنك رديت." });
       load();
     }
   }
 
-  const open = offers.filter((o) => o.status === "sent");
+  const open = offers.filter((o) => o.status === "sent" && (!o.expires_at || new Date(o.expires_at).getTime() > Date.now()));
   const waiting = offers.filter((o) => o.status === "accepted");
+  const next = visits.find((v) => MOVING.includes(v.status)) || visits[0];
 
   return (
     <>
@@ -87,66 +86,41 @@ export default function NurseHome() {
       </header>
 
       <div className="m-body">
-        <InstallApp name="قريب ممرض" why="الطلبات الجديدة توصلك إشعار حتى لو الموبايل مقفول، وتفتح التطبيق بلمسة." />
+        {msg && <div className={"alert alert-" + msg.kind}>{msg.text}</div>}
+
+        {next && (
+          <Link href="/nurse/visits" className="m-card row-between" style={{ color: "inherit", background: "var(--brand-tint)", borderColor: "var(--brand)" }}>
+            <div>
+              <b>{MOVING.includes(next.status) ? "عندك زيارة شغالة دلوقتي" : `زيارتك الجاية: ${dayText(next.starts_at)} ${clock(next.starts_at)}`}</b>
+              <div className="small">{next.service}{next.district ? ` · ${next.district}` : ""}</div>
+              {!MOVING.includes(next.status) && next.leave_at && <div className="small">الأفضل {g("تنزلي", "تنزل")} الساعة <b>{clock(next.leave_at)}</b></div>}
+            </div>
+            <span className="btn btn-primary btn-sm">{MOVING.includes(next.status) ? "كمّل" : "افتحها"}</span>
+          </Link>
+        )}
+
+        {open.length > 0 && <h2 className="m-title">{open.length === 1 ? "طلب جديد ليك" : `${open.length} طلبات جديدة ليك`}</h2>}
+        {open.map((o) => <OfferCard key={o.offer_id} o={o} female={female} busy={busy === o.offer_id} onReply={(yes) => respond(o, yes)} />)}
+
+        {waiting.length > 0 && <h2 className="m-title">{g("وافقتي", "وافقت")} عليها، ومستنية التأكيد</h2>}
+        {waiting.map((o) => <WaitingCard key={o.offer_id} o={o} female={female} />)}
+
+        {/* what stops requests from arriving comes before "no requests" */}
         <ContractBanner />
         <NurseDocs compact />
         <NurseLocation compact />
         <PushCard />
-        <WeekStrip />
-        {msg && <div className={"alert alert-" + msg.kind}>{msg.text}</div>}
 
-        {visitCount > 0 && (
-          <Link href="/nurse/visits" className="m-card row-between" style={{ color: "inherit" }}>
-            <div><b>عندك {visitCount} {visitCount === 1 ? "زيارة" : "زيارات"} مؤكدة</b><div className="small muted">افتحها عشان تشوف العنوان وتبدأ</div></div>
-            <span className="btn btn-primary btn-sm">زياراتي</span>
-          </Link>
+        {open.length === 0 && waiting.length === 0 && (
+          <div className="m-card empty">
+            <b>مفيش طلبات جديدة دلوقتي</b>
+            <div className="small muted">أول ما ييجي طلب قريب منك في الأيام اللي سجلتها، هيوصلك إشعار ويظهر هنا.</div>
+          </div>
         )}
-
-        <h2 className="m-title">طلبات جديدة ليك</h2>
-        {open.length === 0 && <div className="m-card empty">مفيش طلبات جديدة دلوقتي. هيوصلك إشعار أول ما يجي طلب.</div>}
-        {open.map((o) => {
-          const left = minutesLeft(o.expires_at);
-          return (
-            <div key={o.offer_id} className="m-card">
-              <div className="row-between">
-                <b>{o.package || o.service} <span className="small muted" style={{ fontWeight: 400 }}>طلب #{o.request_code}</span></b>
-                {o.urgent && <span className="chip chip-danger">عاجل</span>}
-                {Number(o.sessions) > 1 && <span className="chip chip-brand">📦 {o.service_kind === "quick" ? count(Number(o.sessions), "جلسة", "جلسات") : count(Number(o.sessions), "يوم", "أيام")}</span>}
-              </div>
-              <dl className="kv" style={{ marginTop: 8 }}>
-                <dt>{Number(o.sessions) > 1 ? "أول يوم" : "الميعاد"}</dt><dd>{dateTime(o.scheduled_at)}</dd>
-                {Number(o.sessions) > 1 && <><dt>الجدول</dt><dd>{o.sessions} {o.service_kind === "quick" ? "جلسة" : "يوم"}، {Number(o.every_days) > 1 ? "يوم بعد يوم" : "كل يوم"} بنفس الميعاد</dd></>}
-                <dt>المنطقة</dt><dd>{o.zone || "—"}</dd>
-                {o.hours > 1 && <><dt>المدة</dt><dd>{Number(o.hours)} ساعة</dd></>}
-                {o.note && <><dt>ملاحظة</dt><dd>{o.note}</dd></>}
-              </dl>
-              <div className="row-between" style={{ marginTop: 10 }}>
-                <div><span className="small muted">{Number(o.sessions) > 1 ? "مبلغك للباقة كلها" : "مبلغك"}</span><div className="big">{money(o.amount)}</div>
-                  {Number(o.sessions) > 1 && <div className="small muted">{money(Number(o.amount) / Number(o.sessions))} لكل {o.service_kind === "quick" ? "جلسة" : "يوم"}، بيتحسب مع كل جلسة تخلص</div>}</div>
-                {left !== null && <div className="small">رد خلال <span className="countdown">{durationText(left)}</span></div>}
-              </div>
-              <div className="small muted" style={{ marginTop: 6 }}>العنوان وبيانات المريض بتوصلك بعد ما الإدارة تأكد عليك.{Number(o.sessions) > 1 ? " لما تقول متاح، إنت ملتزم بالباقة كلها، ولو حصل ظرف في يوم بلّغ الإدارة بدري." : ""}</div>
-              <div className="m-actions">
-                <button className="btn btn-primary" disabled={busy === o.offer_id} onClick={() => respond(o, true)}>{g("متاحة", "متاح")}، أقدر أروح</button>
-                <button className="btn" disabled={busy === o.offer_id} onClick={() => respond(o, false)}>{g("مش متاحة", "مش متاح")}</button>
-              </div>
-            </div>
-          );
-        })}
 
         <OpenShifts female={female} />
-
-        {waiting.length > 0 && (
-          <>
-            <h2 className="m-title">مستني تأكيد الإدارة</h2>
-            {waiting.map((o) => (
-              <div key={o.offer_id} className="m-card">
-                <div className="row-between"><b>{o.service}</b><span className="chip chip-warning">بانتظار التأكيد</span></div>
-                <div className="small muted" style={{ marginTop: 4 }}>{dateTime(o.scheduled_at)} · {o.zone} · {money(o.amount)}</div>
-              </div>
-            ))}
-          </>
-        )}
+        <WeekStrip />
+        <InstallApp name="قريب ممرض" why="الطلبات الجديدة توصلك إشعار حتى لو الموبايل مقفول، وتفتح التطبيق بلمسة." />
       </div>
     </>
   );

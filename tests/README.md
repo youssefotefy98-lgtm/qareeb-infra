@@ -16,6 +16,7 @@ that touches `supabase/` or `tests/` (`.github/workflows/tests.yml`).
 | 30_roster_swaps | swap one session / from a date, busy check, open shifts, claims, renewal |
 | 40_hiring_points | apply, screen, interview slots, booking clash, rebook, reminder, decision, papers, contract, leaderboard |
 | 50_privacy_access | what a visitor, a nurse and management can read or change |
+| 80_order_journey | next nurses asked automatically, reply windows, what the nurse sees, arrival time, late, problem, door code |
 | n8n/messages.test.mjs | no empty texts, no "undefined/null", valid WhatsApp numbers, no leaked address or phone |
 
 `tests/n8n/wf01.js`, `wf02.js`, `wf05.js` are copies of the code nodes in n8n. After changing a message in n8n,

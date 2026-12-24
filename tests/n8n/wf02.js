@@ -64,7 +64,7 @@ switch (e.event) {
     break;
   }
   case 'offer_expired':
-    admin('⌛ ' + nurseName + ' ما ' + g('ردتش', 'ردش') + ' على ' + head + '\nخلال ساعة. الطلب رجع جديد، اختار ممرض تاني من لوحة الإدارة.');
+    admin('⌛ ' + nurseName + ' ما ' + g('ردتش', 'ردش') + ' على ' + head + '\nوالمهلة خلصت، ومفيش ممرض تاني متاح نبعتله. الطلب رجع جديد، اختار ممرض من لوحة الإدارة.');
     break;
   case 'nurse_accepted':
     if (e.note !== 'by_phone') {
@@ -101,9 +101,23 @@ switch (e.event) {
     admin('⚠️ ' + nurseName + ' لسه ما ' + g('اتحركتش', 'اتحركش') + '\n' + head + '\nالميعاد: ' + (r.scheduled_at || '-') + '\nكلّم' + g('ها', 'ه') + (n && n.phone ? ': ' + n.phone : '') + ' أو بدّل الممرض من اللوحة.');
     break;
   case 'on_the_way':
-    customer(nurseName + ' في الطريق ليك دلوقتي 🚗\n— قريب');
+    // e.note = expected arrival, an estimate from the distance
+    customer(nurseName + ' في الطريق ليك دلوقتي 🚗' + (e.note ? '\nالمتوقع ' + g('توصل', 'يوصل') + ' حوالي ' + e.note + '.' : '') + (track ? '\nتابع وشوف كود الأمان من هنا: ' + track : '') + '\n— قريب');
     break;
+  case 'nurse_late':
+    customer('⏰ ' + nurseName + ' ' + g('هتتأخر', 'هيتأخر') + ' شوية، والمتوقع ' + g('توصل', 'يوصل') + ' حوالي ' + (e.note || '') + '. نعتذر عن التأخير.' + (track ? '\nتابع من هنا: ' + track : '') + '\n— قريب');
+    admin('⏰ ' + nurseName + ' ' + g('بلّغت إنها هتتأخر', 'بلّغ إنه هيتأخر') + '، والوصول المتوقع ' + (e.note || '') + '\n' + head + '\nالميعاد: ' + (r.scheduled_at || '-') + '\nالعميل وصله الوقت الجديد.');
+    break;
+  case 'nurse_problem': {
+    const L = ['🆘 ' + nurseName + ' ' + g('عندها', 'عنده') + ' مشكلة: ' + (e.note || '-'), head, 'الميعاد: ' + (r.scheduled_at || '-')];
+    if (p.address) L.push('العنوان: ' + p.address);
+    if (p.maps_url) L.push('الخريطة: ' + p.maps_url);
+    L.push('', 'كلّم الأسرة' + (c.phone ? ' (' + c.phone + ')' : '') + ' و' + nurseName + (n && n.phone ? ' (' + n.phone + ')' : '') + ' حالاً.');
+    admin(L.join('\n'));
+    break;
+  }
   case 'arrived':
+    customer('📍 ' + nurseName + ' ' + g('وصلت', 'وصل') + ' عند الباب. قبل ما تفتح، اسأل' + g('ها', 'ه') + ' على كود الأمان وطابقه باللي عندك' + (track ? ' هنا: ' + track : ' في صفحة المتابعة') + '\n— قريب');
     if (Number(v.late_minutes) > 10) admin('⏰ ' + nurseName + ' ' + g('وصلت', 'وصل') + ' متأخر ' + v.late_minutes + ' دقيقة\n' + head);
     break;
   case 'completed':
