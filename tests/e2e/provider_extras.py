@@ -50,12 +50,13 @@ with sync_playwright() as p:
     expect(pg.get_by_text("الجرح أحسن من امبارح")).to_be_visible(); shot("2-patient-history")
     print("PASS patient history")
 
-    notes = pg.get_by_placeholder("حالة المريض، أي حاجة لازم الإدارة أو الأهل يعرفوها")
+    notes = pg.get_by_placeholder("عملت إيه، وحالة المريض، وإيه اللي ياخدوا بالهم منه")
     pg.get_by_role("button", name="اكتب التقرير وقفّل الزيارة").click()
     pg.get_by_placeholder("120/80").fill("125/80"); notes.fill("الجرح نضيف")
     pg.reload(wait_until="networkidle")
     pg.get_by_role("button", name="اكتب التقرير وقفّل الزيارة").click()
     expect(notes).to_have_value("الجرح نضيف"); expect(pg.get_by_placeholder("120/80")).to_have_value("125/80")
+    pg.get_by_role("button", name="مستقرة", exact=True).click()
     pg.get_by_role("button", name="احفظ التقرير وقفّل الزيارة").click()
     expect(pg.get_by_text("التقرير اتحفظ", exact=False)).to_be_visible(timeout=15000)
     assert q(f"select status from visits where id='{now}'") == "completed"

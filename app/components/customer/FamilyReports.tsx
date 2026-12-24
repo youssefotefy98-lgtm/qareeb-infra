@@ -1,0 +1,36 @@
+import ReportBody from "@/components/ReportBody";
+import { CONDITION, CONDITION_CHIP, type Vitals } from "@/lib/report";
+import { clock, dayText } from "@/lib/journey";
+
+export type FamilyReport = {
+  session_no: number | null; at: string; nurse: string | null; condition: string; vitals: Vitals | null; medications: string[]; notes: string | null;
+};
+
+/** The last visit's report in full, and the earlier sessions of a package folded under it */
+export default function FamilyReports({ reports, sessions }: { reports: FamilyReport[]; sessions: number }) {
+  if (!reports.length) return null;
+  const [last, ...past] = reports;
+  const when = (r: FamilyReport) => [sessions > 1 && r.session_no ? `جلسة ${r.session_no}` : null, `${dayText(r.at)} ${clock(r.at)}`, r.nurse].filter(Boolean).join(" · ");
+  const chip = (r: FamilyReport) => <span className={"chip " + (CONDITION_CHIP[r.condition] || "")}>الحالة {CONDITION[r.condition] || r.condition}</span>;
+  return (
+    <section className="m-card" aria-label="تقرير الزيارة">
+      <div className="row-between"><b style={{ fontSize: 17 }}>تقرير الزيارة</b>{chip(last)}</div>
+      <div className="small muted">{when(last)}</div>
+      {last.condition === "urgent" && <div className="alert alert-danger" style={{ marginTop: 10 }}>فريق قريب عنده خبر بالحالة. لو فيه خطر على المريض، كلّم الإسعاف <a href="tel:123"><b>123</b></a> على طول.</div>}
+      {last.condition === "needs_follow_up" && <div className="alert alert-warning" style={{ marginTop: 10 }}>الحالة محتاجة متابعة. الأفضل تعرض التقرير على الطبيب المعالج.</div>}
+      <ReportBody vitals={last.vitals} medications={last.medications} notes={last.notes} />
+      <div className="small muted" style={{ marginTop: 12 }}>ده تقرير تمريض، مش تشخيص. وأي حد معاه لينك الصفحة هيشوفه، فابعته للي تثق فيهم بس.</div>
+      {past.length > 0 && (
+        <details className="j-more" style={{ marginTop: 14 }}>
+          <summary>تقارير الجلسات اللي فاتت ({past.length})</summary>
+          {past.map((r) => (
+            <div key={r.at} className="item">
+              <div className="row-between"><span className="small muted">{when(r)}</span>{chip(r)}</div>
+              <ReportBody vitals={r.vitals} medications={r.medications} notes={r.notes} />
+            </div>
+          ))}
+        </details>
+      )}
+    </section>
+  );
+}

@@ -12,7 +12,8 @@ const settings = {
 const route = (url) => url.includes('new-request') ? '01' : url.includes('hiring') ? '05' : '02';
 // events that only matter to n8n's calendar branch, or that are deliberately silent
 // started: the family sees it on the tracking page
-const silent = new Set(['hiring_booked', 'hiring_rebooked', 'started']);
+// patient_urgent_closed: management did it themselves
+const silent = new Set(['hiring_booked', 'hiring_rebooked', 'started', 'patient_urgent_closed']);
 const payloads = JSON.parse(readFileSync(process.argv[2], 'utf8'));
 let pass = 0; const fails = []; const seen = {};
 const bad = /undefined|\bnull\b|NaN|\[object Object\]|Invalid Date/;
@@ -26,7 +27,9 @@ for (const { url, body } of payloads) {
   catch (e) { fails.push(`[${wf} ${ev}] crashed: ${e.message}`); continue; }
   seen[wf + ' ' + ev] = (seen[wf + ' ' + ev] || 0) + out.length;
   // a decline while others are still being asked is not management's problem yet
-  if (!out.length && !silent.has(ev) && !(ev === 'nurse_declined' && body.note === 'others_pending')) { fails.push(`[${wf} ${ev}] no message at all`); continue; }
+  // money still due after the last visit: balance_due carries the thanks
+  const waitsForBalance = ev === 'completed' && Number(body.request?.left) > 0;
+  if (!out.length && !silent.has(ev) && !waitsForBalance && !(ev === 'nurse_declined' && body.note === 'others_pending')) { fails.push(`[${wf} ${ev}] no message at all`); continue; }
   for (const { json: m } of out) {
     const text = m.text || [m.title, m.body].filter(Boolean).join(' | ');
     const who = `[${wf} ${ev} -> ${m.to || '?'}]`;
@@ -39,6 +42,9 @@ for (const { url, body } of payloads) {
     if (/(على|ج\)?):\s*\n\s*واكتب في ملاحظة/.test(text)) { fails.push(`${who} says "transfer to:" with no InstaPay/wallet after it`); continue; }
     // a customer never gets the nurse's phone number
     if (m.to === 'customer' && body.nurse?.phone && text.includes(body.nurse.phone)) { fails.push(`${who} gives the nurse's phone to the customer`); continue; }
+    // the family hears from a person, not from an automatic message, that the patient is urgent; and the report is promised only when it is there
+    if (m.to === 'customer' && /عاجلة/.test(text)) { fails.push(`${who} tells the family the patient is urgent`); continue; }
+    if (m.to === 'customer' && ['completed', 'balance_due'].includes(ev) && !!body.request?.family_report !== /تقرير/.test(text)) { fails.push(`${who} report line does not match the report: ${text}`); continue; }
     pass++;
   }
 }

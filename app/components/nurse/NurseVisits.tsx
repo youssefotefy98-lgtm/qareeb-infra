@@ -123,7 +123,7 @@ export default function NurseVisits() {
     <>
       <header className="m-head"><h1>زياراتي</h1><div className="sub">{active.length ? "خطوة بخطوة، والزرار الأخضر بيقولك تعمل إيه" : "العنوان وبيانات المريض بيظهروا هنا بعد تأكيد الإدارة"}</div></header>
       {reportFor && (
-        <VisitReport visitId={reportFor.visit_id} isShift={reportFor.service_kind !== "quick"}
+        <VisitReport visitId={reportFor.visit_id} isShift={reportFor.service_kind !== "quick"} female={female}
           onCancel={() => setReportFor(null)}
           onDone={() => { setMsg({ id: reportFor.visit_id, kind: "success", text: "شكراً! التقرير اتحفظ، والزيارة اتقفلت ومبلغك اتسجل." }); setReportFor(null); load(); }} />
       )}

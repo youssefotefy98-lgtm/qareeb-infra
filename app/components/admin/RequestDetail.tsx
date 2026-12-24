@@ -9,20 +9,22 @@ import PaymentPanel, { depositMissing } from "@/components/PaymentPanel";
 import CancelModal from "@/components/CancelModal";
 import SessionPanel, { type Session } from "@/components/SessionPanel";
 import DeleteRequestModal from "./DeleteRequestModal";
+import ReportsTab from "./ReportsTab";
 import Icon from "./icons";
 import { useQueue } from "./QueueContext";
 import { DECLINE_LABEL, latestOffer, moneyPending, openOffers, refundOwed, stageOf, type Req, type Suggestion } from "./request-data";
 
-type Tab = "info" | "nurse" | "money" | "log";
+type Tab = "info" | "nurse" | "report" | "money" | "log";
 type Event = { id: number; type: string; at: string; note: string | null; profiles: { full_name: string } | null };
-const TABS: { key: Tab; label: string }[] = [{ key: "info", label: "الحالة" }, { key: "nurse", label: "الممرض" }, { key: "money", label: "الفلوس" }, { key: "log", label: "السجل" }];
+const TABS: { key: Tab; label: string }[] = [{ key: "info", label: "الحالة" }, { key: "nurse", label: "الممرض" }, { key: "report", label: "التقرير" }, { key: "money", label: "الفلوس" }, { key: "log", label: "السجل" }];
 
 /** One request in a side drawer: where it is, the one next step on top, then the details by subject */
 export default function RequestDetail({ r, onClose, onChanged: changed, onDeleted }: { r: Req; onClose: () => void; onChanged: () => void; onDeleted: () => void }) {
   const supabase = supabaseBrowser();
   const { reload } = useQueue();
   const stage = stageOf(r);
-  const [tab, setTab] = useState<Tab>(moneyPending(r) || refundOwed(r) ? "money" : stage === "nurse" ? "nurse" : "info");
+  const urgent = (r.visits || []).find((v) => v.urgent_at && !v.urgent_closed_at);
+  const [tab, setTab] = useState<Tab>(urgent ? "report" : moneyPending(r) || refundOwed(r) ? "money" : stage === "nurse" ? "nurse" : "info");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: "danger" | "success"; text: string } | null>(null);
   const [suggestions, setSuggestions] = useState<Suggestion[] | null>(null);
@@ -95,6 +97,7 @@ export default function RequestDetail({ r, onClose, onChanged: changed, onDelete
     Number(discount || 0) > 0 ? "اتعمل الخصم واتحسب السعر من جديد." : "اتشال الخصم.");
   const setPrice = () => run(() => supabase.rpc("set_request_price", { p_request: r.id, p_total: Number(finalPrice || 0), p_note: priceNote || null }),
     "السعر النهائي اتسجل واتبعت للعميل على واتساب مع العربون المطلوب.");
+  const closeUrgent = () => urgent && run(() => supabase.rpc("close_patient_urgent", { p_visit: urgent.id }), "اتسجل إنك تابعت الحالة، واتشالت من القايمة.");
   const renew = () => {
     if (!confirm("تعمل باقة جديدة لنفس الحالة تبدأ بعد آخر جلسة، وتتبعت لنفس الممرض؟")) return;
     run(() => supabase.rpc("renew_package", { p_request: r.id }), "اتعمل طلب التجديد واتبعت لنفس الممرض. هتلاقيه في الطلبات الشغالة.");
@@ -115,6 +118,10 @@ export default function RequestDetail({ r, onClose, onChanged: changed, onDelete
 
   // the one thing to do now
   const next = (() => {
+    if (urgent) return { alert: true, title: "حالة المريض عاجلة", text: `اتكتبت في التقرير ${ago(urgent.urgent_at)}. كلّم أهل المريض والممرض، ولو فيه خطر الإسعاف 123.`, action: <div className="row">
+      <a className="btn btn-primary" href={`tel:${r.customers?.phone}`}><Icon name="phone" size={16} />كلّم الأسرة</a>
+      {urgent.nurses && <a className="btn" href={`tel:${urgent.nurses.phone}`}><Icon name="phone" size={16} />كلّم {urgent.nurses.full_name}</a>}
+      <button className="btn" disabled={busy} onClick={closeUrgent}>اتابعت</button></div> };
     if (refundOwed(r)) return { title: `رجّع ${money(Number(r.refund_due) - Number(r.refunded_amount))} للعميل`, text: "رجّع الفلوس بنفس طريقة الدفع، وبعدين سجّلها.", action: <button className="btn btn-primary" onClick={() => setTab("money")}>سجّل الاسترداد</button> };
     if (moneyPending(r)) return { title: "فيه تحويل مستني تأكيدك", text: "اتأكد إن المبلغ وصل الحساب، وبعدين أكّده من الفلوس.", action: tab !== "money" && <button className="btn btn-primary" onClick={() => setTab("money")}>راجع التحويل</button> };
     if (stage === "price") return { title: "حدد السعر النهائي", text: <>السعر ده مبدئي ({money(r.estimate_total)}). العميل مش هيدفع غير لما يوصله السعر النهائي.</>, action: priceForm };
@@ -263,6 +270,8 @@ export default function RequestDetail({ r, onClose, onChanged: changed, onDelete
             </>
           )}
 
+          {tab === "report" && <ReportsTab requestId={r.id} sessions={Number(r.sessions)} stamp={r.updated_at + visits.map((v) => v.status).join()} />}
+
           {tab === "money" && (
             <>
               <section>
@@ -297,7 +306,7 @@ export default function RequestDetail({ r, onClose, onChanged: changed, onDelete
             <ol className="a-log">
               {!events && <li className="muted">بيحمّل...</li>}
               {events?.map((e) => (
-                <li key={e.id} className={["emergency", "nurse_problem", "nurse_late", "not_moving", "cancelled", "payment_rejected"].includes(e.type) ? "bad" : ""}>
+                <li key={e.id} className={["emergency", "patient_urgent", "nurse_problem", "nurse_late", "not_moving", "cancelled", "payment_rejected"].includes(e.type) ? "bad" : ""}>
                   <b>{EVENT_LABEL[e.type] || "تحديث على الطلب"}</b>
                   <span className="muted small">{whenText(e.at)}{e.profiles?.full_name ? ` · ${e.profiles.full_name}` : ""}</span>
                   {e.note && <span className="small">{/^\d+(\.\d+)?$/.test(e.note) ? money(e.note) : e.note}</span>}

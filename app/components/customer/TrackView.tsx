@@ -7,6 +7,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { dateTime, errorText, money, waLink } from "@/lib/format";
 import PaymentCard, { type Payment } from "./PaymentCard";
 import CancelBox, { type Quote } from "./CancelBox";
+import FamilyReports, { type FamilyReport } from "./FamilyReports";
 import InstallApp from "@/components/InstallApp";
 import { clock, dayText } from "@/lib/journey";
 
@@ -21,6 +22,7 @@ type Track = {
   visit_at?: string | null; session_no?: number | null; received_at?: string; nurse_found?: boolean;
   eta_at?: string | null; late?: boolean; door_code?: string | null;
   price_confirmed?: boolean; price_note?: string | null;
+  reports?: FamilyReport[];
 };
 
 export default function TrackView({ token }: { token: string }) {
@@ -74,7 +76,7 @@ export default function TrackView({ token }: { token: string }) {
   const [title, sub] =
     cancelled ? ["الطلب اتلغى", ""]
     : done ? ["الزيارة خلصت", "شكراً لثقتك في قريب"]
-    : inside ? [`${who} مع المريض دلوقتي`, "التقرير هيتسجل أول ما الزيارة تخلص"]
+    : inside ? [`${who} مع المريض دلوقتي`, "التقرير هيظهر هنا أول ما الزيارة تخلص"]
     : vs === "arrived" ? [`${who} ${f("وصلت", "وصل")} عند الباب`, "طابق كود الأمان قبل ما تفتح"]
     : vs === "on_the_way" ? [`${who} في الطريق ليك`, t.eta_at ? `المتوقع ${f("توصل", "يوصل")} حوالي ${clock(t.eta_at)}` : `الميعاد ${clock(when)}`]
     : booked ? [`${who} ${f("جاية", "جاي")} لك ${dayText(when)}`, t.eta_at ? `المتوقع ${f("توصل", "يوصل")} حوالي ${clock(t.eta_at)}` : `الساعة ${clock(when)}، وهنبلغك أول ما ${f("تتحرك", "يتحرك")}`]
@@ -127,6 +129,7 @@ export default function TrackView({ token }: { token: string }) {
             <button className="btn btn-sm" style={{ marginTop: 8 }} onClick={() => { navigator.clipboard.writeText(link); setCopied(true); }}>{copied ? "اتنسخ ✓" : "انسخ اللينك"}</button>
           </div>
         )}
+        <FamilyReports reports={t.reports || []} sessions={Number(t.sessions) || 1} />
         {t.payment && depositFirst && <PaymentCard token={token} code={t.code} p={t.payment} requestStatus={t.status} onDone={load} sessions={Number(t.sessions) || 1} />}
         {cancelled ? (
           <div className="alert alert-danger">

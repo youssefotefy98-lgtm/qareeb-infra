@@ -287,3 +287,6 @@
   .a-live { grid-template-columns: minmax(0, 1fr); }
   .a-live footer .btn { min-height: 38px; }
 }
+.a-report { display: grid; gap: 10px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.a-report .report { margin-top: 0; }
+.a-report .alert { margin: 0; }

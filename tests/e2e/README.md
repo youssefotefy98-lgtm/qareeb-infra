@@ -14,6 +14,7 @@ PostgREST version the server runs, and `gateway.py` standing in for Supabase's l
    nurse on the way / arrived → family sees it, and an applicant booking an interview.
 6. `python3 onboarding.py` takes one applicant through all five steps: apply → interview → orientation → papers,
    criminal record and contract → activated, checking her link, her app and the hiring board at each step.
+7. `python3 family_report.py`: the nurse writes a report, the family reads it, and an urgent patient reaches management.
 
 Screenshots go to `$E2E_OUT` (default `/tmp/qareeb-e2e`). Never point these at the production database.
 5. `python3 apps.py` checks that the three apps install (manifest, icons, install card on Android and iPhone) and pick up a new version.

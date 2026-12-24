@@ -23,6 +23,7 @@ const chatText = (i: QueueItem) => [i.phone || "ماسابش رقمه", i.detail
 
 /** What each to-do means, and the word on its button */
 export const QUEUE_KIND: Record<string, { label: string; action: string; detail?: (i: QueueItem) => string }> = {
+  patient_urgent: { label: "حالة المريض عاجلة", action: "اقرا التقرير" },
   emergency: { label: "طوارئ من الممرض", action: "افتح الطلب" },
   problem: { label: "الممرض بلّغ عن مشكلة", action: "افتح الطلب" },
   nurse_late: { label: "الممرض هيتأخر", action: "افتح الطلب" },
@@ -71,6 +72,7 @@ export const EVENT_LABEL: Record<string, string> = {
   cash_collected: "الممرض استلم كاش", refund_due: "مستحق استرداد للعميل", refund_sent: "الفلوس رجعت للعميل", package_topup: "العميل اتفكّر بدفعة الأسبوع الجاي",
   nurse_changed: "الممرض اتغيّر", session_removed: "الجلسة اتشالت من الممرض", shift_open: "الزيارة اتعرضت على الممرضين", shift_claimed: "ممرض طلب ياخد الزيارة",
   price_set: "السعر النهائي اتبعت للعميل",
+  patient_urgent: "الممرض كتب إن حالة المريض عاجلة", patient_urgent_closed: "الإدارة تابعت الحالة العاجلة",
 };
 
 /** "من 14 دقيقة", "بعد ساعتين", "من 3 أيام" */

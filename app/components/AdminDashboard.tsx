@@ -37,7 +37,12 @@ export default function AdminDashboard() {
     const { error } = await supabase.rpc("close_bot_handoff", { p_id: Number(ref) });
     if (error) setError(errorText(error)); else { setError(""); reload(); }
   }
-  const closer = (i: QueueItem) => (i.kind === "complaint" ? () => closeComplaint(i.ref!) : fromChat(i) ? () => closeChat(i.ref!) : undefined);
+  async function closeUrgent(ref: string) {
+    if (!confirm("كلمت الأسرة والممرض واطمنت على المريض؟ التنبيه هيتشال من القايمة.")) return;
+    const { error } = await supabase.rpc("close_patient_urgent", { p_visit: ref });
+    if (error) setError(errorText(error)); else { setError(""); reload(); }
+  }
+  const closer = (i: QueueItem) => (i.kind === "patient_urgent" ? () => closeUrgent(i.ref!) : i.kind === "complaint" ? () => closeComplaint(i.ref!) : fromChat(i) ? () => closeChat(i.ref!) : undefined);
 
   const n = (k: string) => Number(s?.[k] ?? 0);
   const items = queue?.items || [];
@@ -136,7 +141,7 @@ function Row({ i, onClose }: { i: QueueItem; onClose?: () => void }) {
       <span className="a-q-time">{ago(i.since)}</span>
       <div className="a-q-act">
         {i.phone && <a className="a-icon-btn" href={`tel:${i.phone}`} aria-label={`كلم ${i.title}`} title={i.phone}><Icon name="phone" size={16} /></a>}
-        {onClose && <button className="btn btn-sm" onClick={onClose}>{chat ? "خلص" : "اتحلت"}</button>}
+        {onClose && <button className="btn btn-sm" onClick={onClose}>{chat ? "خلص" : i.kind === "patient_urgent" ? "اتابعت" : "اتحلت"}</button>}
         {chat ? href && <a className={cls} href={href} target="_blank" rel="noreferrer">{k.action}</a>
           : (!onClose || i.request_id) && <Link className={cls} href={href}>{k.action}</Link>}
       </div>

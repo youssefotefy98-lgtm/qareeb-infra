@@ -120,16 +120,24 @@ switch (e.event) {
     customer('📍 ' + nurseName + ' ' + g('وصلت', 'وصل') + ' عند الباب. قبل ما تفتح، اسأل' + g('ها', 'ه') + ' على كود الأمان وطابقه باللي عندك' + (track ? ' هنا: ' + track : ' في صفحة المتابعة') + '\n— قريب');
     if (Number(v.late_minutes) > 10) admin('⏰ ' + nurseName + ' ' + g('وصلت', 'وصل') + ' متأخر ' + v.late_minutes + ' دقيقة\n' + head);
     break;
-  case 'completed':
+  case 'completed': {
+    // the readings stay on the link: WhatsApp messages get forwarded and show on the lock screen
+    const report = r.family_report && track;
     // a package session that is not the last one: a short note
-    if (Number(r.sessions) > 1 && Number(r.session_no) < Number(r.sessions)) { customer('✓ جلسة ' + r.session_no + ' من ' + r.sessions + ' في ' + (r.package || 'الباقة') + ' خلصت. التقرير على اللينك: ' + track); break; }
+    if (Number(r.sessions) > 1 && Number(r.session_no) < Number(r.sessions)) { customer('✓ جلسة ' + r.session_no + ' من ' + r.sessions + ' في ' + (r.package || 'الباقة') + ' خلصت.' + (report ? '\nاقرا تقرير ' + g('الممرضة', 'الممرض') + ' من هنا: ' + track : track ? '\nتابع من هنا: ' + track : '') + '\n— قريب'); break; }
     // when money is still due, balance_due sends the thanks together with the amount
-    if (!(Number(r.left) > 0)) customer('الزيارة خلصت، شكراً لثقتك في قريب 💚' + (track ? '\nقيّم الزيارة من هنا: ' + track : '') + '\nلو عندك أي ملاحظة ابعتهالنا هنا.');
+    if (Number(r.left) > 0) break;
+    // no "rate us" while the patient is unwell
+    if (r.patient_urgent) { customer('الزيارة خلصت.' + (report ? ' اقرا تقرير ' + g('الممرضة', 'الممرض') + ' من هنا: ' + track : '') + '\nلو محتاج أي حاجة ابعتلنا هنا، ولو فيه خطر على المريض كلّم الإسعاف 123 على طول.\n— قريب'); break; }
+    customer('الزيارة خلصت، شكراً لثقتك في قريب 💚' + (track ? '\n' + (report ? 'اقرا تقرير ' + g('الممرضة', 'الممرض') + ' وقيّم الزيارة' : 'قيّم الزيارة') + ' من هنا: ' + track : '') + '\nلو عندك أي ملاحظة ابعتهالنا هنا.');
     break;
+  }
   case 'balance_due': {
-    const L = ['الزيارة خلصت، شكراً لثقتك في قريب 💚', '', 'المتبقي على طلب #' + r.code + ': ' + ج(e.note || r.left) + '، حوّله على:'];
+    const L = ['الزيارة خلصت، شكراً لثقتك في قريب 💚'];
+    if (r.family_report && track) L.push('اقرا تقرير ' + g('الممرضة', 'الممرض') + ' من هنا: ' + track);
+    L.push('', 'المتبقي على طلب #' + r.code + ': ' + ج(e.note || r.left) + '، حوّله على:');
     L.push(...payLines());
-    L.push('وبعدها ابعت صورة التحويل هنا' + (track ? '، أو ارفعها من هنا: ' + track : '.'));
+    L.push('وبعدها ابعت صورة التحويل هنا' + (r.family_report && track ? '، أو ارفعها من نفس اللينك.' : track ? '، أو ارفعها من هنا: ' + track : '.'));
     L.push('— قريب');
     customer(L.join('\n'));
     break;
@@ -214,6 +222,17 @@ switch (e.event) {
     if (p.maps_url) lines.push('الخريطة: ' + p.maps_url);
     lines.push('أهل المريض: ' + cust, '', 'كلّم' + g('ها', 'ه') + ' حالاً.');
     admin(lines.join('\n'));
+    break;
+  }
+  case 'patient_urgent': {
+    // the nurse wrote in the report that the patient is urgent; the readings are on the request page
+    const L = ['🚨 حالة عاجلة: ' + (p.name || '-') + (p.age ? '، ' + p.age + ' سنة' : ''), 'طلب #' + r.code + ' - ' + (r.service || ''), '', nurseName + ' ' + g('كتبت', 'كتب') + ' في التقرير إن حالة المريض عاجلة.'];
+    if (e.note) L.push('"' + e.note + '"');
+    L.push('', 'كلّم أهل المريض: ' + cust, 'و' + nurseName + (n && n.phone ? ': ' + n.phone : ''));
+    if (p.address) L.push('العنوان: ' + p.address);
+    if (p.maps_url) L.push('الخريطة: ' + p.maps_url);
+    L.push('', 'التقرير كامل في صفحة الطلب. لما تخلص دوس "اتابعت" في لوحة الإدارة.');
+    admin(L.join('\n'));
     break;
   }
   case 'daily_summary': {
