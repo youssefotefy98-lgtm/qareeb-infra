@@ -59,7 +59,7 @@ export default function Landing({ services, whatsapp, refCode, packages = [], re
             <p className="lp-lead">ممرض مرخّص أو مساعد تمريض يجيلك البيت. تعرف السعر قبل ما تدفع، ومين جاي قبل ما يوصل، ويوصلك تقرير بعد كل زيارة.</p>
             <div className="lp-cta">
               <Link href={book} className="btn btn-primary lp-big">اطلب ممرض</Link>
-              <ChatButton className="btn lp-big" text="عايز أعرف السعر">اعرف السعر في الشات</ChatButton>
+              <ChatButton className="btn lp-big" >احجز بالشات</ChatButton>
             </div>
             {waHref && <p className="st-wa">أو <a href={waHref} target="_blank" rel="noreferrer">كلمنا على واتساب</a></p>}
           </div>
@@ -151,7 +151,7 @@ export default function Landing({ services, whatsapp, refCode, packages = [], re
 
       <section className="lp-wrap st-sec st-split"><div><h2>أسئلة بتتسأل كتير</h2></div><Faq list={faq} open={-1} /></section>
 
-      <CtaBand title="احكيلنا الحالة دلوقتي" text="تعرف السعر المبدئي في الشات، والنهائي بعد مراجعة الحالة وقبل أي دفع." bookHref={book} />
+      <CtaBand title="احكيلنا الحالة دلوقتي" text="احجز من الموقع أو بالشات في دقيقتين، ومختص بيراجع الحالة قبل أي دفع." bookHref={book} />
     </SiteShell>
   );
 }

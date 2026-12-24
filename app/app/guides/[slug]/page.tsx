@@ -38,7 +38,7 @@ export default async function GuidePage({ params }: P) {
         {g.medical && <p className="st-note">المعلومات دي عامة ومش بديل عن الطبيب المعالج. لو المريض في خطر كلم الإسعاف <a href="tel:123">123</a> فوراً.</p>}
         <section><h2>خدمات ليها علاقة</h2><div className="st-chips">{services.map((p) => <Link key={p.slug} href={`/services/${p.slug}`}>{p.title}</Link>)}</div></section>
       </article>
-      <CtaBand title="عايز حد يراجع الحالة معاك؟" text="احكيها في الشات، وتعرف الخدمة المناسبة والسعر المبدئي." />
+      <CtaBand title="عايز حد يراجع الحالة معاك؟" text="احكيها في الشات، ونقولك الخدمة المناسبة وتحجز من نفس المكان." />
     </SiteShell>
   );
 }

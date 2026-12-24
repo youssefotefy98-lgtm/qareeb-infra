@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata = pageMeta({
   title: "باقات تمريض منزلي ورعاية مسنين أسبوعية وشهرية",
-  description: "باقات مساعد تمريض، وشيفتات تمريض 12 و24 ساعة، ورعاية مركزة في البيت، وكورسات حقن وغيار جروح، بخصم لحد 20%. السعر على حسب الحالة، اعرفه من الشات.",
+  description: "باقات مساعد تمريض، وشيفتات تمريض 12 و24 ساعة، ورعاية مركزة في البيت، وكورسات حقن وغيار جروح، بخصم لحد 20%. احجز من الموقع أو بالشات.",
   path: "/packages",
 });
 
@@ -26,7 +26,7 @@ export default async function PackagesPage({ searchParams }: { searchParams: Pro
     })),
   };
   return (
-    <SiteShell bookHref={ref ? `/book?ref=${encodeURIComponent(ref)}` : "/book"} refCode={ref} chatText="عايز أعرف سعر باقة" jsonLd={[jsonLd, crumbsLd([{ name: "الباقات", path: "/packages" }])]}>
+    <SiteShell bookHref={ref ? `/book?ref=${encodeURIComponent(ref)}` : "/book"} refCode={ref} chatText="عايز باقة" jsonLd={[jsonLd, crumbsLd([{ name: "الباقات", path: "/packages" }])]}>
       <div className="st-top"><div className="lp-wrap">
         <Crumbs items={[{ t: "الباقات" }]} />
         <h1>باقات الرعاية في البيت</h1>
@@ -51,7 +51,7 @@ export default async function PackagesPage({ searchParams }: { searchParams: Pro
           <li><span>2</span><h3>بنراجع الحالة ونبعتلك السعر</h3><p>مختص بيراجع حالة المريض ويبعتلك السعر النهائي على واتساب. بعدها تدفع أول أسبوع بالإنستاباي أو المحفظة، والباقي أسبوع بأسبوع وهنفكرك قبلها.</p></li>
           <li><span>3</span><h3>تتابع كل جلسة</h3><p>من لينك المتابعة: الممرض اتحرك ووصل، وتقرير مكتوب بعد كل جلسة.</p></li>
         </ol>
-        <div style={{ marginTop: 26 }}><ChatButton text="عايز أعرف سعر باقة">اعرف سعر الباقة في الشات</ChatButton></div>
+        <div style={{ marginTop: 26 }}><ChatButton text="عايز باقة">احجز باقتك بالشات</ChatButton></div>
         <p className="small muted" style={{ marginTop: 12 }}>الأدوية والمستلزمات بتكون عند المريض.</p>
       </section>
     </SiteShell>

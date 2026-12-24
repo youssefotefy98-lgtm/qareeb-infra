@@ -34,7 +34,7 @@ export default async function ServicePage({ params }: P) {
   const faq = [...p.faq, ...GENERAL_FAQ.slice(0, 2)];
   const path = `/services/${p.slug}`;
   const book = list[0] ? `/book?service=${list[0].id}` : "/book";
-  const ask = `عايز أعرف سعر ${p.title}`;
+  const ask = `محتاج ${p.title}`;
   const jsonLd = [
     { "@context": "https://schema.org", "@type": "Service", name: p.title, description: p.summary, url: SITE_URL + path, serviceType: "Home nursing", provider, areaServed: CITIES },
     faqLd(faq), crumbsLd([{ name: p.title, path }]),
@@ -45,13 +45,13 @@ export default async function ServicePage({ params }: P) {
         <Crumbs items={[{ t: "الخدمات", href: "/#services" }, { t: p.title }]} />
         <h1>{p.title}</h1>
         <p className="lp-lead">{p.summary}</p>
-        <div className="lp-cta"><Link href={book} className="btn btn-primary lp-big">اطلب الخدمة دي</Link><ChatButton className="btn lp-big" text={ask}>اعرف السعر في الشات</ChatButton></div>
+        <div className="lp-cta"><Link href={book} className="btn btn-primary lp-big">اطلب الخدمة دي</Link><ChatButton className="btn lp-big" text={ask}>احجز بالشات</ChatButton></div>
       </div></div>
       <section className="lp-wrap st-sec st-cols"><List title="الخدمة بتشمل إيه" items={p.includes} /><List title="مناسبة لمين" items={p.forWho} /></section>
       <section className="lp-wrap st-sec st-cols"><List title="جهّز قبل الزيارة" items={p.prepare} />{NOT_INCLUDED[p.slug] && <List title="مش بتشمل" items={NOT_INCLUDED[p.slug]} no />}</section>
       <section className="lp-wrap st-sec"><div className="st-price">
         <h2>السعر على حسب حالة المريض</h2>
-        <p>احكي الحالة في الشات وتعرف السعر المبدئي. السعر النهائي بيوصلك على واتساب بعد ما مختص يراجع الحالة، وقبل أي دفع. <Link href="/guides/home-nursing-cost">إيه اللي بيحدد السعر؟</Link></p>
+        <p>ابعت الطلب من الموقع أو الشات، والسعر النهائي بيوصلك على واتساب بعد ما مختص يراجع الحالة، وقبل أي دفع. <Link href="/guides/home-nursing-cost">إيه اللي بيحدد السعر؟</Link></p>
         {list.length > 1 && <div className="st-chips" style={{ marginTop: 0 }}>{list.map((s) => <Link key={s.id} href={`/book?service=${s.id}`}>{s.name_ar}{s.name_ar.includes("ساعة") ? "" : ` · ${KIND[s.kind] || ""}`}</Link>)}</div>}
       </div></section>
       {pkgs.length > 0 && <section className="lp-wrap st-sec" id="packages"><h2>محتاجها كذا يوم؟ الباقة أوفر</h2><PackageCards list={pkgs} /></section>}

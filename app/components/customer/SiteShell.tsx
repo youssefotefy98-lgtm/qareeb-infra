@@ -15,7 +15,7 @@ const NAV = [
 ];
 
 /** Header, footer, chat and the phone action bar around every public marketing page */
-export default function SiteShell({ children, bookHref = "/book", bookText = "اطلب ممرض", chatText = "عايز أعرف السعر", refCode, jsonLd }: {
+export default function SiteShell({ children, bookHref = "/book", bookText = "اطلب ممرض", chatText, refCode, jsonLd }: {
   children: React.ReactNode; bookHref?: string; bookText?: string; chatText?: string; refCode?: string | null; jsonLd?: object[];
 }) {
   // a partner's code follows the visitor to the home, packages and booking pages
@@ -45,7 +45,7 @@ export default function SiteShell({ children, bookHref = "/book", bookText = "ا
         </div>
         <div className="lp-wrap small st-copy">© {BRAND.ar} {new Date().getFullYear()}</div>
       </footer>
-      <div className="st-bar"><Link href={bookHref} className="btn btn-primary">{bookText}</Link><ChatButton className="btn" text={chatText}>اعرف السعر في الشات</ChatButton></div>
+      <div className="st-bar"><Link href={bookHref} className="btn btn-primary">{bookText}</Link><ChatButton className="btn" text={chatText}>احجز بالشات</ChatButton></div>
       <ChatWidget />
     </div>
   );
@@ -56,12 +56,12 @@ export function Faq({ list, open = 0 }: { list: { q: string; a: string }[]; open
   return <div className="st-faq">{list.map((f, i) => <details key={f.q} open={i === open}><summary>{f.q}</summary><p>{f.a}</p></details>)}</div>;
 }
 
-export function CtaBand({ title, text, bookHref = "/book", chatText = "عايز أعرف السعر" }: { title: string; text: string; bookHref?: string; chatText?: string }) {
+export function CtaBand({ title, text, bookHref = "/book", chatText }: { title: string; text: string; bookHref?: string; chatText?: string }) {
   return (
     <section className="lp-wrap st-sec">
       <div className="st-cta">
         <div><h2>{title}</h2><p>{text}</p></div>
-        <div className="st-cta-btns"><Link href={bookHref} className="btn st-light">اطلب ممرض</Link><ChatButton className="btn st-line" text={chatText}>اعرف السعر في الشات</ChatButton></div>
+        <div className="st-cta-btns"><Link href={bookHref} className="btn st-light">اطلب ممرض</Link><ChatButton className="btn st-line" text={chatText}>احجز بالشات</ChatButton></div>
       </div>
     </section>
   );

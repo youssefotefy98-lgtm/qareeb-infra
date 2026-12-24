@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: P) {
   const a = areaBySlug((await params).slug);
   if (!a) return {};
   return pageMeta({ title: `تمريض منزلي في ${a.name}: ممرض لحد البيت`, path: `/areas/${a.slug}`,
-    description: `ممرض مرخّص أو مساعد تمريض يجيلك البيت في ${a.name}${a.alt?.length ? ` و${a.alt.slice(0, 2).join(" و")}` : ""}: حقن ومحاليل، غيار جروح، قسطرة، رعاية مسنين وشيفتات. اعرف السعر في الشات وتابع الزيارة لحد بابك.` });
+    description: `ممرض مرخّص أو مساعد تمريض يجيلك البيت في ${a.name}${a.alt?.length ? ` و${a.alt.slice(0, 2).join(" و")}` : ""}: حقن ومحاليل، غيار جروح، قسطرة، رعاية مسنين وشيفتات. احجز من الموقع أو بالشات وتابع الزيارة لحد بابك.` });
 }
 
 export default async function AreaPage({ params }: P) {
@@ -43,7 +43,7 @@ export default async function AreaPage({ params }: P) {
         <Crumbs items={[{ t: a.gov, href: "/#areas" }, { t: a.name }]} />
         <h1>تمريض منزلي في {a.name}</h1>
         <p className="lp-lead">ممرض مرخّص أو مساعد تمريض يجيلك البيت في {places.join(" و")}. تعرف السعر قبل الدفع، وتتابع الزيارة لحد بابك.</p>
-        <div className="lp-cta"><Link href="/book" className="btn btn-primary lp-big">اطلب ممرض في {a.name}</Link><ChatButton className="btn lp-big" text={ask}>اسأل في الشات</ChatButton></div>
+        <div className="lp-cta"><Link href="/book" className="btn btn-primary lp-big">اطلب ممرض في {a.name}</Link><ChatButton className="btn lp-big" text={ask}>احجز بالشات</ChatButton></div>
       </div></div>
       <section className="lp-wrap st-sec"><h2>الخدمات المتاحة في {a.name}</h2>
         <div className="st-needs">{SERVICE_PAGES.map((p) => <Link key={p.slug} href={`/services/${p.slug}`}><span className="st-ic"><Icon name={SERVICE_ICON[p.slug] ?? "hands"} /></span><b>{p.title}</b></Link>)}</div>
