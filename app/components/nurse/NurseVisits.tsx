@@ -4,18 +4,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { dateTime, errorText, money } from "@/lib/format";
 import VisitReport from "@/components/nurse/VisitReport";
-import EmergencyButton from "@/components/nurse/EmergencyButton";
-import CashCollect from "@/components/nurse/CashCollect";
+import VisitCard, { type Visit } from "@/components/nurse/VisitCard";
+import { clock, dayText } from "@/lib/journey";
 
-type Visit = {
-  visit_id: string; status: string; request_code: number; service: string; service_kind: string;
-  starts_at: string; ends_at: string; patient_name: string; age: number | null; gender: string | null;
-  diagnosis: string | null; allergies: string | null; address: string; lat: number | null; lng: number | null;
-  zone: string | null; amount: number; note: string | null; late_minutes: number | null;
-  customer_left: number; cash_collected: number; session_no: number | null; sessions: number;
-};
 
-const NEXT: Record<string, { step: string; label: string; needsLocation: boolean } | undefined> = {
+export const NEXT: Record<string, { step: string; label: string; needsLocation: boolean } | undefined> = {
   scheduled: { step: "on_the_way", label: "اتحركت 🚗", needsLocation: true },
   confirmed: { step: "on_the_way", label: "اتحركت 🚗", needsLocation: true },
   on_the_way: { step: "arrived", label: "وصلت 📍", needsLocation: true },
@@ -23,11 +16,7 @@ const NEXT: Record<string, { step: string; label: string; needsLocation: boolean
   started: { step: "complete", label: "اكتب التقرير وقفّل الزيارة", needsLocation: false },
   handed_over: { step: "complete", label: "خلصت الزيارة ✓", needsLocation: false },
 };
-const STATUS_TEXT: Record<string, string> = {
-  scheduled: "مؤكدة", confirmed: "مؤكدة", on_the_way: "في الطريق", arrived: "وصلت", started: "شغال دلوقتي",
-  handed_over: "اتسلّمت", completed: "خلصت",
-};
-const ORDER = ["confirmed", "on_the_way", "arrived", "started", "completed"];
+const MOVING = ["on_the_way", "arrived", "started", "handed_over"];
 
 function getLocation(): Promise<{ lat: number; lng: number }> {
   return new Promise((resolve, reject) => {
@@ -35,7 +24,7 @@ function getLocation(): Promise<{ lat: number; lng: number }> {
     navigator.geolocation.getCurrentPosition(
       (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }),
       (e) => reject(new Error(e.code === 1 ? "اسمح لقريب يعرف مكانك من إعدادات المتصفح عشان نسجل الخطوة" : "مش قادرين نحدد مكانك، جرّب تاني في مكان مفتوح")),
-      { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 },
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
     );
   });
 }
@@ -56,9 +45,12 @@ export default function NurseVisits() {
   const [msg, setMsg] = useState<{ id: string; kind: "danger" | "success"; text: string; far?: boolean } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const photoFor = useRef<Visit | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [female, setFemale] = useState(false);
   const [reportFor, setReportFor] = useState<Visit | null>(null);
   const [adminPhone, setAdminPhone] = useState<string | null>(null);
-  useEffect(() => { supabase.rpc("public_contact").then(({ data }: { data: { whatsapp: string | null } | null }) => setAdminPhone(data?.whatsapp || null)); }, [supabase]);
+  useEffect(() => { supabase.rpc("public_contact").then(({ data }: { data: { whatsapp: string | null } | null }) => setAdminPhone(data?.whatsapp || null));
+    supabase.rpc("my_summary").then(({ data }: { data: { gender: string | null }[] | null }) => setFemale(data?.[0]?.gender === "female")); }, [supabase]);
 
   const load = useCallback(async () => {
     const { data } = await supabase.rpc("my_visits", { p_include_recent: true });
@@ -98,7 +90,7 @@ export default function NurseVisits() {
           p_visit: v.visit_id, p_step: next.step, p_lat: loc?.lat ?? null, p_lng: loc?.lng ?? null, p_photo: photoPath ?? null,
         });
         if (error) throw error;
-        setMsg({ id: v.visit_id, kind: "success", text: next.step === "on_the_way" ? "ربنا معاك، العميل عرف إنك في الطريق." : "اتسجلت ✓" });
+        setMsg({ id: v.visit_id, kind: "success", text: next.step === "on_the_way" ? "ربنا معاك، العميل عرف إنك في الطريق." : next.step === "arrived" ? "اتسجل وصولك ✓" : "بالتوفيق ✓" });
       }
       load();
     } catch (e) {
@@ -122,10 +114,14 @@ export default function NurseVisits() {
 
   const active = rows.filter((v) => v.status !== "completed");
   const done = rows.filter((v) => v.status === "completed");
+  // one visit at a time: the one under way, then the one picked, then the nearest
+  const moving = active.find((v) => MOVING.includes(v.status));
+  const focus = moving || active.find((v) => v.visit_id === picked) || active[0];
+  const rest = active.filter((v) => v !== focus);
 
   return (
     <>
-      <header className="m-head"><h1>زياراتي</h1><div className="sub">العنوان وبيانات المريض بتظهر هنا بعد تأكيد الإدارة</div></header>
+      <header className="m-head"><h1>زياراتي</h1><div className="sub">{active.length ? "خطوة بخطوة، والزرار الأخضر بيقولك تعمل إيه" : "العنوان وبيانات المريض بيظهروا هنا بعد تأكيد الإدارة"}</div></header>
       {reportFor && (
         <VisitReport visitId={reportFor.visit_id} isShift={reportFor.service_kind !== "quick"}
           onCancel={() => setReportFor(null)}
@@ -136,44 +132,17 @@ export default function NurseVisits() {
       <div className="m-body">
         {loading && <div className="m-card empty">بيحمّل...</div>}
         {!loading && active.length === 0 && <div className="m-card empty">مفيش زيارات مؤكدة دلوقتي.</div>}
-        {active.map((v) => {
-          const next = NEXT[v.status];
-          const step = ORDER.indexOf(v.status === "scheduled" ? "confirmed" : v.status);
-          const maps = v.lat && v.lng ? `https://www.google.com/maps/dir/?api=1&destination=${v.lat},${v.lng}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v.address)}`;
-          return (
-            <div key={v.visit_id} className="m-card">
-              <div className="row-between">
-                <b>{v.service}{Number(v.sessions) > 1 && v.session_no ? <span className="small muted"> · جلسة {v.session_no} من {v.sessions}</span> : null}</b>
-                <span className="chip chip-brand">{STATUS_TEXT[v.status] || v.status}</span>
-              </div>
-              <div className="steps" aria-hidden style={{ marginTop: 8 }}>{ORDER.slice(0, 4).map((s, i) => <span key={s} className={i <= step ? "on" : ""} />)}</div>
-              <dl className="kv" style={{ marginTop: 10 }}>
-                <dt>الميعاد</dt><dd>{dateTime(v.starts_at)}</dd>
-                <dt>المريض</dt><dd>{v.patient_name}{v.age ? `، ${v.age} سنة` : ""}</dd>
-                {v.diagnosis && <><dt>التشخيص</dt><dd>{v.diagnosis}</dd></>}
-                {v.allergies && <><dt>حساسية</dt><dd style={{ color: "var(--danger)", fontWeight: 700 }}>⚠️ {v.allergies}</dd></>}
-                <dt>العنوان</dt><dd>{v.address}{v.zone ? ` · ${v.zone}` : ""}</dd>
-                {v.note && <><dt>ملاحظة</dt><dd>{v.note}</dd></>}
-                <dt>مبلغك</dt><dd><b>{money(v.amount)}</b></dd>
-              </dl>
-              <a className="btn btn-block" style={{ marginTop: 10 }} href={maps} target="_blank" rel="noreferrer">افتح الطريق على الخريطة</a>
-              {msg?.id === v.visit_id && <div className={"alert alert-" + msg.kind} style={{ marginTop: 10 }}>{msg.text}</div>}
-              {msg?.id === v.visit_id && msg.far && (
-                <button className="btn btn-block" style={{ marginTop: 8 }} disabled={busy === v.visit_id}
-                  onClick={() => { photoFor.current = v; fileRef.current?.click(); }}>📷 صوّر الباب وسجّل الوصول</button>
-              )}
-              {["arrived", "started", "handed_over"].includes(v.status) && (
-                <CashCollect visitId={v.visit_id} left={Number(v.customer_left || 0)} collected={Number(v.cash_collected || 0)} onDone={load} />
-              )}
-              {next && (
-                <button className="btn btn-primary m-btn-main" disabled={busy === v.visit_id} onClick={() => doStep(v)}>
-                  {busy === v.visit_id ? "..." : next.label}
-                </button>
-              )}
-              {["on_the_way", "arrived", "started"].includes(v.status) && <EmergencyButton visitId={v.visit_id} adminPhone={adminPhone} />}
-            </div>
-          );
-        })}
+        {focus && (
+          <VisitCard key={focus.visit_id} v={focus} female={female} busy={busy === focus.visit_id} msg={msg?.id === focus.visit_id ? msg : null} adminPhone={adminPhone}
+            action={NEXT[focus.status]?.label} onAction={() => doStep(focus)} onPhoto={() => { photoFor.current = focus; fileRef.current?.click(); }} reload={load} />
+        )}
+        {rest.length > 0 && <h2 className="m-title">بعد كده</h2>}
+        {rest.map((v) => (
+          <button key={v.visit_id} type="button" className="m-card j-row row-between" disabled={!!moving} onClick={() => { setPicked(v.visit_id); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
+            <span><b>{dayText(v.starts_at)} {clock(v.starts_at)}</b><br /><span className="small muted">{v.service} · {v.patient_name}{v.district ? ` · ${v.district}` : ""}{Number(v.sessions) > 1 && v.session_no ? ` · جلسة ${v.session_no} من ${v.sessions}` : ""}</span></span>
+            {!moving && <span className="small" style={{ color: "var(--brand)", fontWeight: 700 }}>افتح</span>}
+          </button>
+        ))}
         {done.length > 0 && (
           <>
             <h2 className="m-title">خلصت الأسبوع ده</h2>

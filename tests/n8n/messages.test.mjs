@@ -11,8 +11,8 @@ const settings = {
 };
 const route = (url) => url.includes('new-request') ? '01' : url.includes('hiring') ? '05' : '02';
 // events that only matter to n8n's calendar branch, or that are deliberately silent
-// arrived: management hears only when the nurse is more than 10 minutes late
-const silent = new Set(['hiring_booked', 'hiring_rebooked', 'arrived']);
+// started: the family sees it on the tracking page
+const silent = new Set(['hiring_booked', 'hiring_rebooked', 'started']);
 const payloads = JSON.parse(readFileSync(process.argv[2], 'utf8'));
 let pass = 0; const fails = []; const seen = {};
 const bad = /undefined|\bnull\b|NaN|\[object Object\]|Invalid Date/;
@@ -25,7 +25,8 @@ for (const { url, body } of payloads) {
   try { out = new Function('$', '$input', code(wf))($, $input); }
   catch (e) { fails.push(`[${wf} ${ev}] crashed: ${e.message}`); continue; }
   seen[wf + ' ' + ev] = (seen[wf + ' ' + ev] || 0) + out.length;
-  if (!out.length && !silent.has(ev)) { fails.push(`[${wf} ${ev}] no message at all`); continue; }
+  // a decline while others are still being asked is not management's problem yet
+  if (!out.length && !silent.has(ev) && !(ev === 'nurse_declined' && body.note === 'others_pending')) { fails.push(`[${wf} ${ev}] no message at all`); continue; }
   for (const { json: m } of out) {
     const text = m.text || [m.title, m.body].filter(Boolean).join(' | ');
     const who = `[${wf} ${ev} -> ${m.to || '?'}]`;

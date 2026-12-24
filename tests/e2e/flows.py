@@ -61,7 +61,7 @@ with sync_playwright() as p:
             fam.get_by_role("button", name="ابعت الطلب").click()
             fam.wait_for_url(re.compile(r"/t/[0-9a-f-]{36}"), timeout=30000)
             fam.wait_for_load_state("networkidle")
-            expect(fam.get_by_text("بنراجع حالة المريض")).to_be_visible()
+            expect(fam.get_by_role("heading", name="بنراجع حالة المريض")).to_be_visible()
             expect(fam.get_by_text("حوّلت؟ ابعت لنا إثبات التحويل")).to_have_count(0)
             state["track"] = fam.url; shot(fam, "1-family-tracking-review")
         step("الأسرة تحجز من الموقع وتوصل لصفحة المتابعة (السعر بيتراجع، مفيش دفع)", book)
@@ -108,8 +108,10 @@ with sync_playwright() as p:
             pg.goto(BASE + "/nurse", wait_until="networkidle")
             code = q(f"select r.code from requests r join patients p on p.id=r.patient_id where p.full_name='{PATIENT}'")
             card = pg.locator(".m-card", has_text=f"طلب #{code}").filter(has=pg.get_by_role("button", name=re.compile("أقدر أروح"))).first
+            shot(pg, "4a-nurse-new-offer")
             card.get_by_role("button", name=re.compile("أقدر أروح")).click()
             pg.wait_for_timeout(1500)
+            expect(pg.get_by_text("العميل يدفع العربون")).to_be_visible()   # the waiting steps
             shot(pg, "4-nurse-accepted")
             assert q(f"select count(*) from offers o join requests r on r.id=o.request_id join patients p on p.id=r.patient_id where p.full_name='{PATIENT}' and o.status='accepted'") == "1"
         step("الممرضة توافق على العرض من تطبيقها", nurse_accept)
@@ -125,20 +127,41 @@ with sync_playwright() as p:
         def move():
             # put the visit at the patient's address so the arrival check passes
             q(f"update patients set lat=30.0512, lng=31.3410 where full_name='{PATIENT}'")
+            # ... and today, because "on my way" opens 4 hours before the visit; other visits step aside
+            q(f"update visits set status='cancelled' where nurse_id=(select id from nurses where profile_id='{state['nurse']}') and status not in ('completed','cancelled') and request_id<>(select r.id from requests r join patients p on p.id=r.patient_id where p.full_name='{PATIENT}')")
+            q(f"update visits v set starts_at=now()+interval '90 minutes', ends_at=now()+interval '150 minutes' from requests r join patients p on p.id=r.patient_id where r.id=v.request_id and p.full_name='{PATIENT}'")
+            code = q(f"select v.door_code from visits v join requests r on r.id=v.request_id join patients p on p.id=r.patient_id where p.full_name='{PATIENT}'")
             pg = state["npg"]
             pg.goto(BASE + "/nurse/visits", wait_until="networkidle")
             card = pg.locator(".m-card", has_text=PATIENT).first
+            shot(pg, "6a-nurse-before-leaving")
+            state["nctx"].set_geolocation({"latitude": 30.1000, "longitude": 31.3410})   # about 5 km away
             card.get_by_role("button", name=re.compile("اتحركت")).click()
             expect(card.get_by_role("button", name=re.compile("وصلت"))).to_be_visible(timeout=15000)
+            card.get_by_role("button", name="هتأخر").click(); shot(pg, "6b-nurse-late-choices")
+            pg.get_by_role("button", name="20 دقيقة").click()
+            expect(card.get_by_text("العميل والإدارة عرفوا", exact=False)).to_be_visible(timeout=15000)
+            card.get_by_role("button", name="عندي مشكلة").click()
+            pg.get_by_role("button", name="مش لاقي العنوان").click(); shot(pg, "6c-nurse-problem-choices")
+            pg.get_by_role("button", name="بلّغ الإدارة").click()
+            expect(card.get_by_text("الإدارة اتبلغت (مش لاقي العنوان)", exact=False)).to_be_visible(timeout=15000)
+            shot(pg, "6d-nurse-on-the-way")
+            fam.goto(state["track"], wait_until="networkidle")
+            expect(fam.get_by_role("heading", name=re.compile("في الطريق ليك"))).to_be_visible()
+            expect(fam.get_by_text("المتوقع", exact=False).first).to_be_visible()
+            expect(fam.get_by_label(f"كود الأمان {code}")).to_be_visible()
+            shot(fam, "6e-family-on-the-way")
+            state["nctx"].set_geolocation({"latitude": 30.0512, "longitude": 31.3410})
             card.get_by_role("button", name=re.compile("وصلت")).click()
             pg.wait_for_timeout(2000); shot(pg, "6-nurse-arrived")
             st = q(f"select v.status from visits v join requests r on r.id=v.request_id join patients p on p.id=r.patient_id where p.full_name='{PATIENT}'")
             assert st == "arrived", f"visit status is {st}"
+            expect(card.get_by_label(f"كود الأمان {code}")).to_be_visible()   # the same code on both phones
             fam.goto(state["track"], wait_until="networkidle")
-            txt = fam.inner_text("body")
-            assert "في الطريق ليك" in txt and "وصل" in txt, "tracking does not show the steps"
+            expect(fam.get_by_role("heading", name=re.compile("عند الباب"))).to_be_visible()
+            expect(fam.get_by_label(f"كود الأمان {code}")).to_be_visible()
             shot(fam, "7-family-sees-arrival")
-        step("الممرضة: اتحركت ثم وصلت (بالمكان)، والأسرة شايفة ده في المتابعة", move)
+        step("الممرضة: اتحركت، هتتأخر، بلّغت مشكلة، ثم وصلت، والأسرة شايفة الوقت وكود الأمان", move)
 
         def hire():
             pg = b.new_context(**phone).new_page()
