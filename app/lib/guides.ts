@@ -6,13 +6,15 @@ import { BRAND } from "@/lib/site";
  */
 export type Guide = {
   slug: string; title: string; seoTitle: string; summary: string; answer: string; updated: string;
+  /** Medical advice waiting for the medical lead: stays off the site until this line is removed. */
+  awaitingReview?: boolean;
   sections: { h: string; p?: string; list?: string[] }[];
   faq: { q: string; a: string }[];
   sources?: { t: string; url: string }[];
   services: string[]; medical?: boolean;
 };
 
-export const GUIDES: Guide[] = [
+const ALL_GUIDES: Guide[] = [
   {
     slug: "choose-home-nurse",
     title: "إزاي تختار ممرض منزلي: 8 أسئلة قبل ما حد يدخل بيتك",
@@ -70,6 +72,7 @@ export const GUIDES: Guide[] = [
     services: ["patient-care-aide", "elderly-care", "nursing-shifts"],
   },
   {
+    awaitingReview: true,
     slug: "hospital-discharge-checklist",
     title: "المريض خارج من المستشفى: جهّز البيت في 6 خطوات",
     seoTitle: "تجهيز البيت لمريض خارج من المستشفى: قايمة كاملة",
@@ -91,6 +94,7 @@ export const GUIDES: Guide[] = [
     services: ["wound-care", "injections-iv", "icu-at-home"], medical: true,
   },
   {
+    awaitingReview: true,
     slug: "prevent-bedsores",
     title: "قرح الفراش: إزاي تحمي المريض، وإمتى تكلم الطبيب",
     seoTitle: "الوقاية من قرح الفراش في البيت وعلاماتها الأولى",
@@ -111,4 +115,5 @@ export const GUIDES: Guide[] = [
   },
 ];
 
+export const GUIDES = ALL_GUIDES.filter((g) => !g.awaitingReview);
 export const guideBySlug = (slug: string) => GUIDES.find((g) => g.slug === slug);

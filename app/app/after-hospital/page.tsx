@@ -1,3 +1,4 @@
+import { guideBySlug } from "@/lib/guides";
 import Link from "next/link";
 import SiteShell, { Crumbs, CtaBand, Faq } from "@/components/customer/SiteShell";
 import ChatButton from "@/components/customer/ChatButton";
@@ -35,7 +36,7 @@ export default function AfterHospital() {
       </section>
       <section className="lp-wrap st-sec st-cols">
         <div><h2>لو المريض</h2><ul className="st-list">{DISCHARGE_CASES.map((x) => <li key={x}>{x}</li>)}</ul></div>
-        <div><h2>جهّز قبل الخروج</h2><ul className="st-list">{DISCHARGE_PREPARE.map((x) => <li key={x}>{x}</li>)}</ul><p style={{ marginTop: 14 }}><Link href="/guides/hospital-discharge-checklist">القايمة الكاملة لتجهيز البيت</Link></p></div>
+        <div><h2>جهّز قبل الخروج</h2><ul className="st-list">{DISCHARGE_PREPARE.map((x) => <li key={x}>{x}</li>)}</ul>{guideBySlug("hospital-discharge-checklist") && <p style={{ marginTop: 14 }}><Link href="/guides/hospital-discharge-checklist">القايمة الكاملة لتجهيز البيت</Link></p>}</div>
       </section>
       <section className="lp-wrap st-sec"><h2>خدمات ممكن المريض يحتاجها</h2>
         <div className="st-needs">{SERVICE_PAGES.filter((p) => FIT.includes(p.slug)).map((p) => <Link key={p.slug} href={`/services/${p.slug}`}><span className="st-ic"><Icon name={SERVICE_ICON[p.slug] ?? "hands"} /></span><b>{p.title}</b></Link>)}</div>
