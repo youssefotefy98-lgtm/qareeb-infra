@@ -8,6 +8,7 @@ export async function alertTeam(h: { session: string; channel: "web" | "whatsapp
   const db = supabaseAdmin();
   // one alert per conversation and kind every 10 minutes, unless a phone number has just been added
   const { data: last } = await db.from("bot_handoffs").select("id, alerted, phone").eq("session_id", h.session).eq("kind", h.kind)
+    .is("closed_at", null)   // a request management already closed is finished: the next one is new
     .gt("created_at", new Date(Date.now() - 600000).toISOString()).order("id", { ascending: false }).limit(1).maybeSingle();
   if (last && last.alerted && (last.phone || !h.phone)) return true;
   // the number arrived after the request: it completes the same row
