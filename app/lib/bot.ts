@@ -585,7 +585,8 @@ export async function botTurn(sessionId: string, channel: "web" | "whatsapp", te
   const before = [hello, b.ask_next && !choosing ? dropQuestions(b.reply) : b.reply, ...notes].filter(Boolean);
   // a price when asked, and once when the service becomes known (the plan step shows it by itself)
   const priced = svcs.find((x) => x.id === (b.price_of ?? (d.service_id !== had ? d.service_id : undefined)));
-  if (priced && !(b.ask_next && next === "plan" && priced.id === d.service_id)) before.push(await priceLine(priced, d.zone_id));
+  // the visitor has just chosen between these very prices: they are not repeated
+  if (priced && !(asking === "plan" && priced.id === d.service_id) && !(b.ask_next && next === "plan" && priced.id === d.service_id)) before.push(await priceLine(priced, d.zone_id));
   if (!b.ask_next && before.length) {
     const options = channel === "web" && next === "service" ? svcs.map((x) => x.name_ar) : next === "service" ? undefined : ["نكمّل الحجز", "كلم حد"];
     return say(next, { messages: before, options });
