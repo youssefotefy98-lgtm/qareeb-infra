@@ -6,7 +6,7 @@ import type { StageKey } from "@/lib/admin";
 export type Nurse = { full_name: string; phone: string; gender: string | null };
 export type Offer = {
   id: string; status: string; sent_at: string; expires_at: string | null;
-  whatsapp_sent_at: string | null; responded_at: string | null; nurses: Nurse | null;
+  whatsapp_sent_at: string | null; responded_at: string | null; decline_reason: string | null; nurses: Nurse | null;
 };
 export type Req = {
   id: string; code: number; status: RequestStatus; urgent: boolean; scheduled_at: string; source: string;
@@ -47,7 +47,10 @@ export const SELECT = `id, code, status, urgent, scheduled_at, source, admin_not
   patients(full_name, age, gender, diagnosis, allergies, address, lat, lng, district, zones(name_ar)),
   customers(full_name, phone),
   partners(name),
-  offers(id, status, sent_at, expires_at, whatsapp_sent_at, responded_at, nurses(full_name, phone, gender))`;
+  offers(id, status, sent_at, expires_at, whatsapp_sent_at, responded_at, decline_reason, nurses(full_name, phone, gender))`;
+
+/** Why a nurse said no, in the nurse app's own choices */
+export const DECLINE_LABEL: Record<string, string> = { day: "مش فاضي اليوم ده", far: "المكان بعيد", pay: "المبلغ قليل", skill: "الخدمة مش بيعملها", other: "سبب تاني" };
 
 /** The offer that matters: the one a nurse took, otherwise the newest */
 export function latestOffer(r: Req) {

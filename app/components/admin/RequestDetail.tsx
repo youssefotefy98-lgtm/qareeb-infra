@@ -11,7 +11,7 @@ import SessionPanel, { type Session } from "@/components/SessionPanel";
 import DeleteRequestModal from "./DeleteRequestModal";
 import Icon from "./icons";
 import { useQueue } from "./QueueContext";
-import { latestOffer, moneyPending, openOffers, refundOwed, stageOf, type Req, type Suggestion } from "./request-data";
+import { DECLINE_LABEL, latestOffer, moneyPending, openOffers, refundOwed, stageOf, type Req, type Suggestion } from "./request-data";
 
 type Tab = "info" | "nurse" | "money" | "log";
 type Event = { id: number; type: string; at: string; note: string | null; profiles: { full_name: string } | null };
@@ -42,6 +42,7 @@ export default function RequestDetail({ r, onClose, onChanged: changed, onDelete
   const onChanged = () => { changed(); reload(); };
 
   const o = latestOffer(r), waitingFor = openOffers(r), p = r.patients;
+  const declined = (r.offers || []).filter((x) => x.status === "declined");
   const canPrice = ["new", "offered", "nurse_accepted"].includes(r.status);
   const canOffer = r.status === "new" || (r.status === "offered" && o?.status === "sent");
   const canDiscount = canPrice && !r.promo_code && !r.package_id;
@@ -213,6 +214,12 @@ export default function RequestDetail({ r, onClose, onChanged: changed, onDelete
                     </div>
                   ))}
                   <div className="small muted" style={{ marginTop: 6 }}>لو كلمت حد بالتليفون، سجّل رده من هنا.</div>
+                </section>
+              )}
+              {canPrice && declined.length > 0 && (
+                <section>
+                  <h3 className="section-title">اعتذروا ({declined.length})</h3>
+                  {declined.map((x) => <div key={x.id} className="price-row"><span>{x.nurses?.full_name}</span><span className="muted small">{x.decline_reason ? DECLINE_LABEL[x.decline_reason] || "سبب تاني" : "من غير سبب"}</span></div>)}
                 </section>
               )}
               {canOffer && (
