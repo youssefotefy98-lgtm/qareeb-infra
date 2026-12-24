@@ -14,8 +14,16 @@ export type Offer = {
   price_confirmed?: boolean; deposit_ok?: boolean;
 };
 
+const REASONS = [
+  { k: "day", label: "" },
+  { k: "far", label: "المكان بعيد" },
+  { k: "pay", label: "المبلغ قليل" },
+  { k: "skill", label: "الخدمة دي مش بعملها" },
+  { k: "other", label: "سبب تاني" },
+];
+
 /** A new request: everything needed to say yes or no, without the name or the address */
-export function OfferCard({ o, female, busy, onReply }: { o: Offer; female: boolean; busy: boolean; onReply: (yes: boolean) => void }) {
+export function OfferCard({ o, female, busy, onReply }: { o: Offer; female: boolean; busy: boolean; onReply: (yes: boolean, reason?: string) => void }) {
   const [sure, setSure] = useState(false);
   const many = Number(o.sessions) > 1, quick = o.service_kind === "quick";
   const left = o.expires_at ? (new Date(o.expires_at).getTime() - Date.now()) / 60000 : null;
@@ -50,11 +58,15 @@ export function OfferCard({ o, female, busy, onReply }: { o: Offer; female: bool
       )}
       {sure ? (
         <div style={{ marginTop: 14 }}>
-          <b>{female ? "متأكدة إنك مش متاحة؟" : "متأكد إنك مش متاح؟"}</b>
+          <b>إيه السبب؟</b>
           <div className="small muted">الطلب هيروح لحد تاني ومش هيرجعلك.</div>
-          <div className="m-actions">
-            <button className="btn btn-danger" disabled={busy} onClick={() => onReply(false)}>أيوه، {female ? "مش متاحة" : "مش متاح"}</button>
-            <button className="btn" disabled={busy} onClick={() => setSure(false)}>رجوع</button>
+          <div className="j-opts" style={{ marginTop: 8 }}>
+            {REASONS.map((r) => (
+              <button key={r.k} className="btn" disabled={busy} onClick={() => onReply(false, r.k)}>
+                <span>{r.k === "day" ? (female ? "مش فاضية" : "مش فاضي") + ` ${dayText(o.scheduled_at)}` : r.label}{r.k === "day" && <small className="muted" style={{ display: "block" }}>هنشيل اليوم ده من إتاحتك</small>}</span>
+              </button>
+            ))}
+            <button className="btn btn-ghost" style={{ justifyContent: "center" }} disabled={busy} onClick={() => setSure(false)}>رجوع</button>
           </div>
         </div>
       ) : (

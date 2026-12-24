@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText } from "@/lib/format";
 
@@ -25,6 +25,20 @@ export default function VisitReport({ visitId, isShift, onDone, onCancel }: {
   const [supplies, setSupplies] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  // what is typed stays on this phone until the report is saved: opening the camera or a call can close the page
+  const key = `qareeb-report-${visitId}`;
+  const restored = useRef(false);
+  useEffect(() => {
+    try {
+      const d = JSON.parse(localStorage.getItem(key) || "null");
+      if (d) { setVitals(d.vitals || {}); setMeds(d.meds || ""); setNotes(d.notes || ""); setCondition(d.condition || "stable"); setNextTodo(d.nextTodo || ""); setSupplies(d.supplies || ""); }
+    } catch { /* storage off or unreadable: start empty */ }
+  }, [key]);
+  useEffect(() => {
+    if (!restored.current) { restored.current = true; return; }   // the first run would write the empty form over the draft
+    try { localStorage.setItem(key, JSON.stringify({ vitals, meds, notes, condition, nextTodo, supplies })); } catch { /* storage off */ }
+  }, [key, vitals, meds, notes, condition, nextTodo, supplies]);
 
   async function submit() {
     if (!notes.trim() && Object.values(vitals).every((v) => !v)) { setError("اكتب ملاحظة أو قياس واحد على الأقل"); return; }
@@ -53,6 +67,7 @@ export default function VisitReport({ visitId, isShift, onDone, onCancel }: {
       }
       const c = await supabase.rpc("complete_visit", { p_visit: visitId });
       if (c.error) throw c.error;
+      try { localStorage.removeItem(key); } catch { /* storage off */ }
       onDone();
     } catch (e) {
       setError(errorText(e));

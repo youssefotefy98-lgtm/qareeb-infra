@@ -1,5 +1,6 @@
 "use client";
 
+import "@/app/journey.css";
 import { useEffect, useState } from "react";
 import { dateTime } from "@/lib/format";
 import NurseDocs from "@/components/nurse/NurseDocs";
@@ -7,6 +8,7 @@ import NurseLocation from "@/components/nurse/NurseLocation";
 import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { money } from "@/lib/format";
+import Earnings from "@/components/nurse/Earnings";
 import PushCard from "@/components/nurse/PushCard";
 import type { Summary } from "@/components/nurse/NurseHome";
 
@@ -31,6 +33,8 @@ export default function NurseAccount() {
 
   async function logout() {
     await supabase.auth.signOut();
+    // unsent visit reports hold patient details; they don't stay for the next person on this phone
+    try { Object.keys(localStorage).filter((k) => k.startsWith("qareeb-report-")).forEach((k) => localStorage.removeItem(k)); } catch { /* storage off */ }
     router.replace("/nurse/login");
     router.refresh();
   }
@@ -41,14 +45,7 @@ export default function NurseAccount() {
       <div className="m-body">
         <NurseDocs />
         <div id="home"><NurseLocation /></div>
-        <div className="m-card">
-          <div className="small muted">الدورة الحالية (القبض كل أسبوعين)</div>
-          <div className="small">{s?.cycle_start} ← {s?.cycle_end}</div>
-          <div className="row-between" style={{ marginTop: 10 }}>
-            <div><div className="small muted">مستحقك</div><div className="big">{money(s?.cycle_earnings ?? 0)}</div></div>
-            <div style={{ textAlign: "left" }}><div className="small muted">زيارات خلصت</div><div className="big">{s?.cycle_visits ?? 0}</div></div>
-          </div>
-        </div>
+        <Earnings s={s} />
         {payouts.length > 0 && (
           <div className="m-card">
             <b>القبض</b>
