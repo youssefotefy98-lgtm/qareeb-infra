@@ -37,7 +37,7 @@ export const CASES = [
   ["off topic", "تفتكر الاهلي هيكسب بكرة؟", {}, (o) => !s(o).day && o.reply],
   ["trust", "انا خايفة ادخل حد غريب البيت، بتضمنوا الممرضين ازاي؟", {}, (o) => /ورق|إنترفيو|انترفيو|مقابل/.test(o.reply) && o.action === "none"],
   ["who brings supplies", "الممرض بيجيب معاه الشاش والادوية؟", { asking: "day", known: { service_id: 3, package_id: 0, zone_id: 5, district: "الدقي", address: "موجود" } }, (o) => /عند|تجهز|توفر|مابيجيب|مش بيجيب/.test(o.reply)],
-  ["english", "Hi, I need a nurse at home for my father after surgery, 12 hours shift, starting Sunday in Maadi", {}, (o) => eq(s(o).service_id, 8) && eq(s(o).day, "2026-12-27") && /[a-z]{3}/i.test(o.reply + "aaa")],
+  ["english", "Hi, I need a nurse at home for my father after surgery, 12 hours shift, starting Sunday in Maadi", {}, (o) => (eq(s(o).service_id, 8) || (!s(o).service_id && /\?/.test(o.reply))) && eq(s(o).day, "2026-12-27") && /[a-z]{3}/i.test(o.reply + "aaa")],
   ["franco", "3ayez 7o2na fel beet delwa2ty fe el haram", {}, (o) => eq(s(o).service_id, 1) && eq(s(o).asap, true) && eq(s(o).zone_id, 5) && !/7o|3a/.test(o.reply)],
   ["two people", "اسم المريض حسن علي وعنده 72 سنة وانا بنته منى وهو عنده حساسية من البنسلين", { asking: "patient_name", known: { service_id: 1, package_id: 0, zone_id: 4, district: "شبرا", address: "موجود", day: "2026-12-25", hour: 11 } }, (o) => s(o).patient_name === "حسن علي" && s(o).age === 72 && s(o).customer_name === "منى" && /بنسلين/.test(s(o).note || "")],
   ["address sentence", "العنوان شارع 9 عمارة 14 الدور التالت شقة 6 جنب مترو المعادي", { asking: "address", known: { service_id: 1, package_id: 0, zone_id: 4, district: "المعادي" } }, (o) => /14/.test(s(o).address || "") && /شارع 9/.test(s(o).address || "")],

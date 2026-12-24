@@ -21,3 +21,8 @@ that touches `supabase/` or `tests/` (`.github/workflows/tests.yml`).
 `tests/n8n/wf01.js`, `wf02.js`, `wf05.js` are copies of the code nodes in n8n. After changing a message in n8n,
 copy the node's code here (or the other way round) so the test checks what is live.
 Never run `run.sh` against the production database: it drops and recreates the database it is given (`qareeb_test`).
+
+## The booking bot
+- `node --experimental-strip-types tests/bot/brain.test.mjs`: the bot's fixed rules (no database, no model). Runs in CI.
+- `tests/bot/flow.mjs`: whole conversations on the website and WhatsApp against the local stack (see its header).
+- `tests/bot/cases.mjs`: real-life messages for the model itself. `build` them, run them with n8n "Qareeb 09t", then `check`.
