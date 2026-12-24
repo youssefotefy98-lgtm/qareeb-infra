@@ -17,6 +17,7 @@ that touches `supabase/` or `tests/` (`.github/workflows/tests.yml`).
 | 40_hiring_points | apply, screen, interview slots, booking clash, rebook, reminder, decision, papers, contract, leaderboard |
 | 45_onboarding_steps | orientation sessions, seats, reminders, results, papers, postponed criminal record, activation |
 | 50_privacy_access | what a visitor, a nurse and management can read or change |
+| 80_order_journey | next nurses asked automatically, reply windows, what the nurse sees, arrival time, late, problem, door code |
 | 80_admin_control_room | the to-do list at every stage, search, customers and reports, and that only management can read them |
 | 81_bot_handoffs_queue | who asked the bot for a person: one line per chat, number, closing, who may see it |
 | 82_delete_request | the owner deletes a request: who may, what blocks it, and that nothing is left behind |

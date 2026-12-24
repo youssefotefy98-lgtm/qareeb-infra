@@ -1,5 +1,6 @@
 "use client";
 
+import "@/app/journey.css";
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
@@ -7,15 +8,18 @@ import { dateTime, errorText, money, waLink } from "@/lib/format";
 import PaymentCard, { type Payment } from "./PaymentCard";
 import CancelBox, { type Quote } from "./CancelBox";
 import InstallApp from "@/components/InstallApp";
+import { clock, dayText } from "@/lib/journey";
 
 type Track = {
   code: number; status: string; service: string; hours: number; scheduled_at: string; zone: string | null;
   total: number | null; list_price: number | null; discount: number;
-  nurse: { name: string; gender: string | null; rating: number | null } | null;
+  nurse: { name: string; gender: string | null; rating: number | null; category?: string; avatar?: string | null } | null;
   visit_status: string | null; steps: Record<string, string>; can_rate: boolean; rated: number | null;
   payment: Payment;
   package: string | null; sessions: number; every_days: number; unit_price: number | null; sessions_done: number; next_session: string | null;
   can_cancel: boolean; cancel_quote: Quote | null; cancelled_by: string | null; refund_due: number; refunded: number;
+  visit_at?: string | null; session_no?: number | null; received_at?: string; nurse_found?: boolean;
+  eta_at?: string | null; late?: boolean; door_code?: string | null;
   price_confirmed?: boolean; price_note?: string | null;
 };
 
@@ -35,11 +39,15 @@ export default function TrackView({ token }: { token: string }) {
     setT((data as Track) || null);
   }, [supabase, token]);
 
+  // faster while the nurse is moving
+  const moving = t?.visit_status === "on_the_way" || t?.visit_status === "arrived";
   useEffect(() => {
     load();
-    const id = setInterval(load, 30000);
-    return () => clearInterval(id);
-  }, [load]);
+    const id = setInterval(load, moving ? 15000 : 30000);
+    const onFocus = () => load();
+    window.addEventListener("focus", onFocus);
+    return () => { clearInterval(id); window.removeEventListener("focus", onFocus); };
+  }, [load, moving]);
 
   if (t === undefined) return <div className="m-shell"><div className="m-body"><div className="m-card empty">بيحمّل...</div></div></div>;
   if (t === null) return <div className="m-shell"><div className="m-body"><div className="m-card empty">اللينك ده مش صحيح.</div></div></div>;
@@ -48,22 +56,48 @@ export default function TrackView({ token }: { token: string }) {
   const who = t.nurse ? `${female ? "الممرضة" : "الممرض"} ${t.nurse.name}` : "الممرض";
   // the price depends on the case: until management sets it, nothing is due and no amount is shown
   const reviewing = t.price_confirmed === false && t.status !== "cancelled";
-  const STEPS = [
-    { key: "received", label: "استلمنا طلبك", done: true, at: null as string | null },
-    { key: "price", label: reviewing ? "بنراجع الحالة ونحدد السعر" : "السعر النهائي اتحدد ✓", done: !reviewing, at: null as string | null },
-    ...(!reviewing && t.payment?.required && Number(t.payment.deposit_due) > 0 && t.payment.status !== "waived"
-      ? [{ key: "paid", label: Number(t.payment.deposit_left) > 0 ? `مستنيين ${Number(t.sessions) > 1 ? "دفع أول أسبوع" : "العربون"} (${money(t.payment.deposit_left)})` : `${Number(t.sessions) > 1 ? "أول أسبوع اتدفع" : "العربون وصل"} ✓`, done: Number(t.payment.deposit_left) <= 0, at: null as string | null }]
-      : []),
-    { key: "admin_confirmed", label: t.nurse ? `${who} هي اللي جاية` : "بنختارلك أقرب ممرض", done: !!t.steps.admin_confirmed, at: t.steps.admin_confirmed },
-    { key: "on_the_way", label: "في الطريق ليك", done: !!t.steps.on_the_way, at: t.steps.on_the_way },
-    { key: "arrived", label: "وصل", done: !!t.steps.arrived, at: t.steps.arrived },
-    { key: "completed", label: "الزيارة خلصت", done: !!t.steps.completed, at: t.steps.completed },
-  ];
-  const confirmStep = STEPS.find((x) => x.key === "admin_confirmed");
-  if (!female && t.nurse && confirmStep) confirmStep.label = `${who} هو اللي جاي`;
   const cancelled = t.status === "cancelled";
   // the deposit is what the customer must do now, so it goes first
   const depositFirst = !cancelled && !reviewing && !!t.payment?.required && Number(t.payment.deposit_left) > 0 && t.payment.status !== "waived";
+
+  const hm = (x?: string) => { if (!x) return null; const [h, m] = x.split(":"); return `${Number(h) % 12 || 12}:${m} ${Number(h) < 12 ? "ص" : "م"}`; };
+  const pendingPay = !!t.payment?.items?.some((x) => x.status === "pending");
+  const vs = t.visit_status || "";
+  const inside = vs === "started" || vs === "handed_over";
+  const done = t.status === "completed" || vs === "completed";
+  const booked = !!t.nurse;
+  const f = (a: string, b: string) => (female ? a : b);
+  const when = t.visit_at || t.scheduled_at;
+  const upfront = Number(t.sessions) > 1 ? "دفع أول أسبوع" : "العربون";
+
+  // one sentence for "where are we now", one for "what happens next"
+  const [title, sub] =
+    cancelled ? ["الطلب اتلغى", ""]
+    : done ? ["الزيارة خلصت", "شكراً لثقتك في قريب"]
+    : inside ? [`${who} مع المريض دلوقتي`, "التقرير هيتسجل أول ما الزيارة تخلص"]
+    : vs === "arrived" ? [`${who} ${f("وصلت", "وصل")} عند الباب`, "طابق كود الأمان قبل ما تفتح"]
+    : vs === "on_the_way" ? [`${who} في الطريق ليك`, t.eta_at ? `المتوقع ${f("توصل", "يوصل")} حوالي ${clock(t.eta_at)}` : `الميعاد ${clock(when)}`]
+    : booked ? [`${who} ${f("جاية", "جاي")} لك ${dayText(when)}`, t.eta_at ? `المتوقع ${f("توصل", "يوصل")} حوالي ${clock(t.eta_at)}` : `الساعة ${clock(when)}، وهنبلغك أول ما ${f("تتحرك", "يتحرك")}`]
+    : reviewing ? ["بنراجع حالة المريض", "السعر النهائي هيوصلك على واتساب"]
+    : depositFirst && pendingPay ? ["بنراجع التحويل", "هنأكدلك أول ما الفلوس توصل"]
+    : depositFirst ? [`فاضل ${upfront} ونأكد الحجز`, `المطلوب ${money(t.payment.deposit_left)}`]
+    : t.nurse_found ? ["لقينا ممرض مناسب", "بنأكد معاه وهيوصلك اسمه"]
+    : ["بندوّر على أقرب ممرض", "هنبلغك أول ما يتحدد"];
+  const phase = done ? 4 : inside || vs === "arrived" ? 3 : vs === "on_the_way" ? 2 : 1;
+
+  const confirming = booked || done;
+  const DETAILS: { label: string; done: boolean; at?: string | null }[] = [
+    { label: "استلمنا طلبك", done: true, at: t.received_at ? clock(t.received_at) : null },
+    { label: reviewing ? "مراجعة الحالة وتحديد السعر" : "السعر النهائي اتحدد", done: !reviewing },
+    ...(!reviewing && t.payment?.required && Number(t.payment.deposit_due) > 0 && t.payment.status !== "waived"
+      ? [{ label: Number(t.payment.deposit_left) > 0 ? `${upfront} (${money(t.payment.deposit_left)})` : `${upfront} وصل`, done: Number(t.payment.deposit_left) <= 0 }] : []),
+    { label: confirming ? `اتأكد: ${who}` : t.nurse_found ? "لقينا ممرض، وبنأكد معاه" : "اختيار أقرب ممرض", done: confirming, at: confirming ? hm(t.steps.admin_confirmed) : null },
+    { label: "في الطريق ليك", done: !!t.steps.on_the_way || inside || done, at: hm(t.steps.on_the_way) },
+    { label: f("وصلت", "وصل"), done: !!t.steps.arrived || inside || done, at: hm(t.steps.arrived) },
+    { label: "الزيارة خلصت", done, at: hm(t.steps.completed) },
+  ];
+  const nowAt = DETAILS.findIndex((d) => !d.done);
+  const avatar = t.nurse?.avatar ? supabase.storage.from("avatars").getPublicUrl(t.nurse.avatar).data.publicUrl : null;
 
   async function rate() {
     setMsg(null);
@@ -78,13 +112,16 @@ export default function TrackView({ token }: { token: string }) {
     <div className="m-shell" style={{ paddingBottom: 24 }}>
       <header className="m-head">
         <div className="row-between">
-          <div><div className="sub">طلب #{t.code}</div><h1>{t.package || t.service}</h1></div>
+          <div className="sub">طلب #{t.code} · {t.package || t.service}{Number(t.sessions) > 1 && t.session_no ? ` · جلسة ${t.session_no} من ${t.sessions}` : ""}</div>
           <img src="/logo-mark.svg" alt="" width={40} height={40} style={{ background: "#fff", borderRadius: 12, padding: 4 }} />
         </div>
-        <div className="sub" style={{ marginTop: 6 }}>{dateTime(t.scheduled_at)}{t.zone ? ` · ${t.zone}` : ""}</div>
+        <h1 className="j-hero" aria-live="polite">{title}</h1>
+        {sub && <div className="j-hero-sub">{sub}</div>}
+        {!cancelled && !done && !booked && <div className="sub" style={{ marginTop: 4 }}>الميعاد: {dateTime(t.scheduled_at)}</div>}
+        {!cancelled && <div className="j-phases">{["استلمنا الطلب", "التأكيد", "في الطريق", "وصل"].map((p, i) => <span key={p} className={i < phase ? "done" : i === phase ? "now" : ""}>{p}</span>)}</div>}
       </header>
       <div className="m-body">
-        {params.get("new") && !cancelled && (
+        {params.get("new") && !cancelled && !booked && !done && (
           <div className="alert alert-success">
             طلبك اتسجل ✓ احفظ اللينك ده عشان تتابع منه.
             <button className="btn btn-sm" style={{ marginTop: 8 }} onClick={() => { navigator.clipboard.writeText(link); setCopied(true); }}>{copied ? "اتنسخ ✓" : "انسخ اللينك"}</button>
@@ -100,17 +137,32 @@ export default function TrackView({ token }: { token: string }) {
             <div className="small" style={{ marginTop: 6 }}>لو محتاج حاجة كلمنا.</div>
           </div>
         ) : (
-          <div className="m-card">
-            {STEPS.map((s, i) => (
-              <div key={s.key} className="row" style={{ alignItems: "flex-start", gap: 12, paddingBottom: i < STEPS.length - 1 ? 14 : 0 }}>
-                <span style={{ width: 22, height: 22, borderRadius: 999, flexShrink: 0, marginTop: 2, display: "grid", placeItems: "center", fontSize: 12, color: "#fff", background: s.done ? "var(--brand)" : "var(--border)" }}>{s.done ? "✓" : ""}</span>
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontWeight: s.done ? 700 : 500, color: s.done ? "var(--ink)" : "var(--ink-muted)" }}>{s.label}</div>
-                  {s.at && <div className="small muted">الساعة {s.at}</div>}
+          <>
+            {t.late && vs !== "arrived" && <div className="alert alert-warning">فيه تأخير بسيط ونعتذر عنه. ده الوقت المحدّث، ولو مش مناسبك كلمنا.</div>}
+            {t.nurse && !done && (
+              <div className="m-card">
+                <div className="j-nurse">
+                  {avatar ? <img className="av" src={avatar} alt="" /> : <span className="av" aria-hidden>{t.nurse.name.slice(0, 1)}</span>}
+                  <div>
+                    <b style={{ fontSize: 16 }}>{t.nurse.name}</b>
+                    <div className="small muted">{t.nurse.category === "aide" ? f("مساعدة تمريض", "مساعد تمريض") : t.nurse.category === "specialist" ? f("أخصائية تمريض", "أخصائي تمريض") : f("فنية تمريض", "فني تمريض")}{t.nurse.rating ? ` · ⭐ ${t.nurse.rating} من 5` : ""}</div>
+                    <div className="small" style={{ color: "var(--success)" }}>✓ قريب راجع {f("ورقها", "ورقه")}</div>
+                  </div>
                 </div>
+                {t.door_code && (
+                  <div style={{ borderTop: "1px solid var(--border)", marginTop: 12, paddingTop: 12, textAlign: "center" }}>
+                    <b>كود الأمان</b>
+                    <div className="j-code" aria-label={`كود الأمان ${t.door_code}`}>{t.door_code.split("").map((c, i) => <b key={i}>{c}</b>)}</div>
+                    <div className="small muted">قبل ما تفتح، {f("اسأل الممرضة", "اسأل الممرض")} عن الكود. لو مش مطابق ماتفتحش وكلمنا.</div>
+                  </div>
+                )}
               </div>
-            ))}
-          </div>
+            )}
+            <details className="m-card j-more" open={!booked && !depositFirst}>
+              <summary>خطوات الطلب</summary>
+              <ol className="j-list">{DETAILS.map((d, i) => <li key={i} className={d.done ? "done" : i === nowAt ? "now" : ""}>{d.label}{d.done && d.at && <small>{d.at}</small>}</li>)}</ol>
+            </details>
+          </>
         )}
 
         {Number(t.sessions) > 1 && !cancelled && (
@@ -121,13 +173,9 @@ export default function TrackView({ token }: { token: string }) {
           </div>
         )}
 
-        {t.nurse?.rating && t.status !== "completed" && (
-          <div className="m-card small">⭐ تقييم {who}: {t.nurse.rating} من 5</div>
-        )}
-
         {reviewing ? (
           <div className="m-card">
-            <b>بنراجع حالة المريض</b>
+            <b>السعر لسه بيتحدد</b>
             <p className="small" style={{ margin: "6px 0 0", lineHeight: 1.8 }}>مختص من قريب بيراجع الحالة دلوقتي، والسعر النهائي هيوصلك على واتساب خلال دقايق. مش مطلوب منك أي دفع قبل كده.</p>
           </div>
         ) : (
