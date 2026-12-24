@@ -18,6 +18,7 @@ that touches `supabase/` or `tests/` (`.github/workflows/tests.yml`).
 | 45_onboarding_steps | orientation sessions, seats, reminders, results, papers, postponed criminal record, activation |
 | 50_privacy_access | what a visitor, a nurse and management can read or change |
 | 80_order_journey | next nurses asked automatically, reply windows, what the nurse sees, arrival time, late, problem, door code |
+| 81_provider_extras | decline reasons, the last visits of a patient (only for the nurse holding the next one), earnings visit by visit |
 | 80_admin_control_room | the to-do list at every stage, search, customers and reports, and that only management can read them |
 | n8n/messages.test.mjs | no empty texts, no "undefined/null", valid WhatsApp numbers, no leaked address or phone |
 
