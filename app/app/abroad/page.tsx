@@ -16,12 +16,12 @@ export const metadata = pageMeta({ title: TITLE, path: PATH, description: "مس�
 export default function Abroad() {
   const jsonLd = [
     { "@context": "https://schema.org", "@type": "Service", name: TITLE, url: SITE_URL + PATH, serviceType: "Home nursing for parents of Egyptians abroad", provider, areaServed: CITIES },
-    faqLd(ABROAD_FAQ), crumbsLd([{ name: "ابنك مسافر", path: PATH }]),
+    faqLd(ABROAD_FAQ), crumbsLd([{ name: "أهلك في مصر", path: PATH }]),
   ];
   return (
     <SiteShell chatText={ASK} jsonLd={jsonLd} bookHref={BOOK}>
       <div className="st-top"><div className="lp-wrap">
-        <Crumbs items={[{ t: "ابنك مسافر" }]} />
+        <Crumbs items={[{ t: "أهلك في مصر" }]} />
         <h1>مسافر وأهلك في مصر؟ تابع رعايتهم من مكانك</h1>
         <p className="lp-lead">احجز لهم ممرض أو مساعد تمريض برقمك اللي برّه، واعرف مين راح وإمتى وصل، واقرا تقرير كل زيارة أول ما تخلص.</p>
         <div className="lp-cta"><Link href={BOOK} className="btn btn-primary lp-big">احجز لأهلك</Link><ChatButton className="btn lp-big" text={ASK}>اسأل في الشات</ChatButton></div>
