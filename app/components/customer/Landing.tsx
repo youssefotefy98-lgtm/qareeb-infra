@@ -1,6 +1,7 @@
 import Link from "next/link";
 import SiteShell, { CtaBand, Faq } from "@/components/customer/SiteShell";
 import ChatButton from "@/components/customer/ChatButton";
+import Guarantee from "@/components/customer/Guarantee";
 import PhoneDemo from "@/components/customer/PhoneDemo";
 import Icon, { SERVICE_ICON, type IconName } from "@/components/customer/Icon";
 import { PKG_GROUPS, pct } from "@/lib/packages";
@@ -77,6 +78,7 @@ export default function Landing({ services, whatsapp, refCode, packages = [], re
       <section className="st-band"><div className="lp-wrap">
         <h2>العيلة عارفة كل حاجة، حتى لو مش في البيت</h2>
         <div className="st-why">{ADVANTAGES.map((x) => <div key={x.t}><span className="st-ic"><Icon name={x.icon} /></span><h3>{x.t}</h3><p>{x.d}</p></div>)}</div>
+        <p style={{ marginTop: 22 }}>مسافر وأهلك في مصر؟ <Link href="/abroad"><b>احجز لهم وتابع من مكانك</b></Link></p>
         {showStats && (
           <div className="lp-stats">
             <div><b>{stats!.visits.toLocaleString("en-US")}</b><span>زيارة خلصت</span></div>
@@ -124,6 +126,8 @@ export default function Landing({ services, whatsapp, refCode, packages = [], re
         <div><h2>قبل ما تدخّل حد غريب بيتك</h2><p className="muted">الأسئلة اللي في بال كل عيلة.</p><Link href="/standards" className="btn">إزاي بنختار الممرضين</Link></div>
         <Faq list={WORRIES} />
       </section>
+
+      <section className="lp-wrap st-sec"><Guarantee /></section>
 
       {reviews.length >= SHOW_REVIEWS_FROM && (
         <section className="lp-wrap st-sec" id="reviews">

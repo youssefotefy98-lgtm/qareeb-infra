@@ -15,7 +15,7 @@ export type Req = {
   company_amount: number | null; total: number | null; created_at: string;
   services: { name_ar: string; kind: string; hours: number } | null;
   patients: {
-    full_name: string; age: number | null; gender: string | null; diagnosis: string | null; allergies: string | null;
+    id: string; full_name: string; age: number | null; gender: string | null; diagnosis: string | null; allergies: string | null;
     address: string; lat: number | null; lng: number | null; zones: { name_ar: string } | null; district?: string | null;
   } | null;
   customers: { full_name: string; phone: string } | null;
@@ -25,7 +25,7 @@ export type Req = {
   payments: PaymentRow[];
   package_id: number | null; sessions: number; every_days: number; unit_price: number | null;
   refund_due: number; refunded_amount: number; cancelled_by: string | null; cancel_reason: string | null;
-  track_token: string; customer_note: string | null; updated_at: string;
+  track_token: string; customer_note: string | null; local_name: string | null; local_phone: string | null; updated_at: string;
   packages: { name_ar: string } | null;
   visits: Session[];
   price_confirmed_at: string | null; price_note: string | null; estimate_total: number | null;
@@ -39,12 +39,12 @@ export const SELECT = `id, code, status, urgent, scheduled_at, source, admin_not
   promo_code, subtotal, nurse_amount, partner_amount, company_amount, total, created_at,
   deposit_due, paid_amount, payment_status, deposit_waived_note,
   package_id, sessions, every_days, unit_price, refund_due, refunded_amount, cancelled_by, cancel_reason,
-  price_confirmed_at, price_note, estimate_total, track_token, customer_note, updated_at,
-  packages(name_ar), visits(id, status, starts_at, ends_at, session_no, nurse_amount, nurse_id, open_since, urgent_at, urgent_closed_at,
+  price_confirmed_at, price_note, estimate_total, track_token, customer_note, local_name, local_phone, updated_at,
+  packages(name_ar), visits(id, status, starts_at, ends_at, session_no, nurse_amount, nurse_id, open_since, urgent_at, urgent_closed_at, reading_alert, reading_alert_at, reading_closed_at, nurse_out_at,
     nurses!visits_nurse_id_fkey(full_name, phone), shift_claims(id, status, created_at, nurses!shift_claims_nurse_id_fkey(full_name, phone))),
   payments(id, amount, method, status, source, reference, receipt_path, note, created_at, collected_by_nurse, kind),
   services(name_ar, kind, hours),
-  patients(full_name, age, gender, diagnosis, allergies, address, lat, lng, district, zones(name_ar)),
+  patients(id, full_name, age, gender, diagnosis, allergies, address, lat, lng, district, zones(name_ar)),
   customers(full_name, phone),
   partners(name),
   offers(id, status, sent_at, expires_at, whatsapp_sent_at, responded_at, decline_reason, nurses(full_name, phone, gender))`;

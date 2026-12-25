@@ -16,5 +16,7 @@ PostgREST version the server runs, and `gateway.py` standing in for Supabase's l
    criminal record and contract → activated, checking her link, her app and the hiring board at each step.
 7. `python3 family_report.py`: the nurse writes a report, the family reads it, and an urgent patient reaches management.
 
+8. `python3 follow_up.py`: readings chart, reading alert, a nurse dropping out, booking from abroad, Google link.
+
 Screenshots go to `$E2E_OUT` (default `/tmp/qareeb-e2e`). Never point these at the production database.
 5. `python3 apps.py` checks that the three apps install (manifest, icons, install card on Android and iPhone) and pick up a new version.

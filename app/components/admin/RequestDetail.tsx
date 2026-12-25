@@ -24,7 +24,8 @@ export default function RequestDetail({ r, onClose, onChanged: changed, onDelete
   const { reload } = useQueue();
   const stage = stageOf(r);
   const urgent = (r.visits || []).find((v) => v.urgent_at && !v.urgent_closed_at);
-  const [tab, setTab] = useState<Tab>(urgent ? "report" : moneyPending(r) || refundOwed(r) ? "money" : stage === "nurse" ? "nurse" : "info");
+  const reading = urgent ? undefined : (r.visits || []).find((v) => v.reading_alert_at && !v.reading_closed_at && !v.urgent_at);
+  const [tab, setTab] = useState<Tab>(urgent || reading ? "report" : moneyPending(r) || refundOwed(r) ? "money" : stage === "nurse" ? "nurse" : "info");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: "danger" | "success"; text: string } | null>(null);
   const [suggestions, setSuggestions] = useState<Suggestion[] | null>(null);
@@ -98,6 +99,7 @@ export default function RequestDetail({ r, onClose, onChanged: changed, onDelete
   const setPrice = () => run(() => supabase.rpc("set_request_price", { p_request: r.id, p_total: Number(finalPrice || 0), p_note: priceNote || null }),
     "السعر النهائي اتسجل واتبعت للعميل على واتساب مع العربون المطلوب.");
   const closeUrgent = () => urgent && run(() => supabase.rpc("close_patient_urgent", { p_visit: urgent.id }), "اتسجل إنك تابعت الحالة، واتشالت من القايمة.");
+  const closeReading = () => reading && run(() => supabase.rpc("close_reading_alert", { p_visit: reading.id }), "اتسجل إنك تابعت القراءة، واتشالت من القايمة.");
   const renew = () => {
     if (!confirm("تعمل باقة جديدة لنفس الحالة تبدأ بعد آخر جلسة، وتتبعت لنفس الممرض؟")) return;
     run(() => supabase.rpc("renew_package", { p_request: r.id }), "اتعمل طلب التجديد واتبعت لنفس الممرض. هتلاقيه في الطلبات الشغالة.");
@@ -122,6 +124,10 @@ export default function RequestDetail({ r, onClose, onChanged: changed, onDelete
       <a className="btn btn-primary" href={`tel:${r.customers?.phone}`}><Icon name="phone" size={16} />كلّم الأسرة</a>
       {urgent.nurses && <a className="btn" href={`tel:${urgent.nurses.phone}`}><Icon name="phone" size={16} />كلّم {urgent.nurses.full_name}</a>}
       <button className="btn" disabled={busy} onClick={closeUrgent}>اتابعت</button></div> };
+    if (reading) return { alert: true, title: `قراءة برّه الحدود: ${reading.reading_alert}`, text: `اتسجلت ${ago(reading.reading_alert_at)}. اتأكد من الممرض إنه قاس صح، وبلّغ أهل المريض يعرضوها على الطبيب المعالج.`, action: <div className="row">
+      {reading.nurses && <a className="btn btn-primary" href={`tel:${reading.nurses.phone}`}><Icon name="phone" size={16} />كلّم {reading.nurses.full_name}</a>}
+      <a className="btn" href={`tel:${r.customers?.phone}`}><Icon name="phone" size={16} />كلّم الأسرة</a>
+      <button className="btn" disabled={busy} onClick={closeReading}>اتابعت</button></div> };
     if (refundOwed(r)) return { title: `رجّع ${money(Number(r.refund_due) - Number(r.refunded_amount))} للعميل`, text: "رجّع الفلوس بنفس طريقة الدفع، وبعدين سجّلها.", action: <button className="btn btn-primary" onClick={() => setTab("money")}>سجّل الاسترداد</button> };
     if (moneyPending(r)) return { title: "فيه تحويل مستني تأكيدك", text: "اتأكد إن المبلغ وصل الحساب، وبعدين أكّده من الفلوس.", action: tab !== "money" && <button className="btn btn-primary" onClick={() => setTab("money")}>راجع التحويل</button> };
     if (stage === "price") return { title: "حدد السعر النهائي", text: <>السعر ده مبدئي ({money(r.estimate_total)}). العميل مش هيدفع غير لما يوصله السعر النهائي.</>, action: priceForm };
@@ -138,7 +144,7 @@ export default function RequestDetail({ r, onClose, onChanged: changed, onDelete
       const mins = visit ? minutesLeft(visit.starts_at) : null;
       const waiting = !!visit && ["scheduled", "confirmed"].includes(visit.status);
       const risky = waiting && mins !== null && mins <= 30;
-      return { alert: risky || !who, title: !who ? "الزيارة الجاية من غير ممرض" : risky ? `${who.full_name} لسه ماتحركش` : waiting ? `الزيارة ${ago(visit!.starts_at)}` : `${who.full_name}: ${VISIT_LABEL[visit?.status || ""] || "شغال"}`,
+      return { alert: risky || !who || !!visit?.nurse_out_at, title: visit?.nurse_out_at ? "الممرض اعتذر، والأسرة اتبلغت" : !who ? "الزيارة الجاية من غير ممرض" : risky ? `${who.full_name} لسه ماتحركش` : waiting ? `الزيارة ${ago(visit!.starts_at)}` : `${who.full_name}: ${VISIT_LABEL[visit?.status || ""] || "شغال"}`,
         text: visit ? `الميعاد ${whenText(visit.starts_at)}` : "", action: <div className="row">
           {who && <a className={"btn" + (risky ? " btn-primary" : "")} href={`tel:${who.phone}`}><Icon name="phone" size={16} />كلم {who.full_name}</a>}
           {visit && waiting && <button className={"btn" + (!who ? " btn-primary" : "")} onClick={() => setSessionOpen(visit)}>{who ? "بدّل الممرض" : "حط ممرض"}</button>}</div> };
@@ -189,6 +195,11 @@ export default function RequestDetail({ r, onClose, onChanged: changed, onDelete
                 <a className="btn btn-sm" href={`tel:${r.customers?.phone}`}><Icon name="phone" size={15} />كلمه</a>
                 <a className="btn btn-sm" href={waLink(r.customers?.phone) || "#"} target="_blank" rel="noreferrer"><Icon name="chat" size={15} />واتساب</a>
               </div>
+              {r.local_phone && <div className="a-person">
+                <div><b>{r.local_name || "حد في مصر"}</b><span className="muted small">نكلمه يوم الزيارة، لأن اللي حجز برّه مصر · <bdi className="ltr">{r.local_phone}</bdi></span></div>
+                <a className="btn btn-sm" href={`tel:${r.local_phone}`}><Icon name="phone" size={15} />كلمه</a>
+                <a className="btn btn-sm" href={waLink(r.local_phone) || "#"} target="_blank" rel="noreferrer"><Icon name="chat" size={15} />واتساب</a>
+              </div>}
               <a className="small" href={`/t/${r.track_token}`} target="_blank" rel="noreferrer">شوف صفحة المتابعة زي ما العميل شايفها</a>
               <div className="row a-cancel">
                 {!["completed", "cancelled"].includes(r.status) && (
@@ -270,7 +281,7 @@ export default function RequestDetail({ r, onClose, onChanged: changed, onDelete
             </>
           )}
 
-          {tab === "report" && <ReportsTab requestId={r.id} sessions={Number(r.sessions)} stamp={r.updated_at + visits.map((v) => v.status).join()} />}
+          {tab === "report" && <ReportsTab requestId={r.id} patientId={p?.id} sessions={Number(r.sessions)} stamp={r.updated_at + visits.map((v) => v.status).join()} />}
 
           {tab === "money" && (
             <>
@@ -306,7 +317,7 @@ export default function RequestDetail({ r, onClose, onChanged: changed, onDelete
             <ol className="a-log">
               {!events && <li className="muted">بيحمّل...</li>}
               {events?.map((e) => (
-                <li key={e.id} className={["emergency", "patient_urgent", "nurse_problem", "nurse_late", "not_moving", "cancelled", "payment_rejected"].includes(e.type) ? "bad" : ""}>
+                <li key={e.id} className={["emergency", "patient_urgent", "reading_alert", "nurse_out", "nurse_problem", "nurse_late", "not_moving", "cancelled", "payment_rejected"].includes(e.type) ? "bad" : ""}>
                   <b>{EVENT_LABEL[e.type] || "تحديث على الطلب"}</b>
                   <span className="muted small">{whenText(e.at)}{e.profiles?.full_name ? ` · ${e.profiles.full_name}` : ""}</span>
                   {e.note && <span className="small">{/^\d+(\.\d+)?$/.test(e.note) ? money(e.note) : e.note}</span>}

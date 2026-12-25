@@ -570,3 +570,29 @@ button { -webkit-tap-highlight-color: transparent; }
 .report-photos { display: flex; flex-wrap: wrap; gap: 8px; }
 .report-photos img { width: 84px; height: 84px; object-fit: cover; border-radius: 10px; border: 1px solid var(--border); display: block; }
 .alert-danger a[href^="tel:"] { color: inherit; font-weight: 700; text-decoration: underline; }
+
+/* blood pressure and sugar over time */
+.vc { --chart-1: #00896B; --chart-2: #2A62D9; display: grid; gap: 4px; }
+.vc-title { font-size: 17px; }
+.vc-one { margin-top: 12px; display: grid; gap: 6px; }
+.vc-now { color: var(--ink); font-size: 16px; }
+.vc svg { width: 100%; max-width: 560px; height: auto; touch-action: pan-y; }
+.vc svg text { font-size: 11px; fill: var(--ink-muted); }
+.vc svg .vc-end { font-size: 13px; font-weight: 700; fill: var(--ink); }
+.vc-grid { stroke: var(--border); stroke-width: 1; }
+.vc-cross { stroke: var(--border-strong); stroke-width: 1; }
+.vc-dot { stroke: var(--surface-raised); stroke-width: 2; }
+.vc-legend { display: flex; gap: 16px; font-size: 13px; color: var(--ink-muted); }
+.vc-legend i { display: inline-block; width: 16px; height: 3px; border-radius: 2px; margin-inline-end: 6px; vertical-align: middle; }
+.vc summary { cursor: pointer; padding: 6px 0; }
+.vc-table { width: 100%; border-collapse: collapse; }
+.vc-table td { padding: 6px 0; border-top: 1px solid var(--border); }
+.vc-table td:last-child { text-align: end; font-weight: 700; }
+
+/* the written guarantee */
+.st-guar { border: 2px solid var(--brand); border-radius: 20px; padding: 28px; background: var(--brand-tint); }
+.st .st-guar h2 { margin: 0 0 18px; color: var(--brand-deep); }
+.st-guar ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.st-guar li b { display: block; font-size: 17px; margin-bottom: 4px; }
+.st-guar li p { margin: 0; line-height: 1.85; }
+@media (max-width: 600px) { .st-guar { padding: 20px; } }

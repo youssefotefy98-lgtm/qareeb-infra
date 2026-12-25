@@ -7,6 +7,7 @@ import { dateTime, errorText, money } from "@/lib/format";
 export type Session = {
   id: string; status: string; starts_at: string; ends_at: string; session_no: number | null; nurse_id: string | null; open_since: string | null;
   urgent_at?: string | null; urgent_closed_at?: string | null;
+  reading_alert?: string | null; reading_alert_at?: string | null; reading_closed_at?: string | null; nurse_out_at?: string | null;
   nurse_amount: number | null; nurses: { full_name: string; phone: string } | null;
   shift_claims?: { id: string; status: string; created_at: string; nurses: { full_name: string; phone: string } | null }[];
 };

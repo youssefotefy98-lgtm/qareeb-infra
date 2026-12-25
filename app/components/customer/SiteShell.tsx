@@ -41,7 +41,7 @@ export default function SiteShell({ children, bookHref = "/book", bookText = "ا
           </div>
           <nav aria-label="الخدمات"><b>الخدمات</b>{SERVICE_PAGES.map((p) => <Link key={p.slug} href={`/services/${p.slug}`}>{p.title}</Link>)}</nav>
           <nav aria-label="المناطق"><b>المناطق</b>{AREAS.slice(0, 12).map((a) => <Link key={a.slug} href={`/areas/${a.slug}`}>{a.name}</Link>)}<Link href="/#areas">كل المناطق</Link></nav>
-          <nav aria-label="روابط"><b>{BRAND.ar}</b><Link href="/book">اطلب ممرض</Link><Link href="/packages">الباقات</Link><Link href="/after-hospital">بعد المستشفى</Link><Link href="/standards">مين بييجي بيتك</Link><Link href="/guides">دليل العيلة</Link><Link href="/join">اشتغل معانا</Link><Link href="/terms">الشروط</Link><Link href="/privacy">الخصوصية</Link><Link href="/login">دخول الفريق</Link></nav>
+          <nav aria-label="روابط"><b>{BRAND.ar}</b><Link href="/book">اطلب ممرض</Link><Link href="/packages">الباقات</Link><Link href="/after-hospital">بعد المستشفى</Link><Link href="/abroad">ابنك مسافر</Link><Link href="/standards">مين بييجي بيتك</Link><Link href="/guides">دليل العيلة</Link><Link href="/join">اشتغل معانا</Link><Link href="/terms">الشروط</Link><Link href="/privacy">الخصوصية</Link><Link href="/login">دخول الفريق</Link></nav>
         </div>
         <div className="lp-wrap small st-copy">© {BRAND.ar} {new Date().getFullYear()}</div>
       </footer>

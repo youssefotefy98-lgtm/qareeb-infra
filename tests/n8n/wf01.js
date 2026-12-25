@@ -12,7 +12,7 @@ const track = r.track_token ? site + '/t/' + r.track_token : '';
 const deposit = Number(price.deposit || 0);
 const needDeposit = pay.required !== false && deposit > 0;
 // Egyptian numbers: 010... -> 2010...
-const wa = (phone) => { let d = String(phone || '').replace(/[^0-9]/g, ''); if (d.startsWith('0020')) d = d.slice(2); if (d.startsWith('0')) d = '2' + d; return d.length >= 11 ? d : ''; };
+const wa = (phone) => { let d = String(phone || '').replace(/[^0-9]/g, ''); if (d.startsWith('0020')) d = d.slice(2); if (d.startsWith('0')) d = '2' + d; return d.length >= 11 || (String(phone || '').trim().startsWith('+') && d.length >= 9) ? d : ''; };
 
 const lines = [];
 lines.push((r.urgent ? '🚨 طلب عاجل' : '🆕 طلب جديد') + ' في قريب #' + r.code);

@@ -12,8 +12,8 @@ const settings = {
 const route = (url) => url.includes('new-request') ? '01' : url.includes('hiring') ? '05' : '02';
 // events that only matter to n8n's calendar branch, or that are deliberately silent
 // started: the family sees it on the tracking page
-// patient_urgent_closed: management did it themselves
-const silent = new Set(['hiring_booked', 'hiring_rebooked', 'started', 'patient_urgent_closed']);
+// patient_urgent_closed, reading_alert_closed: management did it themselves
+const silent = new Set(['hiring_booked', 'hiring_rebooked', 'started', 'patient_urgent_closed', 'reading_alert_closed']);
 const payloads = JSON.parse(readFileSync(process.argv[2], 'utf8'));
 let pass = 0; const fails = []; const seen = {};
 const bad = /undefined|\bnull\b|NaN|\[object Object\]|Invalid Date/;
@@ -35,7 +35,8 @@ for (const { url, body } of payloads) {
     const who = `[${wf} ${ev} -> ${m.to || '?'}]`;
     if (!text || !text.trim()) { fails.push(`${who} empty text`); continue; }
     if (bad.test(text)) { fails.push(`${who} broken value in text: ${text.match(bad)[0]} … ${text.slice(0, 120)}`); continue; }
-    if (m.number !== undefined && !/^20\d{10}$/.test(String(m.number))) { fails.push(`${who} bad WhatsApp number ${m.number}`); continue; }
+    const abroad = m.to === 'customer' && String(body.customer?.phone || '').startsWith('+');   // booked with a foreign number
+    if (m.number !== undefined && !(abroad ? '+' + m.number === body.customer.phone : /^20\d{10}$/.test(String(m.number)))) { fails.push(`${who} bad WhatsApp number ${m.number}`); continue; }
     // an open-shift notice goes to many nurses: never the patient's address or the customer's phone
     if (ev === 'shift_open' && body.patient && ((body.patient.address && text.includes(body.patient.address)) || (body.customer?.phone && text.includes(body.customer.phone)))) { fails.push(`${who} leaks the address/phone to all nurses`); continue; }
     // "transfer to:" must be followed by where to transfer
@@ -44,6 +45,8 @@ for (const { url, body } of payloads) {
     if (m.to === 'customer' && body.nurse?.phone && text.includes(body.nurse.phone)) { fails.push(`${who} gives the nurse's phone to the customer`); continue; }
     // the family hears from a person, not from an automatic message, that the patient is urgent; and the report is promised only when it is there
     if (m.to === 'customer' && /عاجلة/.test(text)) { fails.push(`${who} tells the family the patient is urgent`); continue; }
+    if (m.to === 'customer' && ev === 'reading_alert') { fails.push(`${who} sends a reading alert to the family`); continue; }
+    if (m.to === 'admin' && wf === '02' && body.customer?.local_phone && body.customer.phone && text.includes(body.customer.phone) && !text.includes(body.customer.local_phone)) { fails.push(`${who} leaves out the contact in Egypt`); continue; }
     if (m.to === 'customer' && ['completed', 'balance_due'].includes(ev) && !!body.request?.family_report !== /تقرير/.test(text)) { fails.push(`${who} report line does not match the report: ${text}`); continue; }
     pass++;
   }

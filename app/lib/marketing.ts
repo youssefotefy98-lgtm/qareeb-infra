@@ -49,3 +49,35 @@ export const DISCHARGE_PREPARE = [
   "قولنا الأجهزة اللي عندكم (سرير طبي، أكسجين، مونيتور، شفاط) عشان نبعت الممرض المناسب ليها",
   "رقم الطبيب المعالج",
 ];
+
+/**
+ * The written guarantee. Each line is enforced by the system (migration 051):
+ * 1. review_nurse_docs() refuses without the ID, and the syndicate card for nurses; no approved papers, no requests.
+ * 2. the confirmation message and the tracking page give the name; the door code is on both phones.
+ * 3. mark_nurse_out() messages the family at once, and refund_quote() charges no fee while no nurse is set.
+ * No number of hours for a replacement, and nothing about the police record, until both are certain.
+ */
+export const GUARANTEE = [
+  { t: "ورقه متراجع", d: "راجعنا بطاقة كل واحد بنبعته، ومعاها كارنيه النقابة لو ممرض. ومن غير المراجعة دي مابيوصلوش أي طلب." },
+  { t: "تعرفه قبل ما يوصل", d: "اسمه بيوصلك قبل الزيارة، ومعاه كود أمان تطابقه على الباب قبل ما تفتح." },
+  { t: "لو اعتذر، مش هنسيبك", d: "هنبلغك فورًا ونعمل أقصى جهدنا نوفرلك بديل. ولو مالقيناش، تختار ميعاد تاني أو تلغي من غير أي رسوم إلغاء." },
+];
+
+/** For a son or daughter abroad booking for a parent in Egypt */
+export const ABROAD_STEPS: { icon: IconName; t: string; d: string }[] = [
+  { icon: "chat", t: "احجز برقمك اللي برّه", d: "كل الرسايل بتوصلك على واتساب بتاعك. وبتسيب اسم ورقم حد في مصر نكلمه يوم الزيارة." },
+  { icon: "pin", t: "تابع الزيارة لحظة بلحظة", d: "من لينك واحد تعرف مين رايح، وإمتى اتحرك ووصل وخلص. وتقدر تبعت اللينك لإخواتك." },
+  { icon: "report", t: "اقرا التقرير بنفسك", d: "بعد كل زيارة: القياسات، والعلاج اللي اتاخد، والملاحظات، وحالة المريض." },
+  { icon: "pulse", t: "شوف الضغط والسكر على رسم", d: "لما القياسات تتكرر في الباقة، بتشوفها على رسم واحد تقدر توريه للدكتور." },
+];
+export const ABROAD_PLANS: { icon: IconName; t: string; d: string; slug: string }[] = [
+  { icon: "hands", t: "زيارة مساعد تمريض كل يوم", d: "نظافة شخصية وعناية يومية، لمدة أسبوع", slug: "aide-visits-week" },
+  { icon: "elder", t: "مرافقة 12 ساعة", d: "حد جنب أبوك أو أمك طول النهار، لمدة أسبوع", slug: "aide-12-week" },
+  { icon: "syringe", t: "تمريض 12 ساعة", d: "ممرض للعلاج والقياسات والمتابعة، لمدة أسبوع", slug: "home-shift-12-week" },
+];
+export const ABROAD_FAQ = [
+  { q: "لازم يكون معايا رقم مصري؟", a: "لأ. احجز برقمك اللي برّه بكود البلد، وسيب رقم حد في مصر نكلمه يوم الزيارة، زي أخ أو جار." },
+  { q: "هدفع إزاي وأنا برّه؟", a: "الدفع دلوقتي بإنستاباي أو محفظة موبايل في مصر. تقدر تحوّل بنفسك لو عندك حساب مصري، أو حد من أهلك يحوّل ويرفع الإيصال من لينك المتابعة." },
+  { q: "إخواتي يقدروا يتابعوا معايا؟", a: "أيوه، ابعتلهم لينك المتابعة. أي حد معاه اللينك بيشوف التقارير، فابعته للي تثق فيهم بس." },
+  { q: "لو حصل حاجة والممرض هناك؟", a: "الممرض عنده زرار طوارئ بيوصل الإدارة، وبنكلمك ونكلم اللي سيبت رقمه في مصر. ولو المريض في خطر، أهل البيت يكلموا الإسعاف 123 فورًا." },
+];

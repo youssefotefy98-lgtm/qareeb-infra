@@ -6,6 +6,7 @@ import { errorText } from "@/lib/format";
 import { whenText } from "@/lib/admin";
 import { CONDITION, CONDITION_CHIP, type Vitals } from "@/lib/report";
 import ReportBody from "@/components/ReportBody";
+import VitalsChart, { type Reading } from "@/components/VitalsChart";
 
 type Report = {
   id: string; vitals: Vitals | null; medications: { name: string }[] | null; notes: string | null; condition: string | null;
@@ -17,11 +18,24 @@ type Row = {
 };
 
 /** What the nurses wrote after each visit: the family's report, plus the photos and the note for management */
-export default function ReportsTab({ requestId, sessions, stamp }: { requestId: string; sessions: number; stamp: string }) {
+export default function ReportsTab({ requestId, patientId, sessions, stamp }: { requestId: string; patientId?: string; sessions: number; stamp: string }) {
   const supabase = supabaseBrowser();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [photos, setPhotos] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
+  const [history, setHistory] = useState<Reading[]>([]);
+
+  // the chart follows the patient, across all their requests
+  useEffect(() => {
+    if (!patientId) return;
+    supabase.from("visits").select("starts_at, requests!inner(patient_id), shift_reports!inner(vitals, recorded_at)")
+      .eq("requests.patient_id", patientId).order("starts_at", { ascending: false }).limit(90)
+      .then(({ data, error }: { data: unknown; error: unknown }) => {
+        if (error) { setError(errorText(error)); return; }
+        setHistory(((data as { starts_at: string; shift_reports: { vitals: Vitals | null; recorded_at: string }[] }[]) || [])
+          .map((v) => ({ at: v.starts_at, vitals: [...v.shift_reports].sort((a, b) => b.recorded_at.localeCompare(a.recorded_at))[0]?.vitals ?? null })));
+      });
+  }, [supabase, patientId, stamp]);
 
   useEffect(() => {
     supabase.from("visits")
@@ -46,6 +60,7 @@ export default function ReportsTab({ requestId, sessions, stamp }: { requestId: 
   return (
     <>
       {error && <div className="alert alert-danger">{error}</div>}
+      <VitalsChart readings={history} title="قياسات المريض" sub="من كل زياراته مع قريب، مش الطلب ده بس." />
       {rows.map((v) => {
         const r = v.shift_reports[0], h = v.handovers, condition = r?.condition || h?.condition;
         return (

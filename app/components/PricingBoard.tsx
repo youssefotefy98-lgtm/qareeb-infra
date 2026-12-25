@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText, money } from "@/lib/format";
 import PaymentSettings from "@/components/PaymentSettings";
+import CareSettings from "@/components/CareSettings";
 import PackagesAdmin from "@/components/PackagesAdmin";
 
 type Service = { id: number; name_ar: string; kind: string; category: string; hours: number; active: boolean };
@@ -132,6 +133,7 @@ export default function PricingBoard() {
       </div>
       <PackagesAdmin />
       <PaymentSettings />
+      <CareSettings />
       <div className="card card-pad stack" style={{ marginTop: 12 }}>
         <b>إرسال الطلبات الجديدة للممرضين</b>
         <div className="small muted">الطلبات اللي جاية من الموقع أو البوت بتتبعت على التطبيق لأقرب ممرضين متاحين ورقهم متراجع. أول واحد يقول متاح ياخده، وانت بتأكد عليه يتحرك.</div>

@@ -22,7 +22,7 @@ type Track = {
   visit_at?: string | null; session_no?: number | null; received_at?: string; nurse_found?: boolean;
   eta_at?: string | null; late?: boolean; door_code?: string | null;
   price_confirmed?: boolean; price_note?: string | null;
-  reports?: FamilyReport[];
+  reports?: FamilyReport[]; nurse_out?: boolean;
 };
 
 export default function TrackView({ token }: { token: string }) {
@@ -34,7 +34,8 @@ export default function TrackView({ token }: { token: string }) {
   const [msg, setMsg] = useState<{ kind: "danger" | "success"; text: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const [wa, setWa] = useState<string | null>(null);
-  useEffect(() => { supabase.rpc("public_contact").then(({ data }: { data: { whatsapp: string | null } | null }) => setWa(data?.whatsapp || null)); }, [supabase]);
+  const [google, setGoogle] = useState<string | null>(null);
+  useEffect(() => { supabase.rpc("public_contact").then(({ data }: { data: { whatsapp: string | null; review_url?: string | null } | null }) => { setWa(data?.whatsapp || null); setGoogle(data?.review_url || null); }); }, [supabase]);
 
   const load = useCallback(async () => {
     const { data } = await supabase.rpc("public_track", { p_token: token });
@@ -76,6 +77,7 @@ export default function TrackView({ token }: { token: string }) {
   const [title, sub] =
     cancelled ? ["الطلب اتلغى", ""]
     : done ? ["الزيارة خلصت", "شكراً لثقتك في قريب"]
+    : t.nurse_out ? ["الممرض اعتذر، ونعتذر لك", "بندوّر على بديل دلوقتي وهنبلغك أول ما يتأكد"]
     : inside ? [`${who} مع المريض دلوقتي`, "التقرير هيظهر هنا أول ما الزيارة تخلص"]
     : vs === "arrived" ? [`${who} ${f("وصلت", "وصل")} عند الباب`, "طابق كود الأمان قبل ما تفتح"]
     : vs === "on_the_way" ? [`${who} في الطريق ليك`, t.eta_at ? `المتوقع ${f("توصل", "يوصل")} حوالي ${clock(t.eta_at)}` : `الميعاد ${clock(when)}`]
@@ -93,7 +95,7 @@ export default function TrackView({ token }: { token: string }) {
     { label: reviewing ? "مراجعة الحالة وتحديد السعر" : "السعر النهائي اتحدد", done: !reviewing },
     ...(!reviewing && t.payment?.required && Number(t.payment.deposit_due) > 0 && t.payment.status !== "waived"
       ? [{ label: Number(t.payment.deposit_left) > 0 ? `${upfront} (${money(t.payment.deposit_left)})` : `${upfront} وصل`, done: Number(t.payment.deposit_left) <= 0 }] : []),
-    { label: confirming ? `اتأكد: ${who}` : t.nurse_found ? "لقينا ممرض، وبنأكد معاه" : "اختيار أقرب ممرض", done: confirming, at: confirming ? hm(t.steps.admin_confirmed) : null },
+    { label: confirming ? `اتأكد: ${who}` : t.nurse_out ? "اختيار ممرض بديل" : t.nurse_found ? "لقينا ممرض، وبنأكد معاه" : "اختيار أقرب ممرض", done: confirming, at: confirming ? hm(t.steps.admin_confirmed) : null },
     { label: "في الطريق ليك", done: !!t.steps.on_the_way || inside || done, at: hm(t.steps.on_the_way) },
     { label: f("وصلت", "وصل"), done: !!t.steps.arrived || inside || done, at: hm(t.steps.arrived) },
     { label: "الزيارة خلصت", done, at: hm(t.steps.completed) },
@@ -141,6 +143,7 @@ export default function TrackView({ token }: { token: string }) {
           </div>
         ) : (
           <>
+            {t.nurse_out && !done && <div className="alert alert-warning">تحب تغيّر الميعاد؟ كلمنا على واتساب. ولو عايز تلغي، فمن غير أي رسوم إلغاء.</div>}
             {t.late && vs !== "arrived" && <div className="alert alert-warning">فيه تأخير بسيط ونعتذر عنه. ده الوقت المحدّث، ولو مش مناسبك كلمنا.</div>}
             {t.nurse && !done && (
               <div className="m-card">
@@ -229,6 +232,13 @@ export default function TrackView({ token }: { token: string }) {
           </div>
         )}
         {t.rated && <div className="alert alert-success">قيّمت الزيارة {t.rated} من 5. شكراً ليك 💚</div>}
+        {t.rated && google && (
+          <div className="m-card stack">
+            <b>تكتب رأيك على جوجل كمان؟</b>
+            <div className="small muted">رأيك الحقيقي، حلو أو وحش، بيساعد عيلة تانية تختار.</div>
+            <a className="btn" href={google} target="_blank" rel="noreferrer">اكتب رأيك على جوجل</a>
+          </div>
+        )}
         {msg && <div className={"alert alert-" + msg.kind}>{msg.text}</div>}
       </div>
     </div>

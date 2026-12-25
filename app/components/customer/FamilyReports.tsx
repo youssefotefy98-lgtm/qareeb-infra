@@ -1,4 +1,5 @@
 import ReportBody from "@/components/ReportBody";
+import VitalsChart from "@/components/VitalsChart";
 import { CONDITION, CONDITION_CHIP, type Vitals } from "@/lib/report";
 import { clock, dayText } from "@/lib/journey";
 
@@ -13,6 +14,7 @@ export default function FamilyReports({ reports, sessions }: { reports: FamilyRe
   const when = (r: FamilyReport) => [sessions > 1 && r.session_no ? `جلسة ${r.session_no}` : null, `${dayText(r.at)} ${clock(r.at)}`, r.nurse].filter(Boolean).join(" · ");
   const chip = (r: FamilyReport) => <span className={"chip " + (CONDITION_CHIP[r.condition] || "")}>الحالة {CONDITION[r.condition] || r.condition}</span>;
   return (
+    <>
     <section className="m-card" aria-label="تقرير الزيارة">
       <div className="row-between"><b style={{ fontSize: 17 }}>تقرير الزيارة</b>{chip(last)}</div>
       <div className="small muted">{when(last)}</div>
@@ -32,5 +34,7 @@ export default function FamilyReports({ reports, sessions }: { reports: FamilyRe
         </details>
       )}
     </section>
+    <VitalsChart readings={reports} title="متابعة القياسات" sub="من زيارات الباقة دي. ممكن توريها للطبيب المعالج." />
+    </>
   );
 }

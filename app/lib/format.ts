@@ -71,12 +71,14 @@ export function durationText(mins: number) {
   return r ? `${hs} و${r} دقيقة` : hs;
 }
 
-/** wa.me link from an Egyptian number in any common form */
+/** wa.me link from an Egyptian number in any common form, or a foreign one that starts with + */
 export function waLink(phone: string | null | undefined, text?: string) {
   if (!phone) return null;
   let d = phone.replace(/[^0-9]/g, "");
-  if (d.startsWith("0")) d = "2" + d;
-  if (!d.startsWith("20")) d = "20" + d;
+  if (!phone.trim().startsWith("+")) {
+    if (d.startsWith("0")) d = "2" + d;
+    if (!d.startsWith("20")) d = "20" + d;
+  }
   return `https://wa.me/${d}${text ? `?text=${encodeURIComponent(text)}` : ""}`;
 }
 

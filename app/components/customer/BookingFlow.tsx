@@ -24,6 +24,10 @@ function localNowPlus(minutes: number) {
   return `${g("year")}-${g("month")}-${g("day")}T${g("hour")}:${g("minute")}`;
 }
 
+const egyptian = (v: string) => /^(\+?20|0)?1[0125][0-9]{8}$/.test(v.replace(/\s/g, ""));
+/** written with its country code, and not an Egyptian number typed short */
+const foreign = (v: string) => /^(\+|00)(?!20)[1-9][0-9]{8,14}$/.test(v.replace(/[\s()-]/g, ""));
+
 export default function BookingFlow() {
   const supabase = supabaseBrowser();
   const router = useRouter();
@@ -48,7 +52,7 @@ export default function BookingFlow() {
   const [f, setF] = useState({
     serviceId: Number(params.get("service")) || 0, zoneId: 0, district: "", address: "", lat: null as number | null, lng: null as number | null, when: "asap" as "asap" | "later", at: localNowPlus(180),
     patientName: "", age: "", gender: "", diagnosis: "", allergies: "",
-    name: "", phone: "", note: "", promo: "", ref: (params.get("ref") || "").toUpperCase(),
+    name: "", phone: "", abroad: params.get("abroad") === "1", localName: "", localPhone: "", note: "", promo: "", ref: (params.get("ref") || "").toUpperCase(),
   });
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
   const [packages, setPackages] = useState<PublicPkg[]>([]);
@@ -76,7 +80,7 @@ export default function BookingFlow() {
     if (step === 1) return mode === "package" ? !!pkg : !!f.serviceId;
     if (step === 2) return !!f.zoneId && f.district.trim().length >= 2 && f.address.trim().length >= 8 && (f.when === "asap" || !!f.at);
     if (step === 3) return f.patientName.trim().length >= 2;
-    if (step === 4) return f.name.trim().length >= 2 && /^(\+?20|0)?1[0125][0-9]{8}$/.test(f.phone.replace(/\s/g, ""));
+    if (step === 4) return f.name.trim().length >= 2 && (f.abroad ? foreign(f.phone) && f.localName.trim().length >= 2 && egyptian(f.localPhone) : egyptian(f.phone));
     return true;
   }, [step, f]);
 
@@ -89,8 +93,9 @@ export default function BookingFlow() {
       p_service: f.serviceId, p_scheduled_at: at, p_urgent: urgent,
       p_diagnosis: f.diagnosis || null, p_allergies: f.allergies || null, p_note: f.note || null,
       p_promo: mode === "package" ? null : f.promo || null, p_partner_code: f.ref || null, p_accept_terms: agree,
-      p_district: f.district || null, p_lat: f.lat, p_lng: f.lng,
+      p_district: f.district || null, p_lat: f.abroad ? null : f.lat, p_lng: f.abroad ? null : f.lng,   // abroad: this phone is not at the patient's
       p_package: mode === "package" && pkg ? pkg.id : null,
+      ...(f.abroad ? { p_local_name: f.localName, p_local_phone: f.localPhone } : {}),
     });
     setBusy(false);
     if (error) { setError(errorText(error)); return; }
@@ -183,11 +188,11 @@ export default function BookingFlow() {
               <datalist id="districts">{DISTRICTS.map((d) => <option key={d} value={d} />)}</datalist></div>
             <div className="field"><label>العنوان بالتفصيل</label>
               <textarea className="textarea" value={f.address} onChange={(e) => set("address", e.target.value)} placeholder="الحي، رقم العمارة، الدور، الشقة، علامة مميزة" /></div>
-            <button type="button" className={"btn" + (f.lat ? " btn-primary" : "")} disabled={locating} onClick={locate}>
+            {!f.abroad && <button type="button" className={"btn" + (f.lat ? " btn-primary" : "")} disabled={locating} onClick={locate}>
               {f.lat ? "✓ مكانك اتحدد" : locating ? "بيحدد..." : "📍 حدد مكاني على الخريطة (أدق وأسرع)"}
-            </button>
+            </button>}
             {locError && <div className="small" style={{ color: "var(--danger)" }}>{locError}</div>}
-            <div className="field"><label>{pkg && mode === "package" ? "أول يوم في الباقة" : "الميعاد"}</label>
+            <div className="field"><label>{pkg && mode === "package" ? "أول يوم في الباقة" : "الميعاد"}{f.abroad ? " (بتوقيت القاهرة)" : ""}</label>
               <div className="grid-2">
                 <button type="button" className={"btn" + (f.when === "asap" ? " btn-primary" : "")} onClick={() => set("when", "asap")}>في أقرب وقت</button>
                 <button type="button" className={"btn" + (f.when === "later" ? " btn-primary" : "")} onClick={() => set("when", "later")}>أحدد ميعاد</button>
@@ -230,8 +235,17 @@ export default function BookingFlow() {
             <h2 className="m-title">نكلمك على إيه؟</h2>
             <div className="field"><label>اسمك</label>
               <input className="input" autoComplete="name" value={f.name} onChange={(e) => set("name", e.target.value)} /></div>
-            <div className="field"><label>رقم الموبايل (واتساب)</label>
-              <input className="input ltr" style={{ display: "block" }} inputMode="tel" autoComplete="tel" value={f.phone} onChange={(e) => set("phone", e.target.value)} placeholder="01xxxxxxxxx" /></div>
+            <label className="check" style={{ gap: 10 }}><input type="checkbox" checked={f.abroad} onChange={(e) => set("abroad", e.target.checked)} /><span>أنا برّه مصر وبحجز لحد من أهلي</span></label>
+            <div className="field"><label>{f.abroad ? "رقم الواتساب بتاعك بكود البلد" : "رقم الموبايل (واتساب)"}</label>
+              <input className="input ltr" style={{ display: "block" }} inputMode="tel" autoComplete="tel" value={f.phone} onChange={(e) => set("phone", e.target.value)} placeholder={f.abroad ? "+966 5xxxxxxxx" : "01xxxxxxxxx"} />
+              {f.abroad && f.phone.trim() !== "" && !/^\s*(\+|00)/.test(f.phone) && <div className="small muted">ابدأ الرقم بعلامة + وكود البلد، زي ‎+966 أو ‎+971.</div>}</div>
+            {f.abroad && <div className="grid-2">
+              <div className="field"><label>اسم حد في مصر</label>
+                <input className="input" value={f.localName} onChange={(e) => set("localName", e.target.value)} placeholder="أخ، جار..." /></div>
+              <div className="field"><label>رقمه في مصر</label>
+                <input className="input ltr" style={{ display: "block" }} inputMode="tel" value={f.localPhone} onChange={(e) => set("localPhone", e.target.value)} placeholder="01xxxxxxxxx" /></div>
+            </div>}
+            {f.abroad && <div className="small muted">هنكلمه يوم الزيارة لو احتجنا حد جنب المريض.</div>}
             <div className="field"><label>ملاحظة للممرض (اختياري)</label>
               <input className="input" value={f.note} onChange={(e) => set("note", e.target.value)} placeholder="مثلاً: الجرس بايظ، كلمني أول ما توصل" /></div>
             <div className={mode === "package" ? "" : "grid-2"}>
@@ -255,6 +269,7 @@ export default function BookingFlow() {
                 <dt>الميعاد</dt><dd>{f.when === "asap" ? "في أقرب وقت" : new Date(cairoLocalToIso(f.at)).toLocaleString("ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" })}</dd>
                 <dt>المريض</dt><dd>{f.patientName}{f.age ? `، ${f.age} سنة` : ""}</dd>
                 <dt>الموبايل</dt><dd className="ltr">{f.phone}</dd>
+                {f.abroad && <><dt>في مصر</dt><dd>{f.localName}، <bdi className="ltr">{f.localPhone}</bdi></dd></>}
               </dl>
               <div className="alert alert-info small" style={{ marginTop: 10 }}>
                 <b>السعر على حسب حالة المريض.</b> بعد ما تبعت الطلب، مختص هيراجع الحالة ويبعتلك السعر النهائي على واتساب خلال دقايق، وقبل أي دفع.

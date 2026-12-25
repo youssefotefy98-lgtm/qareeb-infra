@@ -13,7 +13,7 @@ const wa = (phone) => {
   let d = String(phone || '').replace(/[^0-9]/g, '');
   if (d.startsWith('0020')) d = d.slice(2);
   if (d.startsWith('0')) d = '2' + d;
-  return d.length >= 11 ? d : '';
+  return d.length >= 11 || (String(phone || '').trim().startsWith('+') && d.length >= 9) ? d : '';
 };
 const female = n && n.gender === 'female';
 const g = (f, m) => (female ? f : m);
@@ -31,7 +31,8 @@ const customer = (text) => { if (cfg.notifyCustomers) sendWa('customer', wa(c.ph
 // App notification to the nurse's phone(s)
 const push = (title, body, url, tag) => { if (n && n.phone) out.push({ json: { ...base, channel: 'push', to: 'nurse', phone: n.phone, title, body, url, tag } }); };
 
-const cust = (c.name || '-') + (c.phone ? ' (' + c.phone + ')' : '');
+// booked from abroad: the person in Egypt is the one to call on the day
+const cust = (c.name || '-') + (c.phone ? ' (' + c.phone + ')' : '') + (c.local_phone ? '، واللي في مصر: ' + (c.local_name || '-') + ' (' + c.local_phone + ')' : '');
 const head = 'طلب #' + r.code + ' - ' + (r.service || '') + '\nالعميل: ' + cust;
 const offerLines = (intro) => [intro, '', 'الخدمة: ' + (r.service || '-') + (r.hours ? ' (' + Number(r.hours) + ' ساعة)' : ''), 'الميعاد: ' + (r.scheduled_at || '-'), 'المنطقة: ' + (r.zone || '-'), 'مبلغك: ' + (r.nurse_amount != null ? r.nurse_amount + ' ج' : '-')];
 // where to transfer; while the details are not filled in on the prices page, say they are coming and tell management
@@ -116,6 +117,10 @@ switch (e.event) {
     admin(L.join('\n'));
     break;
   }
+  case 'nurse_out':
+    // the written guarantee on the site: told at once, and free to change the time or cancel. Management already has the nurse's own message
+    customer('نعتذر لك، ' + nurseName + ' ' + g('حصلها ظرف ومش هتقدر', 'حصله ظرف ومش هيقدر') + ' ' + g('تيجي', 'ييجي') + ' في الميعاد (' + (e.note || r.scheduled_at || '') + ').\nبندوّرلك على بديل دلوقتي، وهنبلغك أول ما يتأكد.\n\nلو تحب تغيّر الميعاد أو تلغي من غير أي رسوم، ردّ علينا هنا.' + (track ? '\nتابع من هنا: ' + track : '') + '\n— قريب');
+    break;
   case 'arrived':
     customer('📍 ' + nurseName + ' ' + g('وصلت', 'وصل') + ' عند الباب. قبل ما تفتح، اسأل' + g('ها', 'ه') + ' على كود الأمان وطابقه باللي عندك' + (track ? ' هنا: ' + track : ' في صفحة المتابعة') + '\n— قريب');
     if (Number(v.late_minutes) > 10) admin('⏰ ' + nurseName + ' ' + g('وصلت', 'وصل') + ' متأخر ' + v.late_minutes + ' دقيقة\n' + head);
@@ -231,6 +236,13 @@ switch (e.event) {
     L.push('', 'كلّم أهل المريض: ' + cust, 'و' + nurseName + (n && n.phone ? ': ' + n.phone : ''));
     if (p.address) L.push('العنوان: ' + p.address);
     if (p.maps_url) L.push('الخريطة: ' + p.maps_url);
+    L.push('', 'التقرير كامل في صفحة الطلب. لما تخلص دوس "اتابعت" في لوحة الإدارة.');
+    admin(L.join('\n'));
+    break;
+  }
+  case 'reading_alert': {
+    // a reading outside the limits the doctor approved; the family is called by a person, not by this message
+    const L = ['⚠️ قراءة برّه الحدود: ' + (p.name || '-') + (p.age ? '، ' + p.age + ' سنة' : ''), 'طلب #' + r.code + ' - ' + (r.service || ''), '', (e.note || '-'), '', 'كلّم ' + nurseName + (n && n.phone ? ': ' + n.phone : ''), 'وأهل المريض: ' + cust];
     L.push('', 'التقرير كامل في صفحة الطلب. لما تخلص دوس "اتابعت" في لوحة الإدارة.');
     admin(L.join('\n'));
     break;
