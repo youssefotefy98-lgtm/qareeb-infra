@@ -8,7 +8,8 @@
 
 -- ---------- 1. source and referral ----------
 -- applicants.source: a group, optionally with a detail after a colon: facebook, fb-group:nurses-giza, referral:1007
-alter table applicants add column if not exists referred_by uuid references nurses(id) on delete set null;
+-- referred_by has no foreign key on purpose: a second link from applicants to nurses makes the app's "applicants, nurses(...)" query ambiguous
+alter table applicants add column if not exists referred_by uuid;
 create index if not exists applicants_referred_by on applicants (referred_by) where referred_by is not null;
 
 create or replace function applicant_source() returns trigger language plpgsql security definer set search_path = public as $$
@@ -120,7 +121,7 @@ end $$;
 --   no_first    activated a week ago or more and has not had a first visit
 --   pay / far   turned down two requests or more this month for that reason
 --   late        late (over 10 minutes) twice or more this month
---   first_visit finished the first visit this week: ask how it went
+--   first_visit finished the first visit this week (three visits at most): ask how it went
 --   month1 / month3   the check-in call around day 30 and day 90
 -- A call clears every reason for 14 days, except a new low rating or a new low answer that came after the call.
 create or replace function team_care()
@@ -175,7 +176,7 @@ begin
              case when open and pay >= 2 then 'pay' end,
              case when open and far >= 2 then 'far' end,
              case when open and late >= 2 then 'late' end,
-             case when open and first_at > now() - interval '7 days' then 'first_visit' end,
+             case when open and total <= 3 and first_at > now() - interval '7 days' then 'first_visit' end,
              case when open and total > 0 and age between 25 and 45 then 'month1' end,
              case when open and total > 0 and age between 85 and 105 then 'month3' end], null)
     from w order by full_name;

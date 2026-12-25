@@ -9,6 +9,7 @@ export const HIRE_SOURCES: { key: string; label: string; ask?: string }[] = [
   { key: "whatsapp", label: "واتساب", ask: "واتساب" },
   { key: "institute", label: "كلية أو معهد تمريض", ask: "الكلية أو المعهد" },
   { key: "hospital", label: "مستشفى", ask: "المستشفى" },
+  { key: "jobs", label: "مواقع وظائف (فرصنا، وظف)", ask: "موقع وظائف" },
   { key: "tiktok", label: "تيك توك", ask: "تيك توك" },
   { key: "google", label: "جوجل", ask: "جوجل" },
 ];

@@ -97,7 +97,7 @@ with sync_playwright() as p:
         c = b.new_context(**phone); c.add_cookies(cookie_for(uid, "s@test")); app = c.new_page(); S["app"] = app
         app.on("pageerror", lambda e: errors.append(str(e)))
         app.goto(BASE + "/nurse", wait_until="networkidle")
-        expect(app.get_by_text("طلبات جديدة ليك")).to_have_count(0); shot(app, "10-app-steps"); nowhere_wide(app)
+        expect(app.get_by_text("مفيش طلبات جديدة دلوقتي")).to_have_count(0); shot(app, "10-app-steps"); nowhere_wide(app)
         app.get_by_role("link", name="ارفع").click(); app.wait_for_url(re.compile("account"))
         img = {"name": "a.jpg", "mimeType": "image/jpeg", "buffer": b"x"}
         for label in ("البطاقة", "الفيش"):
@@ -118,7 +118,7 @@ with sync_playwright() as p:
         expect(adm.locator(".modal")).to_have_count(0, timeout=15000)
         assert stage() == "accepted" and q(f"select status from nurses where phone='{PHONE}'") == "approved"
         board("5. اتفعلوا"); shot(adm, "13-admin-activated")
-        S["app"].goto(BASE + "/nurse", wait_until="networkidle"); expect(S["app"].get_by_text("طلبات جديدة ليك")).to_be_visible(); shot(S["app"], "14-app-active")
+        S["app"].goto(BASE + "/nurse", wait_until="networkidle"); expect(S["app"].get_by_text("مفيش طلبات جديدة دلوقتي")).to_be_visible(); shot(S["app"], "14-app-active")
         pg.goto(S["link"], wait_until="networkidle"); expect(pg.get_by_text("إنت شغال معانا", exact=False)).to_be_visible(); shot(pg, "15-link-done")
     step("الإدارة تقبل الورق والحساب يتفعل لوحده", activate)
 

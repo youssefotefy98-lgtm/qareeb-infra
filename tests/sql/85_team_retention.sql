@@ -76,6 +76,8 @@ update nurses set status = 'banned' where id=:'dina';
 select t.eq((select count(*)::int from team_care() where nurse_id=:'dina'), 0, 'الموقوف مش في المتابعة');
 update nurses set status = 'approved' where id=:'dina';
 
+select t.eq((select count(*)::int from pg_constraint where contype='f' and conrelid='applicants'::regclass and confrelid='nurses'::regclass), 1, 'ربط واحد بس بين المتقدم والممرض، عشان شاشة التوظيف تفتح');
+
 -- sources
 update applicants set stage='accepted', activated_at=now(), nurse_id=:'dina' where token=:'r1';
 select t.eq((select applied || '/' || activated || '/' || five_visits || '/' || still_working from hiring_sources() where source='referral'), '3/1/0/1', 'الترشيحات: كام قدّم وكام كمّل');

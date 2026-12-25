@@ -19,6 +19,7 @@ def nurse(i, name, gender, cat, age):
       values ('20000000-0000-0000-0000-00000000000{i}', '{name}', '0127{STAMP}0{i}', '{gender}', '{cat}', 'approved', 'approved',
               (select array_agg(id) from zones where active), now(), now() - interval '{age} days')
       on conflict (id) do update set status = 'approved'""")
+    q(f"delete from offers where nurse_id = '20000000-0000-0000-0000-00000000000{i}'")
     q(f"delete from visits where nurse_id = '20000000-0000-0000-0000-00000000000{i}'; delete from availability where nurse_id = '20000000-0000-0000-0000-00000000000{i}'")
 def visit(i, ago, n=1):
     q(f"""insert into visits (request_id, nurse_id, starts_at, ends_at, status) select (select id from requests order by created_at limit 1),
@@ -103,6 +104,9 @@ with sync_playwright() as p:
         adm.locator("#hs-detail").fill("تمريض الجيزة"); adm.get_by_role("button", name="انسخ اللينك").click()
         copied = adm.evaluate("navigator.clipboard.readText()"); assert "/join?src=fb-group%3A" in copied, copied
         expect(adm.locator("tr", has_text="ترشيح من ممرض عندنا")).to_be_visible(); shot(adm, "sources")
+        expect(adm.locator(".alert-danger")).to_have_count(0)
+        adm.get_by_role("button", name="المتقدمين").click(); adm.locator(".hr-step", has_text="الإنترفيو").click(); adm.locator(".req-item", has_text=STAMP).first.click()
+        expect(adm.locator("#hr-detail")).to_contain_text("ترشيح من ممرض عندنا")
     step("تقرير المصادر ولينك لكل مكان", sources)
     assert not errors, errors
     b.close()

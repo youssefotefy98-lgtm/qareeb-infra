@@ -25,6 +25,7 @@ const ago = (v: string | null) => {
   const d = daysAgo(v);
   return d === 0 ? "النهارده" : d === 1 ? "امبارح" : d === 2 ? "من يومين" : d <= 10 ? `من ${d} أيام` : `من ${d} يوم`;
 };
+const since = (v: string) => (daysAgo(v) === 0 ? "من النهارده" : daysAgo(v) === 1 ? "من امبارح" : ago(v));
 const count = (n: number, one: string, two: string, few: string) => (n === 1 ? one : n === 2 ? two : n >= 3 && n <= 10 ? `${n} ${few}` : `${n} ${one}`);
 const visits = (n: number) => (n === 0 ? "مفيش زيارات" : n === 1 ? "زيارة واحدة" : count(n, "زيارة", "زيارتين", "زيارات"));
 const days = (n: number) => (n === 0 ? "ماسجلش أيام" : n === 1 ? "يوم واحد" : count(n, "يوم", "يومين", "أيام"));
@@ -80,7 +81,7 @@ export default function TeamCare() {
           {rows !== null && list.length === 0 && <div className="card empty">{all.length === 0 ? "لسه مفيش حد اتفعل في الفريق" : "مفيش حد محتاج مكالمة دلوقتي ✓"}</div>}
           {list.map((r) => (
             <button key={r.nurse_id} className={"a-row" + (r.nurse_id === openId ? " selected" : "")} onClick={() => setOpenId(r.nurse_id)}>
-              <span><b>{r.full_name}</b><small>{CATEGORY_SHORT[r.category]} · معانا {ago(r.since)}</small></span>
+              <span><b>{r.full_name}</b><small>{CATEGORY_SHORT[r.category]} · معانا {since(r.since)}</small></span>
               <span><small>{visits(r.visits_total)}{r.last_visit ? ` · آخرها ${ago(r.last_visit)}` : ""}</small><small>{r.next_visit ? `الجاية ${dateTime(r.next_visit)}` : r.days_next_7 ? `متاح ${days(r.days_next_7)} الأسبوع ده` : "ماسجلش أيام الأسبوع ده"}</small></span>
               <span className="a-row-end tc-why">
                 {r.reasons.length ? r.reasons.map((k) => <i key={k} className={"chip " + CHIP[REASONS[k].tone]}>{REASONS[k].label}</i>)
@@ -124,7 +125,7 @@ function CareDrawer({ r, onClose, onSaved }: { r: Row; onClose: () => void; onSa
     <div className="a-drawer-back" onClick={onClose}>
       <aside className="a-drawer" role="dialog" aria-modal="true" aria-label={r.full_name} onClick={(e) => e.stopPropagation()}>
         <header className="a-drawer-head">
-          <div><h2>{r.full_name}</h2><div className="muted">{CATEGORY_SHORT[r.category]} · معانا {ago(r.since)} · <bdi className="ltr">{r.phone}</bdi></div></div>
+          <div><h2>{r.full_name}</h2><div className="muted">{CATEGORY_SHORT[r.category]} · معانا {since(r.since)} · <bdi className="ltr">{r.phone}</bdi></div></div>
           <button className="a-icon-btn" onClick={onClose} aria-label="قفل"><Icon name="close" /></button>
         </header>
         <div className="a-drawer-body">
