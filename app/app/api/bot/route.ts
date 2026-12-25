@@ -5,6 +5,7 @@ import { SITE_URL } from "@/lib/site";
 import { saveReceipt } from "@/lib/receipts";
 import { hiringTurn } from "@/lib/hiring-bot";
 import { errorText } from "@/lib/format";
+import { takeCode } from "@/lib/marketing-links";
 
 /** People split one thought over several quick WhatsApp messages: wait for the last one and answer them together */
 const waiting = new Map<string, { n: number; texts: string[] }>();
@@ -46,6 +47,14 @@ export async function POST(req: Request) {
   if (channel === "whatsapp" && b.event === "staff_reply") { await staffTookOver(`wa:${session}`); return NextResponse.json({ messages: [] }); }
   // hiring assistant: the chat on /join
   if (channel === "web" && b.mode === "hiring") return NextResponse.json(await hiringTurn(String(b.text || "")));
+  // a chat opened from a tracked link: remember the link for this number, and hide the code from the bot
+  if (channel === "whatsapp" && typeof b.text === "string") {
+    const { text, code } = takeCode(b.text);
+    if (code) {
+      b.text = text;
+      if (b.phone !== "") await supabaseAdmin().rpc("marketing_chat", { p_phone: String(b.phone || session), p_code: code }).then(() => {}, () => {});
+    }
+  }
   // the same WhatsApp number sends nurse and management alerts: their replies must not start a booking
   if (channel === "whatsapp") {
     const local = String(b.phone || session).replace(/[^0-9]/g, "").replace(/^20/, "0");

@@ -6,6 +6,7 @@ import { BRAND, SITE_URL } from "@/lib/site";
 import { OG_IMAGE } from "@/lib/seo";
 import { CATCH_INSTALL } from "@/lib/install";
 import KeepFresh from "@/components/KeepFresh";
+import NoteOrigin from "@/components/customer/NoteOrigin";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -23,7 +24,7 @@ export const viewport: Viewport = { themeColor: "#087F6B" };
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="ar" dir="rtl">
-      <body><script dangerouslySetInnerHTML={{ __html: CATCH_INSTALL }} />{children}<KeepFresh /></body>
+      <body><script dangerouslySetInnerHTML={{ __html: CATCH_INSTALL }} />{children}<KeepFresh /><NoteOrigin /></body>
     </html>
   );
 }

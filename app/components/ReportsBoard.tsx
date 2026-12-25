@@ -73,7 +73,7 @@ export default function ReportsBoard() {
             <section className="a-panel"><div className="a-panel-head"><h2>الطلب بيوصل لحد فين</h2></div>
               <Bars rows={[["اتطلب", r.funnel.requests], ["اتحدد سعره", r.funnel.priced], ["ممرض وافق", r.funnel.accepted], ["الحركة اتأكدت", r.funnel.confirmed], ["الخدمة خلصت", r.funnel.completed]]
                 .map(([key, n]) => ({ key: String(key), n: Number(n), note: `${pct(Number(n), r.funnel.requests)}%` }))} max={r.funnel.requests} /></section>
-            <section className="a-panel"><div className="a-panel-head"><h2>العملاء بييجوا منين</h2></div>
+            <section className="a-panel"><div className="a-panel-head"><h2>العملاء بيحجزوا إزاي</h2></div>
               <Bars rows={r.sources.map((x) => ({ key: x.key === "bot" ? "البوت" : SOURCE_LABEL[x.key] || x.key, n: x.n, note: `خلص منهم ${x.done}` }))} /></section>
             <section className="a-panel"><div className="a-panel-head"><h2>أكتر الخدمات طلبًا</h2></div>
               <Bars rows={r.services.slice(0, 8).map((x) => ({ key: x.key, n: x.n, note: money(x.revenue) }))} /></section>

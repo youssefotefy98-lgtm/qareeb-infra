@@ -79,6 +79,10 @@ services:
         target: /migrations/050_family_report.sql
       - source: m_051
         target: /migrations/051_follow_up_guarantee_abroad.sql
+      - source: m_060
+        target: /migrations/060_marketing.sql
+      - source: m_061
+        target: /migrations/061_marketing_first_content.sql
       - source: m_065
         target: /migrations/065_team_retention.sql
     command:
@@ -6728,6 +6732,489 @@ configs:
       $$$$;
       revoke all on function public_contact() from public;
       grant execute on function public_contact() to anon, authenticated;
+  m_060:
+    content: |
+      -- =========================================================
+      -- 060: marketing, run from the management panel
+      --
+      -- 1. Content: every post, ad, reel and recruitment post is a row that goes idea -> ready -> published. Nothing is
+      --    published by the system: management copies the text, posts it, and marks it.
+      -- 2. Tracked links (/go/<code>): each click is counted, and the request that follows remembers where it came from.
+      -- 3. Where each customer came from: the link, the partner, what the customer said, the page they came from, or management.
+      -- 4. What was spent, so the cost of one customer is known for every channel and link.
+      -- 5. Steps taken from what the competitor radar found.
+      -- =========================================================
+
+      create or replace function marketing_channel_ok(c text) returns boolean language sql immutable as $$$$
+        select c in ('facebook', 'fb_ads', 'instagram', 'tiktok', 'google', 'maps', 'group', 'whatsapp', 'partner', 'friend', 'ai', 'other')
+      $$$$;
+
+      create table if not exists marketing_links (
+        code       text primary key check (code ~ '^[a-z0-9][a-z0-9-]{1,23}$$'),
+        label      text not null check (length(trim(label)) between 2 and 120),
+        channel    text not null check (marketing_channel_ok(channel)),
+        target     text not null default '/' check (target = 'whatsapp' or target ~ '^/([a-z0-9][a-z0-9/_-]*)?$$'),   -- a page of ours, never another site
+        active     boolean not null default true,
+        created_at timestamptz not null default now()
+      );
+      create table if not exists marketing_clicks (
+        code text not null references marketing_links(code) on delete cascade,
+        day  date not null,
+        n    integer not null default 0,
+        primary key (code, day)
+      );
+      create table if not exists marketing_posts (
+        id           bigserial primary key,
+        source_key   text unique,                             -- the weekly tool's key, so a second run adds nothing twice
+        kind         text not null check (kind in ('post', 'ad', 'reel', 'reply', 'partner')),
+        audience     text not null default 'family' check (audience in ('family', 'nurse', 'partner')),
+        channel      text not null default 'facebook' check (marketing_channel_ok(channel)),
+        title        text not null check (length(trim(title)) between 2 and 200),
+        body         text not null check (length(trim(body)) >= 2),
+        visual       text,
+        why          text,
+        week_no      smallint check (week_no between 1 and 52),   -- place in the calendar before a start date is chosen
+        day_no       smallint check (day_no between 0 and 6),     -- 0 = Saturday
+        planned_on   date,
+        status       text not null default 'idea' check (status in ('idea', 'ready', 'published', 'skipped')),
+        medical      boolean not null default false,          -- needs a nurse or a doctor to read it first
+        checked_by   uuid references profiles(id) on delete set null,
+        checked_at   timestamptz,
+        link_code    text references marketing_links(code) on delete set null on update cascade,
+        published_at timestamptz,
+        created_at   timestamptz not null default now(),
+        updated_at   timestamptz not null default now()
+      );
+      create index if not exists marketing_posts_order on marketing_posts (status, week_no, day_no);
+      create table if not exists marketing_spend (
+        id         bigserial primary key,
+        day        date not null default (now() at time zone 'Africa/Cairo')::date,
+        channel    text not null check (marketing_channel_ok(channel)),
+        link_code  text references marketing_links(code) on delete set null on update cascade,
+        amount     numeric(10,2) not null check (amount > 0),
+        note       text,
+        created_at timestamptz not null default now()
+      );
+      create table if not exists marketing_actions (
+        id         bigserial primary key,
+        source_key text unique,
+        title      text not null,
+        action     text not null,
+        evidence   text,                                      -- what the radar saw, copied by code and not by the model
+        source_url text check (source_url is null or source_url ~ '^https?://'),
+        status     text not null default 'open' check (status in ('open', 'done', 'dismissed')),
+        created_at timestamptz not null default now(),
+        closed_at  timestamptz
+      );
+      -- a WhatsApp chat that opened from a tracked link: kept until that number books
+      create table if not exists marketing_chats (
+        phone text primary key,
+        code  text not null references marketing_links(code) on delete cascade on update cascade,
+        at    timestamptz not null default now()
+      );
+
+      alter table requests
+        add column if not exists came_channel text check (came_channel is null or marketing_channel_ok(came_channel)),
+        add column if not exists came_code    text,
+        add column if not exists came_said    text check (came_said is null or marketing_channel_ok(came_said)),
+        add column if not exists came_by      text check (came_by in ('link', 'said', 'auto', 'staff'));
+
+      -- ---------- who may touch what ----------
+      do $$$$
+      declare t text;
+      begin
+        foreach t in array array['marketing_links', 'marketing_clicks', 'marketing_posts', 'marketing_spend', 'marketing_actions', 'marketing_chats'] loop
+          execute format('alter table %I enable row level security', t);
+          execute format('revoke all on %I from anon, authenticated', t);
+          execute format('grant all on %I to service_role', t);
+          if t <> 'marketing_chats' then
+            execute format('drop policy if exists %I on %I', t || '_staff', t);
+            execute format('create policy %I on %I for all using (is_staff()) with check (is_staff())', t || '_staff', t);
+          end if;
+        end loop;
+      end $$$$;
+      grant select, insert, update, delete on marketing_links, marketing_posts, marketing_spend to authenticated;
+      grant select on marketing_clicks to authenticated;
+      grant select, update (status, closed_at) on marketing_actions to authenticated;
+      grant usage, select on sequence marketing_posts_id_seq, marketing_spend_id_seq to authenticated, service_role;
+      grant usage, select on sequence marketing_actions_id_seq to service_role;
+
+      -- ---------- a post is ready only when it can really go out ----------
+      create or replace function marketing_post_guard() returns trigger language plpgsql set search_path = public as $$$$
+      begin
+        new.updated_at := now();
+        -- new words need a new medical check
+        if tg_op = 'UPDATE' and new.medical and (new.body is distinct from old.body or new.title is distinct from old.title)
+           and new.checked_at is not distinct from old.checked_at then
+          new.checked_at := null;
+        end if;
+        if new.checked_at is null then new.checked_by := null;
+        elsif tg_op = 'INSERT' or new.checked_at is distinct from old.checked_at then new.checked_by := auth.uid(); end if;
+        if new.status in ('ready', 'published') then
+          if new.title || new.body ~ '\[[^\]]*\]' then raise exception 'فيه جزء بين قوسين [ ] لسه محتاج يتكتب أو يتأكد'; end if;
+          if new.medical and new.checked_at is null then raise exception 'فيه معلومة طبية، لازم ممرض أو دكتور يراجعها الأول'; end if;
+        end if;
+        if new.status = 'published' then new.published_at := coalesce(new.published_at, now()); else new.published_at := null; end if;
+        return new;
+      end $$$$;
+      drop trigger if exists marketing_posts_guard on marketing_posts;
+      create trigger marketing_posts_guard before insert or update on marketing_posts for each row execute function marketing_post_guard();
+
+      -- Puts dates on the calendar from a chosen Saturday; null takes them off again. Published posts keep their date.
+      create or replace function marketing_start(p_start date) returns integer
+      language plpgsql security definer set search_path = public as $$$$
+      declare n integer;
+      begin
+        if not is_staff() then raise exception 'Only management'; end if;
+        if p_start is not null and extract(dow from p_start) <> 6 then raise exception 'الأسبوع بيبدأ يوم سبت، اختار سبت'; end if;
+        update marketing_posts set planned_on = p_start + (week_no - 1) * 7 + day_no
+          where week_no is not null and day_no is not null and status in ('idea', 'ready');
+        get diagnostics n = row_count;
+        return n;
+      end $$$$;
+      revoke all on function marketing_start(date) from public, anon;
+      grant execute on function marketing_start(date) to authenticated, service_role;
+
+      -- ---------- tracked links ----------
+      -- one click: counted, and answered with where to go. Null for an unknown or stopped link.
+      create or replace function marketing_click(p_code text, p_count boolean default true) returns jsonb
+      language plpgsql security definer set search_path = public as $$$$
+      declare l marketing_links;
+      begin
+        select * into l from marketing_links where code = lower(p_code) and active;
+        if l.code is null then return null; end if;
+        if p_count then
+          insert into marketing_clicks as c (code, day, n) values (l.code, (now() at time zone 'Africa/Cairo')::date, 1)
+            on conflict (code, day) do update set n = c.n + 1;
+        end if;
+        return jsonb_build_object('code', l.code, 'channel', l.channel, 'target', l.target);
+      end $$$$;
+      revoke all on function marketing_click(text, boolean) from public, anon, authenticated;
+      grant execute on function marketing_click(text, boolean) to service_role;
+
+      -- 201012345678 -> 01012345678, the way customers.phone is written
+      create or replace function marketing_phone(p text) returns text language sql immutable as $$$$
+        select case when d ~ '^0?1[0125][0-9]{8}$$' then '0' || ltrim(d, '0') when d ~ '^201[0125][0-9]{8}$$' then '0' || right(d, 10) when d = '' then null else '+' || d end
+        from (select regexp_replace(regexp_replace(coalesce(p, ''), '[^0-9]', '', 'g'), '^00', '') as d) x
+      $$$$;
+      create or replace function marketing_chat(p_phone text, p_code text) returns boolean
+      language plpgsql security definer set search_path = public as $$$$
+      begin
+        if marketing_phone(p_phone) is null or not exists (select 1 from marketing_links where code = lower(p_code) and active) then return false; end if;
+        insert into marketing_chats (phone, code) values (marketing_phone(p_phone), lower(p_code))
+          on conflict (phone) do update set code = excluded.code, at = now();
+        return true;
+      end $$$$;
+      revoke all on function marketing_chat(text, text) from public, anon, authenticated;
+      grant execute on function marketing_chat(text, text) to service_role;
+
+      -- a request from a number whose chat opened from a tracked link in the last 30 days
+      create or replace function marketing_from_chat() returns trigger
+      language plpgsql security definer set search_path = public as $$$$
+      declare l record;
+      begin
+        if new.came_channel is null then
+          select k.code, k.channel into l from customers c join marketing_chats m on m.phone = c.phone join marketing_links k on k.code = m.code
+            where c.id = new.customer_id and m.at > now() - interval '30 days';
+          if found then new.came_channel := l.channel; new.came_code := l.code; new.came_by := 'link'; end if;
+        end if;
+        return new;
+      exception when others then
+        raise warning 'marketing_from_chat failed: %', sqlerrm;    -- a booking never fails because of marketing
+        return new;
+      end $$$$;
+      revoke all on function marketing_from_chat() from public, anon, authenticated;
+      drop trigger if exists requests_marketing_chat on requests;
+      create trigger requests_marketing_chat before insert on requests for each row execute function marketing_from_chat();
+
+      -- Called by the booking page and the site chat right after a booking, with the request's private link token.
+      -- A tracked link beats what the customer said, and that beats the page they came from. Written once.
+      create or replace function set_request_origin(p_token uuid, p_code text default null, p_said text default null, p_auto text default null) returns void
+      language plpgsql security definer set search_path = public as $$$$
+      declare r requests; l marketing_links; v_said text; v_auto text;
+      begin
+        select * into r from requests where track_token = p_token and created_at > now() - interval '2 hours';
+        if r.id is null or r.came_by in ('link', 'staff') or r.came_said is not null then return; end if;
+        select * into l from marketing_links where code = lower(p_code);
+        v_said := case when marketing_channel_ok(p_said) then p_said end;
+        v_auto := case when marketing_channel_ok(p_auto) then p_auto end;
+        if coalesce(l.channel, v_said, v_auto) is null then return; end if;
+        update requests set came_channel = coalesce(l.channel, v_said, v_auto), came_code = l.code, came_said = v_said,
+          came_by = case when l.code is not null then 'link' when v_said is not null then 'said' else 'auto' end where id = r.id;
+      end $$$$;
+      revoke all on function set_request_origin(uuid, text, text, text) from public;
+      grant execute on function set_request_origin(uuid, text, text, text) to anon, authenticated, service_role;
+
+      create or replace function set_request_channel(p_request uuid, p_channel text) returns void
+      language plpgsql security definer set search_path = public as $$$$
+      begin
+        if not is_staff() then raise exception 'Only management'; end if;
+        if not coalesce(marketing_channel_ok(p_channel), false) then raise exception 'المصدر ده مش معروف'; end if;
+        update requests set came_channel = p_channel, came_code = null, came_by = 'staff' where id = p_request;
+      end $$$$;
+      revoke all on function set_request_channel(uuid, text) from public, anon;
+      grant execute on function set_request_channel(uuid, text) to authenticated, service_role;
+
+      -- ---------- the weekly tool in n8n ----------
+      create or replace function save_marketing_week(p jsonb) returns jsonb
+      language plpgsql security definer set search_path = public as $$$$
+      declare a integer; b integer;
+      begin
+        insert into marketing_posts (source_key, kind, channel, title, body, visual, why, medical)
+          select x ->> 'key', x ->> 'kind', case when x ->> 'kind' = 'ad' then 'fb_ads' else 'facebook' end, left(x ->> 'title', 200), left(x ->> 'body', 4000),
+                 left(x ->> 'visual', 1000), left(x ->> 'why', 1000), coalesce((x ->> 'medical')::boolean, true)
+          from jsonb_array_elements(coalesce(p -> 'posts', '[]')) x
+          where x ->> 'kind' in ('post', 'ad', 'reel') and length(trim(coalesce(x ->> 'title', ''))) >= 2 and length(trim(coalesce(x ->> 'body', ''))) >= 2 and x ->> 'key' is not null
+          on conflict (source_key) do nothing;
+        get diagnostics a = row_count;
+        insert into marketing_actions (source_key, title, action, evidence, source_url)
+          select x ->> 'key', left(x ->> 'title', 200), left(x ->> 'action', 1000), left(x ->> 'evidence', 600), case when x ->> 'url' ~ '^https?://' then left(x ->> 'url', 500) end
+          from jsonb_array_elements(coalesce(p -> 'actions', '[]')) x
+          where x ->> 'key' is not null and length(trim(coalesce(x ->> 'title', ''))) >= 2 and length(trim(coalesce(x ->> 'action', ''))) >= 2
+          on conflict (source_key) do nothing;
+        get diagnostics b = row_count;
+        return jsonb_build_object('posts', a, 'actions', b);
+      end $$$$;
+      revoke all on function save_marketing_week(jsonb) from public, anon, authenticated;
+      grant execute on function save_marketing_week(jsonb) to service_role;
+
+      -- ---------- where customers come from, and what each one cost ----------
+      create or replace function admin_marketing(p_from date, p_to date) returns jsonb
+      language plpgsql stable security definer set search_path = public as $$$$
+      declare res jsonb; m date := date_trunc('month', now() at time zone 'Africa/Cairo')::date;
+      begin
+        if not is_staff() then raise exception 'Only management'; end if;
+        if p_from is null or p_to is null or p_to < p_from or p_to - p_from > 400 then raise exception 'الفترة مش مظبوطة'; end if;
+        with made as (
+          select r.*, coalesce(r.came_channel, case when r.partner_id is not null then 'partner' end, 'unknown') as ch,
+                 -- a new customer counts once, on the first request they completed
+                 r.status = 'completed' and not exists (select 1 from requests o where o.customer_id = r.customer_id and o.status = 'completed'
+                   and (o.created_at, o.id) < (r.created_at, r.id)) as is_new
+          from requests r where (r.created_at at time zone 'Africa/Cairo')::date between p_from and p_to
+        ), by_ch as (
+          select ch, count(*) n, count(*) filter (where status = 'completed') done, count(*) filter (where is_new) fresh,
+                 coalesce(sum(company_amount) filter (where status = 'completed'), 0) company from made group by 1
+        ), spent as (select channel, sum(amount) amount from marketing_spend where day between p_from and p_to group by 1)
+        select jsonb_build_object(
+          'channels', coalesce((select jsonb_agg(jsonb_build_object('key', coalesce(b.ch, s.channel), 'requests', coalesce(b.n, 0), 'done', coalesce(b.done, 0),
+              'customers', coalesce(b.fresh, 0), 'company', coalesce(b.company, 0), 'spend', coalesce(s.amount, 0)) order by coalesce(b.n, 0) desc, coalesce(b.ch, s.channel))
+            from by_ch b full join spent s on s.channel = b.ch), '[]'),
+          'links', coalesce((select jsonb_agg(to_jsonb(x) order by x.requests desc, x.clicks desc, x.created_at desc) from (
+              select l.code, l.label, l.channel, l.target, l.active, l.created_at,
+                (select coalesce(sum(n), 0) from marketing_clicks c where c.code = l.code and c.day between p_from and p_to) as clicks,
+                (select count(*) from made d where d.came_code = l.code) as requests,
+                (select count(*) from made d where d.came_code = l.code and d.is_new) as customers,
+                (select coalesce(sum(amount), 0) from marketing_spend s where s.link_code = l.code and s.day between p_from and p_to) as spend
+              from marketing_links l) x), '[]'),
+          'unknown', coalesce((select jsonb_agg(to_jsonb(x) order by x.created_at desc) from (
+              select d.id, d.code, d.created_at, d.source::text as source, c.full_name as customer, s.name_ar as service
+              from made d join customers c on c.id = d.customer_id join services s on s.id = d.service_id where d.ch = 'unknown' order by d.created_at desc limit 50) x), '[]'),
+          'budget', jsonb_build_object(
+            'last_month_company', (select coalesce(sum(company_amount), 0) from requests where status = 'completed'
+                and (scheduled_at at time zone 'Africa/Cairo')::date >= (m - interval '1 month')::date and (scheduled_at at time zone 'Africa/Cairo')::date < m),
+            'this_month_spend', (select coalesce(sum(amount), 0) from marketing_spend where day >= m))
+        ) into res;
+        return res;
+      end $$$$;
+      revoke all on function admin_marketing(date, date) from public, anon;
+      grant execute on function admin_marketing(date, date) to authenticated, service_role;
+  m_061:
+    content: |
+      -- The first four weeks of content as drafts, two ad drafts, the messages for groups, friends and partners, and the links they use.
+      -- Drafts only: they have no dates and nothing sends them. Every claim matches lib/marketing.ts. Management edits them from /admin/marketing.
+      insert into marketing_links (code, label, channel, target) values
+        ('fb', 'بوستات فيسبوك', 'facebook', '/'),
+        ('ig', 'بايو إنستجرام', 'instagram', '/'),
+        ('tt', 'بايو تيك توك', 'tiktok', '/'),
+        ('maps', 'صفحة جوجل ماب', 'maps', '/'),
+        ('groups', 'ردود جروبات المناطق', 'group', '/'),
+        ('friends', 'رسالة للمعارف', 'friend', '/'),
+        ('ad-hospital', 'إعلان خارج من المستشفى', 'fb_ads', 'whatsapp'),
+        ('ad-elder', 'إعلان رعاية المسنين', 'fb_ads', 'whatsapp'),
+        ('abroad', 'بوستات اللي أهلهم في مصر', 'facebook', '/abroad')
+      on conflict (code) do nothing;
+      insert into marketing_posts (source_key, kind, audience, channel, title, body, visual, why, week_no, day_no, medical, link_code) values
+      ('first-01', 'post', 'family', 'facebook', '4 حاجات تعملهم قبل ما تفتح الباب للممرض', 'الجرس رن، والممرض على الباب. قبل ما تفتح:
+
+      1. اسأله عن اسمه، وقارنه بالاسم اللي وصلك.
+      2. لو ممرض، اطلب تشوف كارنيه النقابة. ده حقك.
+      3. اسأله جاي يعمل إيه، وشوف كلامه ماشي مع اللي طلبته ولا لأ.
+      4. خلّي حد من البيت موجود طول الزيارة.
+
+      ومع قريب، اسم الممرض بيوصلك قبل الزيارة، ومعاه كود أمان تطابقه على الباب.
+
+      احفظ البوست، هتحتاجه يوم.', 'صورة باب بيت من جوه، وإيد ماسكة موبايل عليه اسم الممرض وكود الأمان.', 'من تقرير المنافسين 23 ديسمبر: من 27 منافس، قليل اللي بيوضح مين داخل البيت. ده أقوى فرق عندنا.', 1, 0, false, 'fb'),
+      ('first-02', 'post', 'family', 'facebook', 'محتاج ممرض ولا مساعد تمريض؟', 'أكتر سؤال بيتسأل قبل الحجز، والإجابة بسيطة:
+
+      محتاج ممرض لو فيه: حقن، محاليل، كانيولا، غيار جرح، قسطرة، أو أجهزة.
+
+      محتاج مساعد تمريض لو فيه: حمّام، أكل، حركة، تغيير حفاضات، أو حد يفضل جنبه.
+
+      محتاج الاتنين؟ ممكن مساعد يفضل مع المريض، والممرض ييجي في زيارات محددة.
+
+      مش متأكد؟ ابعتلنا الحالة ونقولك الأنسب.', 'كارت من عمودين: "ممرض" و"مساعد تمريض"، وتحت كل واحد 4 أيقونات.', 'سؤال متكرر، وله مقال جاهز على الموقع. وبيمنع العميل يطلب الخدمة الغلط.', 1, 2, false, 'fb'),
+      ('first-03', 'reel', 'family', 'facebook', 'شنطة الممرض: بتتفتح قدامك', 'لقطة 1 (3 ثواني): إيد بتخبط على باب. مكتوب: "قبل ما يبدأ، بص على دي".
+      لقطة 2 (6 ثواني): الممرض بيغسل إيده ويلبس الجوانتي.
+      لقطة 3 (8 ثواني): بيوري العيلة الأدوات وهي مقفولة، وبيفتحها قدامهم.
+      لقطة 4 (7 ثواني): بيرمي المستعمل في مكانه.
+      لقطة 5 (6 ثواني): صوت: "من حقك تطلب إن الأدوات المعقمة تتفتح قدامك. اطلبها من أي حد ييجي بيتك."', 'موبايل، نور طبيعي، ممرض من الفريق وأدوات مقفولة. من غير مريض حقيقي في الكادر.', 'من تقرير المنافسين 23 ديسمبر: من الشكاوى المتكررة قلة التعقيم. وفيديو واحد عن خوف واحد هو أكتر شكل بيجيب تفاعل.', 1, 4, true, 'fb'),
+      ('first-04', 'post', 'family', 'facebook', 'سؤال بيتسأل: هدفع كام؟', '"كام الزيارة؟" سؤال طبيعي، والرد الصح: على حسب الحالة.
+
+      غيار جرح صغير غير غيار قرحة كبيرة. وشيفت لمريض بيتحرك غير شيفت لمريض على أجهزة.
+
+      عشان كده بنمشي كده:
+      1. تبعت الحالة والمنطقة والميعاد.
+      2. مختص بيراجعها.
+      3. السعر النهائي بيوصلك على واتساب قبل أي دفع.
+
+      جهّز الروشتة أو تقرير الخروج، وده بيخلي السعر أدق وأسرع.', 'صورة 3 خطوات بأرقام كبيرة.', 'من تقرير المنافسين 23 ديسمبر: 5 بس من 27 بينشروا أسعار. إحنا بنشرح السعر بيتحدد إزاي من غير رقم.', 1, 5, false, 'fb'),
+      ('first-05', 'post', 'family', 'facebook', 'خارجين من المستشفى بكرة؟ اسألوا الدكتور الـ5 أسئلة دول', 'قبل ما تمشوا من المستشفى، اسألوا الدكتور:
+
+      1. إيه العلامات اللي لو ظهرت نرجع فورًا؟
+      2. الجرح بيتغير كل قد إيه؟
+      3. القسطرة أو الرايل بيتغيروا إمتى؟
+      4. ياكل إيه ويتحرك قد إيه؟
+      5. المتابعة الجاية إمتى؟
+
+      اكتبوا الإجابات، وخدوا تقرير الخروج وجدول العلاج معاكم.
+
+      لو المريض فقد الوعي، أو نفسه ضاق جدًا، أو عنده نزيف مش بيقف، كلموا الإسعاف 123 فورًا.', 'قايمة على ورقة وقلم على ترابيزة مستشفى.', 'خدمة ما بعد المستشفى من أكتر الخدمات اللي عميلها بيكرر، ودي أول حاجة بتشغل العيلة.', 2, 0, true, 'fb'),
+      ('first-06', 'post', 'family', 'facebook', 'أول يوم في البيت بعد المستشفى', 'أصعب يوم مش يوم العملية. أول يوم في البيت، لما تبقوا لوحدكم.
+
+      إحنا بنيجي فين؟
+      • مختص بيراجع تقرير الخروج ويقولك المريض محتاج إيه.
+      • الممرض بييجي على ميعاد وصولكم، ويمشي على خطة الدكتور.
+      • بعد كل زيارة بيوصلك تقرير مكتوب بالقياسات والعلاج والملاحظات.
+
+      ابعتلنا تقرير الخروج قبلها بيوم، عشان نلحق نرتب.', 'كرسي متحرك أو شنطة مستشفى جنب باب البيت، من غير وشوش.', 'بيشرح خدمة موجودة بصفحة كاملة على الموقع.', 2, 2, false, 'fb'),
+      ('first-07', 'reel', 'family', 'facebook', 'تجهيز أوضة المريض في 30 ثانية', 'لقطة 1 (3 ثواني): أوضة عادية. مكتوب: "المريض جاي بكرة".
+      لقطة 2 (6 ثواني): بنبعد السرير عن الحيطة عشان نوصله من ناحيتين.
+      لقطة 3 (6 ثواني): بنشيل السجادة اللي بتتزحلق من طريق الحمّام.
+      لقطة 4 (6 ثواني): ترابيزة نضيفة للأدوات ونور كويس.
+      لقطة 5 (5 ثواني): فيشة قريبة لو فيه أجهزة.
+      لقطة 6 (4 ثواني): صوت: "احفظ الفيديو لليوم اللي هتحتاجه."', 'أوضة في أي بيت وموبايل. من غير ممثلين.', 'نصيحة عملية بتتحفظ وتتشير، وسهلة التصوير.', 2, 4, true, 'fb'),
+      ('first-08', 'post', 'family', 'facebook', 'سؤال بيتسأل: لو الممرض اعتذر؟', '"طب لو الممرض اعتذر يوم الزيارة؟"
+
+      هنقولك الحقيقة: ممكن تحصل مع أي حد. المهم إيه اللي بيحصل بعدها.
+
+      عندنا:
+      • هنبلغك فورًا، مش هتفضل مستني.
+      • هنعمل أقصى جهدنا نوفرلك بديل.
+      • ولو مالقيناش، تختار ميعاد تاني أو تلغي من غير أي رسوم إلغاء.
+
+      الكلام ده مكتوب على موقعنا، مش وعد في مكالمة.', 'صورة بسيطة فيها جملة "لو اعتذر، مش هنسيبك".', 'من تقرير المنافسين 23 ديسمبر: مالقيناش شركة بتجمع بين ورق متراجع وتعريف قبل الزيارة ووعد مكتوب بالبديل.', 2, 5, false, 'fb'),
+      ('first-09', 'post', 'family', 'facebook', 'بابا بقى يقع كتير: 5 حاجات في البيت تتغير النهارده', 'وقعة واحدة ممكن تغيّر حياة حد كبير. ابدأ بالبيت:
+
+      1. شيل السجاد اللي بيتزحلق، خصوصًا في طريق الحمّام.
+      2. نور خفيف بالليل بين السرير والحمّام.
+      3. مقبض ثابت جنب التواليت والبانيو.
+      4. شبشب مقفول ومقاسه مظبوط.
+      5. الحاجات اللي بيستعملها كل يوم تبقى قريبة من إيده.
+
+      ولو وقع أكتر من مرة، خلّوا الدكتور يعرف. ولو خبط راسه أو فقد وعيه، كلموا 123.', 'صورة طرقة بيت بنور ليلي هادي.', 'موضوع عملي لأولاد كبار السن، وهما اللي بيحجزوا.', 3, 0, true, 'fb'),
+      ('first-10', 'post', 'family', 'facebook', 'شيفت 12 ساعة: بيحصل فيه إيه؟', 'ناس كتير بتسأل: الممرض هيقعد 12 ساعة يعمل إيه؟
+
+      • ياخد القياسات في مواعيدها ويكتبها.
+      • يدّي العلاج حسب الروشتة.
+      • يتابع الأجهزة أو الجرح لو فيه.
+      • ولو فيه شيفت بعده، بيسلّم مكتوب، عشان محدش يبدأ من الصفر.
+
+      ولو المطلوب عناية يومية من غير علاج، مساعد التمريض ممكن يبقى أنسب.
+
+      وفي الآخر بيوصلك تقرير تقراه وإنت في شغلك.', 'ساعة حيطة، وحواليها المهام على مدار اليوم.', 'نفس الموضوع مقترح في خطة المحتوى، وبيمهّد لإعلان رعاية المسنين.', 3, 2, false, 'fb'),
+      ('first-11', 'reel', 'family', 'facebook', 'قرح الفراش: بص هنا كل يوم', 'لقطة 1 (4 ثواني): مكتوب: "لو المريض مش بيتحرك، بص على الأماكن دي كل يوم".
+      لقطة 2 (8 ثواني): رسمة جسم، وبيظهر عليها: أسفل الضهر، الكعب، الكوع، الكتف.
+      لقطة 3 (8 ثواني): صوت: "بقعة لونها متغير ومش بتبهت لما تضغط عليها؟ دي علامة بدري. خلّي الدكتور يشوفها."
+      لقطة 4 (6 ثواني): "غيّروا وضعية المريض بانتظام، واسألوا الدكتور كل قد إيه."
+      لقطة 5 (4 ثواني): "صديد أو حرارة أو وجع بيزيد؟ كلم الدكتور النهارده."', 'رسمة بسيطة بس. ممنوع صور جروح حقيقية.', 'من تقرير المنافسين 23 ديسمبر: ريل عن قرح الفراش عند مركز منافس جاب 420 تفاعل، بس ممكن يكون مدفوع.', 3, 4, true, 'fb'),
+      ('first-12', 'post', 'family', 'facebook', 'سؤال بيتسأل: ممرضة ست ولا ممرض راجل؟', 'من حقك تختار.
+
+      في النظافة الشخصية والقسطرة، راحة المريض أهم حاجة. عشان كده تقدر تطلب ممرضة ست أو ممرض راجل من أول الحجز.
+
+      ولو المريض ماارتاحش، قولنا ونبدّله.
+
+      عندكم في البيت، مين اللي بيختار: المريض ولا الأولاد؟', 'سؤال مكتوب بخط كبير على خلفية هادية.', 'سؤال للجمهور، ومعاه ميزة موجودة فعلًا في الحجز.', 3, 5, false, 'fb'),
+      ('first-13', 'post', 'family', 'facebook', 'إنت برّه، وأهلك في مصر: 4 حاجات رتبها قبل ما تحتاجها', 'مكالمة "أبوك تعب" وإنت في بلد تانية صعبة. دول بيسهّلوها:
+
+      1. اسم ورقم حد قريب منهم يقدر يوصل بسرعة.
+      2. صورة على موبايلك من الروشتات وآخر تحاليل.
+      3. رقم الدكتور المتابع.
+      4. قايمة الأدوية بمواعيدها، نسخة عندك ونسخة على التلاجة.
+
+      ابعت البوست ده لإخواتك، وقسّموها بينكم.', 'شاشة مكالمة فيديو بين ابن وأمه، من ضهرهم.', 'جمهور قليل من المنافسين بيكلمه، وعندنا صفحة كاملة ليه.', 4, 0, false, 'abroad'),
+      ('first-14', 'post', 'family', 'facebook', 'احجز لأهلك في مصر وإنت برّه', 'تقدر تطمن على أبوك وأمك بنفسك، حتى لو بينكم بحر:
+
+      • احجز برقمك اللي برّه، وسيب رقم حد في مصر نكلمه يوم الزيارة.
+      • تابع من لينك واحد: مين رايح، وإمتى وصل، وإمتى خلص.
+      • اقرا تقرير الزيارة بنفسك: القياسات والعلاج والملاحظات.
+      • ابعت اللينك لإخواتك يتابعوا معاك.
+
+      الدفع بإنستاباي أو محفظة، منك أو من حد من أهلك في مصر.', 'موبايل عليه صفحة المتابعة، ووراه شباك مطار أو مدينة برّه.', 'بيعرّف بصفحة "أهلك في مصر" الموجودة على الموقع.', 4, 2, false, 'abroad'),
+      ('first-15', 'reel', 'family', 'facebook', 'إزاي بتتابع الزيارة من مكانك', 'لقطة 1 (3 ثواني): واحد في مكتبه بيبص على موبايله. مكتوب: "الممرض وصل عند ماما؟".
+      لقطة 2 (7 ثواني): تسجيل شاشة لصفحة المتابعة: اتحرك، وصل.
+      لقطة 3 (7 ثواني): بيقرا التقرير: القياسات والملاحظات.
+      لقطة 4 (6 ثواني): بيبعت اللينك لأخته.
+      لقطة 5 (5 ثواني): صوت: "تابع أهلك من أي مكان. الرابط في أول كومنت."', 'تسجيل شاشة من طلب تجربة ببيانات وهمية. ممنوع بيانات مريض حقيقي.', 'المتابعة والتقرير فرق حقيقي نقدر نوريه، مش بس نقوله.', 4, 4, false, 'abroad'),
+      ('first-16', 'post', 'family', 'facebook', 'سؤال بيتسأل: التقرير فيه إيه؟', 'بعد كل زيارة، بيوصلك تقرير مكتوب فيه:
+
+      • القياسات اللي اتاخدت.
+      • العلاج اللي اتدّى.
+      • حالة المريض وملاحظات الممرض.
+
+      ولو القياسات بتتكرر في الباقة، بتشوف الضغط والسكر على رسم واحد تقدر توريه للدكتور.
+
+      ليه مهم؟ لأن "هو كويس الحمد لله" مش معلومة يقدر الدكتور يشتغل عليها.', 'صورة من شاشة التقرير ببيانات تجربة.', 'بيوري ميزة شغالة، والتقرير بيقلل الخوف من حد غريب في البيت.', 4, 5, false, 'fb'),
+      ('first-17', 'ad', 'family', 'fb_ads', 'إعلان 1: خارج من المستشفى', 'المريض خارج من المستشفى ومش عارفين تبدأوا منين؟
+
+      ابعت صورة تقرير الخروج على واتساب، ومختص يراجعه ويقولك محتاج إيه بالظبط: زيارات، شيفت، ولا مساعد تمريض.
+
+      السعر النهائي بيوصلك قبل أي دفع، والتقرير بيوصلك بعد كل زيارة.
+
+      القاهرة والجيزة. ابعت التقرير دلوقتي.', 'تقرير خروج وعلبة دوا على ترابيزة البيت. من غير أسماء.', 'الخطة: 2,500 جنيه تجربة. يقف لو صرف 1,000 من غير ولا عميل.', null, null, false, 'ad-hospital'),
+      ('first-18', 'ad', 'family', 'fb_ads', 'إعلان 2: رعاية كبار السن 12 ساعة', 'بابا محتاج حد جنبه وإنت في شغلك؟
+
+      مساعد تمريض 12 ساعة: مساعدة في الأكل والحمّام والحركة. ولو محتاج علاج أو قياسات، بنبعت ممرض.
+
+      اسمه بيوصلك قبل الزيارة، ومعاه كود أمان تطابقه على الباب.
+
+      القاهرة والجيزة. ابعتلنا الحالة على واتساب، ونقولك الأنسب.', 'ابن بيلبس ساعته رايح الشغل، وأبوه قاعد جنب حد بيساعده.', 'الخطة: 2,500 جنيه تجربة، ونكمّله لو العميل كلّف أقل من 300 جنيه.', null, null, false, 'ad-elder'),
+      ('first-19', 'reply', 'family', 'group', 'رد على اللي بيسأل في جروب المنطقة عن ممرض', 'ألف سلامة عليه. قبل ما تتفق مع أي حد، اسأله: اسمه وترخيصه إيه، والسعر النهائي شامل إيه، ومين بييجي مكانه لو اعتذر، وهتاخد تقرير مكتوب ولا لأ.
+
+      وأنا من قريب للتمريض المنزلي، لو تحب ابعتلي المنطقة والحالة في الخاص وأقولك محتاج ممرض ولا مساعد تمريض.', 'من غير صورة.', 'بيفيد الأول ويقول بوضوح إننا شركة. اقرا قواعد الجروب قبل ما تكتب.', null, null, false, 'groups'),
+      ('first-20', 'reply', 'family', 'friend', 'رسالة لأول معارف وأصحاب', 'السلام عليكم، أخبارك إيه؟
+
+      بدأت أنا وشريكي شركة تمريض منزلي اسمها قريب: حقن ومحاليل، غيار جروح، قسطرة، ورعاية كبار السن في القاهرة والجيزة.
+
+      مش محتاج منك حاجة دلوقتي. بس لو حد من أهلك أو جيرانك احتاج ممرض، افتكرنا وابعتله اللينك ده.', 'من غير صورة.', 'أول 10 عملاء في الخطة من المعارف، بتكلفة صفر. ابعتها شخصية، مش رسالة جماعية.', null, null, false, 'friends'),
+      ('first-21', 'partner', 'partner', 'partner', 'رسالة لدكتور أو عيادة', 'مساء الخير يا دكتور،
+
+      أنا [اسمك] من قريب للتمريض المنزلي في القاهرة والجيزة.
+
+      لو عندك مرضى محتاجين غيار أو حقن أو متابعة في البيت بعد العملية، بننفذ خطتك زي ما كتبتها، وأهل المريض بيوصلهم تقرير مكتوب بعد كل زيارة يقدروا يوروه لحضرتك في المتابعة.
+
+      ينفع آخد من وقتك 10 دقايق الأسبوع ده أوريك شكل التقرير؟', 'معاها صورة تقرير تجربة ببيانات وهمية.', 'بيبدأ بفايدة الدكتور ومرضاه. العمولة تتفتح وش لوش، لأن بعض الدكاترة بيرفضوها.', null, null, false, null),
+      ('first-22', 'partner', 'partner', 'partner', 'كلام زيارة الصيدلية', 'السلام عليكم يا دكتور، أنا [اسمك] من قريب للتمريض المنزلي.
+
+      كتير من زباينك بيشتروا حقن ومحاليل ومش لاقيين حد يديهالهم في البيت. نقدر نغطي ده في المنطقة عندك.
+
+      الموضوع بسيط: ليك كود خاص، الزبون يكتبه وهو بيحجز، ونصيبك بيتحسب لوحده وبنتحاسب كل شهر.
+
+      أسيبلك الكارت، وأعدي عليك الأسبوع الجاي؟', 'كارت فيه كود الشريك ولينك الحجز.', 'نظام الشركاء والعمولة شغال عندك. افتح للصيدلية كود من صفحة الشركاء قبل الزيارة.', null, null, false, null),
+      ('first-23', 'post', 'nurse', 'facebook', 'توظيف: لممرضين المستشفيات', 'خلصت الشيفت ولسه عندك وقت؟
+
+      مع قريب بتاخد زيارات تمريض في البيوت، في الأيام اللي تختارها وفي المناطق اللي تناسبك.
+
+      المبلغ بيبان قدامك قبل ما توافق على أي طلب، والحساب كل أسبوعين.
+
+      التقديم في دقيقتين والإنترفيو أونلاين.', 'ممرض خارج من باب مستشفى وقت الغروب، من ضهره.', 'من نظام التوظيف. لما المبالغ تتحدد، ضيفها في أول سطر: معظم الإعلانات المنافسة مش بتكتب المبلغ.', null, null, false, null),
+      ('first-24', 'post', 'nurse', 'facebook', 'توظيف: لمساعدين التمريض', 'عندك خبرة مع كبار السن وبتعرف تتعامل بصبر؟
+
+      قريب بيدوّر على مساعدين ومساعدات تمريض في القاهرة والجيزة.
+
+      إنت بتحدد أيامك ومناطقك، وبتعرف مبلغك قبل ما توافق.
+
+      قدّم من اللينك وتابع طلبك خطوة بخطوة.', 'إيد مساعدة ماسكة إيد حد كبير في السن.', 'من نظام التوظيف. حط لينك مختلف في كل مكان عشان نعرف مين بيجيب ناس بتكمّل.', null, null, false, null)
+      on conflict (source_key) do nothing;
   m_065:
     content: |
       -- 065: finding nurses and keeping them

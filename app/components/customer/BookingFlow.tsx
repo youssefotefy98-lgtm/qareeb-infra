@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import { SAID, cameByLink, sendOrigin } from "@/lib/origin";
 import { cairoLocalToIso, errorText } from "@/lib/format";
 import { DISTRICTS } from "@/lib/districts";
 import { PKG_GROUPS, cadence, pct } from "@/lib/packages";
@@ -38,6 +39,9 @@ export default function BookingFlow() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [agree, setAgree] = useState(false);
+  const [said, setSaid] = useState("");
+  const [askFrom, setAskFrom] = useState(false);
+  useEffect(() => setAskFrom(!cameByLink()), []);
   const [locating, setLocating] = useState(false);
   const [locError, setLocError] = useState("");
   function locate() {
@@ -99,11 +103,12 @@ export default function BookingFlow() {
     });
     setBusy(false);
     if (error) { setError(errorText(error)); return; }
+    sendOrigin(data.token, said);
     router.push(`/t/${data.token}?new=1`);
   }
 
   return (
-    <div className="m-shell" style={{ paddingBottom: 24 }}>
+    <div className="m-shell" style={{ paddingBottom: 96 }}>
       <header className="m-head">
         <div className="row-between">
           <div>
@@ -254,6 +259,10 @@ export default function BookingFlow() {
               <div className="field"><label>كود الصيدلية / العيادة</label>
                 <input className="input ltr" style={{ display: "block" }} value={f.ref} onChange={(e) => set("ref", e.target.value.toUpperCase())} /></div>
             </div>
+            {askFrom && <div className="field"><label htmlFor="from">عرفتنا منين؟ (اختياري)</label>
+              <select id="from" className="select" value={said} onChange={(e) => setSaid(e.target.value)}>
+                <option value="">اختار</option>{SAID.map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              </select></div>}
           </>
         )}
 

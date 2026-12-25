@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { sendOrigin } from "@/lib/origin";
 
 type Msg = { from: "bot" | "me"; text: string };
 
@@ -31,6 +32,8 @@ export default function ChatWidget({ startOpen = false, mode = "booking" }: { st
       const j = await r.json();
       setMsgs((m) => [...m, ...(j.messages || []).map((x: string) => ({ from: "bot" as const, text: x }))]);
       setOptions(j.options || []);
+      const booked = mode === "booking" && (j.messages || []).join(" ").match(/\/t\/([0-9a-f-]{36})/);
+      if (booked) sendOrigin(booked[1]);   // written once, and only on a request made just now
     } catch {
       setMsgs((m) => [...m, { from: "bot", text: "النت فصل. جرّب تاني." }]);
     }
