@@ -3,7 +3,7 @@ import SiteShell, { Crumbs, CtaBand, Faq } from "@/components/customer/SiteShell
 import ChatButton from "@/components/customer/ChatButton";
 import Guarantee from "@/components/customer/Guarantee";
 import Icon from "@/components/customer/Icon";
-import { ABROAD_FAQ, ABROAD_PLANS, ABROAD_STEPS } from "@/lib/marketing";
+import { ABROAD_FAQ, ABROAD_PAY, ABROAD_PLANS, ABROAD_STEPS } from "@/lib/marketing";
 import { BRAND, SITE_URL } from "@/lib/site";
 import { CITIES, crumbsLd, faqLd, pageMeta, provider } from "@/lib/seo";
 
@@ -32,6 +32,10 @@ export default function Abroad() {
       <section className="lp-wrap st-sec"><h2>اختار اللي يناسب أهلك</h2>
         <div className="st-needs">{ABROAD_PLANS.map((x) => <Link key={x.t} href={`${BOOK}&package=${x.slug}`}><span className="st-ic"><Icon name={x.icon} /></span><span><b>{x.t}</b><small>{x.d}</small></span></Link>)}</div>
         <p className="muted small" style={{ marginTop: 14 }}>محتاج زيارة واحدة بس، زي حقنة أو غيار جرح؟ <Link href={BOOK}>احجزها من هنا</Link>. والسعر بيتحدد على حسب الحالة، وبيوصلك قبل أي دفع.</p>
+      </section>
+      <section className="lp-wrap st-sec"><h2>هتدفع إزاي وإنت برّه</h2>
+        <ul className="st-std" style={{ marginTop: 26 }}>{ABROAD_PAY.map((x) => <li key={x.t}><span className="st-ic"><Icon name={x.icon} /></span><div><h3>{x.t}</h3><p className="muted">{x.d}</p></div></li>)}</ul>
+        <p className="muted small" style={{ marginTop: 14 }}>بنراجع الحالة ونبعتلك السعر وبيانات التحويل على واتساب الأول، فمش هتدفع حاجة قبل ما تعرف السعر.</p>
       </section>
       <section className="lp-wrap st-sec"><Guarantee /></section>
       <section className="lp-wrap st-sec st-split"><div><h2>أسئلة المسافرين</h2></div><Faq list={ABROAD_FAQ} /></section>
