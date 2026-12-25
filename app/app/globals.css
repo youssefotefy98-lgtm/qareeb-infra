@@ -596,3 +596,10 @@ button { -webkit-tap-highlight-color: transparent; }
 .st-guar li b { display: block; font-size: 17px; margin-bottom: 4px; }
 .st-guar li p { margin: 0; line-height: 1.85; }
 @media (max-width: 600px) { .st-guar { padding: 20px; } }
+
+/* finding nurses and keeping them (065) */
+.pulse { display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 4px; }
+.pulse button { min-height: 44px; padding: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-raised); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
+.pulse [aria-pressed=true] { background: var(--brand); border-color: var(--brand); color: #fff; }
+@media (max-width: 420px) { .pulse { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.hs-link { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 8px; background: var(--surface); font-size: 12.5px; overflow-wrap: anywhere; }

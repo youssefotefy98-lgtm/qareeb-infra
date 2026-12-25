@@ -6,6 +6,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText } from "@/lib/format";
 import { DISTRICTS } from "@/lib/districts";
 import { HIRE_CATEGORIES, SKILLS } from "@/lib/hiring";
+import { HIRE_SOURCES } from "@/lib/team";
 
 type Zone = { id: number; name_ar: string };
 
@@ -16,13 +17,15 @@ export default function ApplyForm() {
   const params = useSearchParams();
   const [zones, setZones] = useState<Zone[]>([]);
   const [f, setF] = useState({ name: "", phone: "", email: "", gender: "", category: "", hasLicense: false, hasSyndicate: false, hasCriminal: false,
-    experience: "", skills: [] as string[], zones: [] as number[], district: "", days: "" });
+    experience: "", skills: [] as string[], zones: [] as number[], district: "", days: "", heard: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState<string | null>(null);
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
   useEffect(() => { supabase.from("zones").select("id, name_ar").eq("active", true).order("id").then(({ data }: { data: Zone[] | null }) => setZones(data || [])); }, [supabase]);
 
+  // the link they came from; without one, what they tell us
+  const ref = params.get("ref"), src = ref ? `referral:${ref}` : params.get("src");
   const nurse = f.category === "technician" || f.category === "specialist";
   const ok = f.name.trim().length >= 3 && /^(\+?20|0)?1[0125][0-9]{8}$/.test(f.phone.replace(/\s/g, "")) && !!f.category && !!f.gender && f.zones.length > 0;
 
@@ -31,7 +34,7 @@ export default function ApplyForm() {
     const { data, error } = await supabase.rpc("public_apply", {
       p_name: f.name, p_phone: f.phone, p_gender: f.gender, p_category: f.category, p_has_license: nurse ? f.hasLicense : null,
       p_has_syndicate: nurse ? f.hasSyndicate : null, p_experience: f.experience ? Number(f.experience) : null, p_skills: f.skills,
-      p_zones: f.zones, p_district: f.district, p_days: f.days, p_email: f.email || null, p_source: params.get("src") || params.get("ref") || null,
+      p_zones: f.zones, p_district: f.district, p_days: f.days, p_email: f.email || null, p_source: src || f.heard || null,
       p_has_criminal: f.hasCriminal,
     });
     setBusy(false);
@@ -103,6 +106,13 @@ export default function ApplyForm() {
           <datalist id="districts">{DISTRICTS.map((d) => <option key={d} value={d} />)}</datalist></div>
         <div className="field"><label>الأيام والأوقات اللي تقدر تشتغلها</label>
           <input className="input" value={f.days} onChange={(e) => set("days", e.target.value)} placeholder="مثلاً: كل يوم بعد 4 العصر، والجمعة كلها" /></div>
+        {!src && (
+          <div className="field"><label htmlFor="heard">عرفت عننا منين؟ (اختياري)</label>
+            <select id="heard" className="select" value={f.heard} onChange={(e) => set("heard", e.target.value)}>
+              <option value="">اختار</option>
+              {HIRE_SOURCES.filter((s) => s.ask).map((s) => <option key={s.key} value={s.key}>{s.ask}</option>)}
+            </select></div>
+        )}
       </div>
 
       <button className="btn btn-primary m-btn-main" disabled={!ok || busy} onClick={submit}>{busy ? "بيتبعت..." : "قدّم"}</button>

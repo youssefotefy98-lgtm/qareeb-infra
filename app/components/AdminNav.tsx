@@ -21,6 +21,7 @@ const GROUPS: { title?: string; links: NavLink[] }[] = [
     { href: "/admin/customers", label: "العملاء", icon: "customers" },
     { href: "/admin/nurses", label: "الممرضين", icon: "nurses" },
     { href: "/admin/hiring", label: "التوظيف", icon: "hiring" },
+    { href: "/admin/team-care", label: "متابعة الفريق", icon: "care" },
     { href: "/admin/partners", label: "الشركاء والعمولات", icon: "partners" },
     { href: "/admin/reviews", label: "التقييمات", icon: "reviews" },
   ] },

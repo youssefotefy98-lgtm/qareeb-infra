@@ -10,6 +10,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { money } from "@/lib/format";
 import Earnings from "@/components/nurse/Earnings";
 import PushCard from "@/components/nurse/PushCard";
+import ReferCard from "@/components/nurse/ReferCard";
 import type { Summary } from "@/components/nurse/NurseHome";
 
 const REASONS: Record<string, string> = {
@@ -69,6 +70,7 @@ export default function NurseAccount() {
             </div>
           ))}
         </div>
+        <ReferCard />
         <PushCard always />
         <button className="btn btn-block" onClick={logout}>خروج</button>
       </div>

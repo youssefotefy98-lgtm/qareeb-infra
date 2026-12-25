@@ -6,6 +6,8 @@ import { cairoLocalToIso, dateTime, durationText, errorText, waLink } from "@/li
 import { CATEGORY_SHORT, INTERVIEW_QUESTIONS, ORIENTATION_TOPICS, PASS_SCORE, STEPS, STEP_OF, interviewResult } from "@/lib/hiring";
 import { SITE_URL } from "@/lib/site";
 import DocsReview from "@/components/DocsReview";
+import HiringSources from "@/components/HiringSources";
+import { sourceText } from "@/lib/team";
 
 type Applicant = {
   id: string; full_name: string; phone: string; email: string | null; gender: string | null; category: string | null;
@@ -75,7 +77,7 @@ export default function HiringBoard() {
   const [rows, setRows] = useState<Applicant[] | null>(null);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [zones, setZones] = useState<Zone[]>([]);
-  const [view, setView] = useState<"people" | "sessions" | "settings">("people");
+  const [view, setView] = useState<"people" | "sessions" | "settings" | "sources">("people");
   const [tab, setTab] = useState("todo");
   const [sel, setSel] = useState<string | null>(null);
   const [find, setFind] = useState("");
@@ -117,12 +119,13 @@ export default function HiringBoard() {
         <div><h1>التوظيف</h1><div className="muted small">كل متقدم واقف في أنهي خطوة، والدور على مين</div></div>
         <div className="row">
           <button className="btn btn-sm" onClick={() => { navigator.clipboard.writeText(joinUrl); setMsg({ kind: "success", text: "لينك التقديم اتنسخ: " + joinUrl }); }}>انسخ لينك التقديم</button>
-          {([["people", "المتقدمين"], ["sessions", "مواعيد الأورينتيشن"], ["settings", "مواعيد الإنترفيو"]] as const).map(([k, l]) => (
+          {([["people", "المتقدمين"], ["sessions", "مواعيد الأورينتيشن"], ["settings", "مواعيد الإنترفيو"], ["sources", "بييجوا منين"]] as const).map(([k, l]) => (
             <button key={k} aria-pressed={view === k} className={"btn btn-sm" + (view === k ? " btn-primary" : "")} onClick={() => setView(k)}>{l}</button>
           ))}
         </div>
       </div>
       {msg && <div className={"alert alert-" + msg.kind} style={{ marginBottom: 10 }}>{msg.text}</div>}
+      {view === "sources" && <HiringSources />}
       {view === "settings" && <InterviewSettings />}
       {view === "sessions" && <OrientationSessions sessions={sessions} people={rows || []} onChanged={load} onOpen={open} />}
       {view === "people" && (
@@ -288,7 +291,7 @@ function ApplicantDetail({ a, next, session, zones, onChanged, onSessions }: { a
         <dt>المناطق</dt><dd>{a.zone_ids.map((z) => zones.find((x) => x.id === z)?.name_ar).filter(Boolean).join("، ") || "—"} · ساكن {a.district || "—"}</dd>
         {a.days_note && <><dt>المواعيد</dt><dd>{a.days_note}</dd></>}
         <dt>قال إن معاه</dt><dd>{[a.has_license && "ترخيص", a.has_syndicate && "كارنيه نقابة", a.has_criminal_record && "فيش"].filter(Boolean).join("، ") || "—"}</dd>
-        {a.source && <><dt>جه منين</dt><dd>{a.source}</dd></>}
+        {a.source && <><dt>جه منين</dt><dd>{sourceText(a.source)}</dd></>}
         <dt>قدّم</dt><dd>{dateTime(a.created_at)}</dd>
         {a.score != null && <><dt>الإنترفيو</dt><dd>{a.score} من 100</dd></>}
         {a.notes && <><dt>ملاحظات</dt><dd>{a.notes}</dd></>}

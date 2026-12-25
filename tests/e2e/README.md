@@ -18,5 +18,7 @@ PostgREST version the server runs, and `gateway.py` standing in for Supabase's l
 
 8. `python3 follow_up.py`: readings chart, reading alert, a nurse dropping out, booking from abroad, Google link.
 
+9. `python3 team_retention.py`: referral link, monthly question, who needs a call, hiring sources, where we are short.
+
 Screenshots go to `$E2E_OUT` (default `/tmp/qareeb-e2e`). Never point these at the production database.
 5. `python3 apps.py` checks that the three apps install (manifest, icons, install card on Android and iPhone) and pick up a new version.

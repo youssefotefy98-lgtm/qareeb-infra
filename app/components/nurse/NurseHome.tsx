@@ -11,6 +11,7 @@ import { OfferCard, WaitingCard, type Offer } from "@/components/nurse/OfferCard
 import NurseDocs from "@/components/nurse/NurseDocs";
 import NurseLocation from "@/components/nurse/NurseLocation";
 import PushCard from "@/components/nurse/PushCard";
+import PulseCard from "@/components/nurse/PulseCard";
 import WeekStrip from "@/components/nurse/WeekStrip";
 import InstallApp from "@/components/InstallApp";
 
@@ -118,6 +119,7 @@ export default function NurseHome() {
           </div>
         )}
 
+        <PulseCard female={female} />
         <OpenShifts female={female} />
         <WeekStrip />
         <InstallApp name="قريب ممرض" why="الطلبات الجديدة توصلك إشعار حتى لو الموبايل مقفول، وتفتح التطبيق بلمسة." />
