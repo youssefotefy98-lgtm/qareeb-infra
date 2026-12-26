@@ -20,6 +20,7 @@ const g = (f, m) => (female ? f : m);
 const nurseName = n ? n.name : 'الممرض';
 const site = String(cfg.siteUrl || 'https://qareeb-admin.youssefotefy.cloud').replace(/\/$/, '');
 const track = r.track_token ? site + '/t/' + r.track_token : '';
+const nurseSite = String(cfg.nurseUrl || 'https://qareeb-nurse.youssefotefy.cloud').replace(/\/$/, '');
 const out = [];
 const base = { instance: cfg.evolutionInstance, event: e.event, code: r.code };
 const sendWa = (to, number, text) => { if (number) out.push({ json: { ...base, channel: 'whatsapp', to, number, text } }); };
@@ -93,13 +94,36 @@ switch (e.event) {
     customer('أهلاً ' + (c.name || '') + ' 👋\n' + (Number(r.sessions) > 1 ? 'تم تأكيد ' + (r.package || r.service || '') + '، وأول جلسة يوم ' + (r.scheduled_at || '') + '.\n' : 'تم تأكيد زيارة ' + (r.service || '') + ' يوم ' + (r.scheduled_at || '') + '.\n') + g('الممرضة', 'الممرض') + ': ' + nurseName + '\nهنبلغك لما ' + g('تكون', 'يكون') + ' في الطريق.' + (track ? '\nتابع من هنا: ' + track : '') + '\n— قريب');
     break;
   }
-  case 'visit_reminder':
-    push('⏰ فاضل ساعة على زيارتك', (r.service || '') + ' · ' + (p.address || ''), '/nurse/visits', 'visit-' + r.code);
-    nurseWa('⏰ فاضل ساعة على زيارة #' + r.code + ' (' + (r.service || '') + ')\nالميعاد: ' + (r.scheduled_at || '-') + '\nالعنوان: ' + (p.address || '-') + (p.maps_url ? '\n' + p.maps_url : '') + '\n\nاضغط "اتحركت" أول ما ' + g('تنزلي', 'تنزل') + '.');
+  case 'confirm_ask':
+  case 'confirm_reminder': {
+    // e.note = "بكرة الساعة 8:00 ص"
+    const again = e.event === 'confirm_reminder';
+    push((again ? '⏳ لسه مستنيين تأكيدك: ' : '📅 عندك شيفت ') + (e.note || ''), (r.service || '') + (p.address ? ' · ' + p.address : '') + '\n' + g('افتحي التطبيق وأكدي إنك جاية', 'افتح التطبيق وأكد إنك جاي'), '/nurse', 'confirm-' + r.code);
+    nurseWa((again ? '⏳ لسه مستنيين تأكيدك يا ' + nurseName : '📅 عندك شيفت ' + (e.note || '') + ' يا ' + nurseName) + '\n\nالخدمة: ' + (r.service || '-') + ' (طلب #' + r.code + ')\nالميعاد: ' + (e.note || '-') + '\nالعنوان: ' + (p.address || '-')
+      + '\n\n' + g('أكدي إنك جاية', 'أكد إنك جاي') + ' من التطبيق: ' + nurseSite + '/nurse\nلو عندك ظرف ' + g('قولي', 'قول') + ' من دلوقتي من نفس المكان، عشان نلحق نلاقي بديل للمريض.' + (v.back_out_by ? '\nلازم ' + g('تبلّغينا', 'تبلّغنا') + ' قبل ' + v.back_out_by + '، وبعدها الرجوع من غير عذر بيوقف الطلبات الجديدة.' : ''), true);
     break;
+  }
+  case 'not_confirmed':
+    admin('❓ ' + nurseName + ' ما ' + g('أكدتش إنها', 'أكدش إنه') + ' ' + g('جاية', 'جاي') + ' شيفت ' + (e.note || '') + '\n' + head + '\nكلّم' + g('ها', 'ه') + (n && n.phone ? ': ' + n.phone : '') + '، وسجّل التأكيد أو بدّل الممرض من صفحة الطلب.');
+    break;
+  case 'penalty':
+    push('اتسجل عليك رجوع في شيفت طلب #' + r.code, e.note || '', '/nurse/account', 'penalty-' + r.code);
+    nurseWa('الإدارة راجعت شيفت طلب #' + r.code + ' واتسجل إنه رجوع من غير عذر: ' + (e.note || '') + '\nلو عندك عذر بإثبات (مرض، حادثة، حالة وفاة) ابعته للإدارة وهنراجعه.', true);
+    break;
+  case 'penalty_lifted':
+    push('✅ العذر اتقبل', e.note || '', '/nurse/account', 'penalty-' + r.code);
+    nurseWa('✅ العذر بتاعك في شيفت طلب #' + r.code + ' اتقبل. ' + (e.note || ''), true);
+    break;
+  case 'visit_reminder': {
+    const m = Number(v.minutes_left), h = Math.round(m / 60);
+    const left = !(m > 0) ? 'قرب ميعاد' : m < 50 ? 'فاضل ' + m + ' دقيقة على' : h <= 1 ? 'فاضل ساعة على' : h === 2 ? 'فاضل ساعتين على' : 'فاضل ' + h + ' ساعات على';
+    push('⏰ ' + left + ' زيارتك', (r.service || '') + ' الساعة ' + (v.clock || '') + ' · ' + (p.address || ''), '/nurse/visits', 'visit-' + r.code);
+    nurseWa('⏰ ' + left + ' زيارة #' + r.code + ' (' + (r.service || '') + ')\nالميعاد: الساعة ' + (v.clock || '-') + '\nالعنوان: ' + (p.address || '-') + (p.maps_url ? '\n' + p.maps_url : '') + '\n\n' + g('جهّزي نفسك واتحركي', 'جهّز نفسك واتحرك') + ' بدري، و' + g('اضغطي', 'اضغط') + ' "اتحركت" أول ما ' + g('تنزلي', 'تنزل') + '.');
+    break;
+  }
   case 'not_moving':
-    push('⚠️ ' + g('لسه ماتحركتيش', 'لسه ماتحركتش'), 'زيارة ' + (r.service || '') + ' الساعة ' + (r.scheduled_at || '').slice(11) + '. اضغط "اتحركت" أول ما ' + g('تنزلي', 'تنزل'), '/nurse/visits', 'visit-' + r.code);
-    admin('⚠️ ' + nurseName + ' لسه ما ' + g('اتحركتش', 'اتحركش') + '\n' + head + '\nالميعاد: ' + (r.scheduled_at || '-') + '\nكلّم' + g('ها', 'ه') + (n && n.phone ? ': ' + n.phone : '') + ' أو بدّل الممرض من اللوحة.');
+    push('⚠️ ' + g('لسه ماتحركتيش', 'لسه ماتحركتش'), 'زيارة ' + (r.service || '') + ' الساعة ' + (v.clock || '') + '. اضغط "اتحركت" أول ما ' + g('تنزلي', 'تنزل'), '/nurse/visits', 'visit-' + r.code);
+    admin('⚠️ ' + nurseName + ' لسه ما ' + g('اتحركتش', 'اتحركش') + '\n' + head + '\nالميعاد: ' + (v.starts_at || r.scheduled_at || '-') + '\nكلّم' + g('ها', 'ه') + (n && n.phone ? ': ' + n.phone : '') + ' أو بدّل الممرض من اللوحة.');
     break;
   case 'on_the_way':
     // e.note = expected arrival, an estimate from the distance
