@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { foreignPage } from "@/lib/request-guard";
 import { errorText } from "@/lib/format";
 
 /** Deletes a request for good. The database decides who may and records it; the photos and receipts go after it. */
 export async function DELETE(req: Request) {
+  const no = foreignPage(req); if (no) return no;
   const b = await req.json().catch(() => ({}));
   const supabase = await supabaseServer();          // as the signed-in user, never as the server
   const { data, error } = await supabase.rpc("delete_request", { p_request: b.id, p_with_customer: b.with_customer === true });

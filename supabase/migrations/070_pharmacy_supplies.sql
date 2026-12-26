@@ -119,7 +119,7 @@ create policy staff_all on pharmacy_prices for all to authenticated using (is_st
 create policy staff_all on supply_orders for select to authenticated using (is_staff());
 create policy staff_all on supply_order_items for select to authenticated using (is_staff());
 create policy staff_all on supply_order_events for select to authenticated using (is_staff());
-grant select, insert, update, delete on supply_items, pharmacy_prices to authenticated;
+grant select, insert, update on supply_items, pharmacy_prices to authenticated;
 grant select on supply_orders, supply_order_items, supply_order_events to authenticated;
 grant usage, select on sequence supply_items_id_seq to authenticated, service_role;
 
@@ -310,7 +310,7 @@ language sql stable security definer set search_path = public as $$
     and (o.closed_at is null or o.closed_at > now() - interval '30 days')
 $$;
 
-create or replace function pharmacy_order_step(p_token uuid, p_step text, p_reason text default null) returns void
+create or replace function public_pharmacy_step(p_token uuid, p_step text, p_reason text default null) returns void
 language plpgsql security definer set search_path = public as $$
 declare o supply_orders; v_why text;
 begin
@@ -502,6 +502,6 @@ revoke all on function set_supplies_mode(text), supply_list(uuid), request_suppl
 grant execute on function set_supplies_mode(text), supply_list(uuid), request_supplies(uuid, jsonb), supply_set_pharmacy(uuid, uuid), supply_cancel(uuid, text),
   supply_close_problem(uuid), settle_pharmacy(uuid, numeric), admin_supplies() to authenticated;
 revoke all on function public_supplies(uuid), public_supply_answer(uuid, uuid, boolean, numeric), public_supply_received(uuid, uuid, boolean, text),
-  public_pharmacy_order(uuid), pharmacy_order_step(uuid, text, text) from public;
+  public_pharmacy_order(uuid), public_pharmacy_step(uuid, text, text) from public;
 grant execute on function public_supplies(uuid), public_supply_answer(uuid, uuid, boolean, numeric), public_supply_received(uuid, uuid, boolean, text),
-  public_pharmacy_order(uuid), pharmacy_order_step(uuid, text, text) to anon, authenticated;
+  public_pharmacy_order(uuid), public_pharmacy_step(uuid, text, text) to anon, authenticated;

@@ -6,6 +6,7 @@ update visits set status = 'cancelled' where status not in ('completed', 'cancel
 select id as nm from nurses where profile_id = :'mona' \gset
 select id as ns from nurses where profile_id = :'sara' \gset
 create function pg_temp.kinds(k text) returns int language sql as $$ select count(*)::int from jsonb_array_elements(admin_queue()->'items') i where i->>'kind' = k $$;
+grant execute on function pg_temp.kinds(text) to public;
 
 -- ---- papers ----
 create temp table keep as select * from nurse_documents where nurse_id = :'nm';

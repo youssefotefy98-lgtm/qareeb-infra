@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { foreignPage } from "@/lib/request-guard";
 
 // Only the owner manages the management team
 async function requireOwner() {
@@ -41,6 +42,7 @@ export async function GET() {
 
 // Add a management member (full access, like the owner, minus this page and the activity log)
 export async function POST(req: Request) {
+  const no = foreignPage(req); if (no) return no;
   const owner = await requireOwner();
   if (!owner) return NextResponse.json({ error: "مش مسموح" }, { status: 403 });
   const b = await req.json();
@@ -85,6 +87,7 @@ export async function POST(req: Request) {
 
 // reset = new password · disable = stop the account from signing in · enable = allow again
 export async function PATCH(req: Request) {
+  const no = foreignPage(req); if (no) return no;
   const owner = await requireOwner();
   if (!owner) return NextResponse.json({ error: "مش مسموح" }, { status: 403 });
   const { id, action } = await req.json();

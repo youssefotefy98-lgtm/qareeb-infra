@@ -5,6 +5,7 @@ import { SITE_URL } from "@/lib/site";
 import { saveReceipt } from "@/lib/receipts";
 import { hiringTurn } from "@/lib/hiring-bot";
 import { errorText } from "@/lib/format";
+import { visitorIp } from "@/lib/request-guard";
 import { takeCode } from "@/lib/marketing-links";
 
 /** People split one thought over several quick WhatsApp messages: wait for the last one and answer them together */
@@ -39,7 +40,7 @@ const PHRASES = ["نكمّل الحجز", "كلم حد", "طلب جديد"];
 export async function POST(req: Request) {
   const b = await req.json().catch(() => ({}));
   const channel = b.channel === "whatsapp" ? "whatsapp" : "web";
-  if (channel === "whatsapp" && req.headers.get("x-qareeb-secret") !== process.env.PUSH_SECRET) {
+  if (channel === "whatsapp" && (!process.env.PUSH_SECRET || req.headers.get("x-qareeb-secret") !== process.env.PUSH_SECRET)) {
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }
   const session = String(b.session || "").replace(/[^a-zA-Z0-9-]/g, "").slice(0, 64);
@@ -92,7 +93,7 @@ export async function POST(req: Request) {
       lat: typeof b.lat === "number" ? b.lat : undefined, lng: typeof b.lng === "number" ? b.lng : undefined,
       // WhatsApp hides some numbers: phone arrives empty and the bot asks for it
       phone: channel === "whatsapp" && b.phone !== "" ? String(b.phone || session) : undefined,
-      who: channel === "web" ? `ip:${(req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || session}` : undefined,
+      who: channel === "web" ? `ip:${visitorIp(req) || session}` : undefined,
     }));
     // WhatsApp has no buttons here: numbered options go inside the text
     if (channel === "whatsapp" && reply.options?.length) {

@@ -32,6 +32,7 @@ begin
 end $$;
 create function pg_temp.last(p_event text) returns jsonb language sql as $$ select body from net.sent where url like '%supplies' and body ->> 'event' = p_event order by id desc limit 1 $$;
 create function pg_temp.kinds() returns text language sql as $$ select string_agg(i ->> 'kind', ',') from jsonb_array_elements(admin_queue() -> 'items') i where i ->> 'kind' like 'supply%' $$;
+grant execute on function pg_temp.kinds() to public;
 grant usage on schema public to anon;
 select pg_temp.book('01055550001', 'الحاج علي') as v1 \gset
 select r.track_token as tok, r.id as rid from requests r join visits v on v.request_id = r.id where v.id = :'v1' \gset
@@ -73,7 +74,7 @@ select t.ok(pg_temp.last('supplies_ready') -> 'pharmacy' ->> 'token' is null, '�
 select pharmacy_token as pt from supply_orders where id = :'o1' \gset
 set role anon; select t.anon();
 select t.ok(public_pharmacy_order(:'pt') is null, 'الصيدلية ماتشوفش حاجة قبل موافقة الأهل');
-select t.throws(format('select pharmacy_order_step(%L, ''accept'')', :'pt'), 'مابقاش شغال', 'ولا تقبل');
+select t.throws(format('select public_pharmacy_step(%L, ''accept'')', :'pt'), 'مابقاش شغال', 'ولا تقبل');
 select t.eq(public_supplies(:'tok') -> 0 ->> 'status', 'waiting_family', 'الأهل شايفين الطلب مستني موافقتهم');
 select t.ok(public_supplies(:'tok')::text !~ 'token|qareeb_amount', 'من غير لينك الصيدلية ولا حساب قريب معاها');
 select t.eq(jsonb_array_length(public_supplies(gen_random_uuid())), 0, 'لينك غلط مايجيبش حاجة');
@@ -86,8 +87,8 @@ select t.throws(format('select public_supply_answer(%L, %L, false)', :'tok', :'o
 -- the pharmacy
 select t.eq(public_pharmacy_order(:'pt') ->> 'status', 'sent', 'الصيدلية شايفة الطلب بعد الموافقة');
 select t.ok(public_pharmacy_order(:'pt') -> 'deliver_to' = 'null' and public_pharmacy_order(:'pt')::text !~ 'التسعين|01055550001|الحاج علي|قرحة', 'من غير عنوان ولا موبايل ولا اسم المريض ولا حالته');
-select t.throws(format('select pharmacy_order_step(%L, ''delivered'')', :'pt'), 'اتعملت خلاص', 'ماتقولش وصل قبل ما تقبل');
-select t.lives(format('select pharmacy_order_step(%L, ''accept'')', :'pt'), 'الصيدلية قبلت');
+select t.throws(format('select public_pharmacy_step(%L, ''delivered'')', :'pt'), 'اتعملت خلاص', 'ماتقولش وصل قبل ما تقبل');
+select t.lives(format('select public_pharmacy_step(%L, ''accept'')', :'pt'), 'الصيدلية قبلت');
 select t.eq(public_pharmacy_order(:'pt') -> 'deliver_to' ->> 'address', 'فيلا 12، شارع التسعين', 'وساعتها العنوان يظهر');
 select t.ok(public_pharmacy_order(:'pt')::text !~ 'الحاج علي|قرحة', 'ولسه من غير اسم المريض وحالته');
 reset role; select t.login(:'admin');
@@ -95,7 +96,7 @@ select t.throws(format('select supply_set_pharmacy(%L, %L)', :'o1', :'ph2'), 'م
 select t.login(:'owner');
 select t.ok(request_delete_check(:'rid') ->> 'blocked' ~ 'مستلزمات|واخد', 'طلب مستلزماته عند الصيدلية مايتمسحش');
 set role anon; select t.anon();
-select pharmacy_order_step(:'pt', 'on_the_way'); select pharmacy_order_step(:'pt', 'delivered');
+select public_pharmacy_step(:'pt', 'on_the_way'); select public_pharmacy_step(:'pt', 'delivered');
 select t.ok(public_pharmacy_order(:'pt') -> 'deliver_to' = 'null', 'بعد التوصيل العنوان بيختفي من لينك الصيدلية');
 select t.throws(format('select public_supply_received(%L, %L, false, '' '')', :'tok', :'o1'), 'اكتب المشكلة', 'المشكلة لازم تتكتب');
 select t.lives(format('select public_supply_received(%L, %L, false, ''ناقص علبة جوانتي'')', :'tok', :'o1'), 'الأهل بلّغوا عن نقص');
@@ -116,13 +117,13 @@ select r.track_token as tok2 from requests r join visits v on v.request_id = r.i
 select t.login(:'mona'); select request_supplies(:'v2', :'list1') as o2 \gset
 select t.anon(); select public_supply_answer(:'tok2', :'o2', true, 205);
 select pharmacy_token as pt2 from supply_orders where id = :'o2' \gset
-select pharmacy_order_step(:'pt2', 'decline', 'out_of_stock');
+select public_pharmacy_step(:'pt2', 'decline', 'out_of_stock');
 select t.eq((select pharmacy_id from supply_orders where id = :'o2'), :'ph2'::uuid, 'اعتذرت: الطلب راح لأقرب صيدلية بعدها');
 select t.eq((select status || ' ' || total from supply_orders where id = :'o2'), 'waiting_family 198.00', 'بسعرها هي، ومستني موافقة الأهل من جديد');
 select t.ok(public_pharmacy_order(:'pt2') is null, 'ولينك الصيدلية الأولى بطل');
 select public_supply_answer(:'tok2', :'o2', true, 198);
 select pharmacy_token as pt3 from supply_orders where id = :'o2' \gset
-select pharmacy_order_step(:'pt3', 'decline', 'closed');
+select public_pharmacy_step(:'pt3', 'decline', 'closed');
 select t.eq((select status from supply_orders where id = :'o2'), 'needs_pharmacy', 'الاتنين اعتذروا: الإدارة تختار، والبعيدة مابتتاختارش لوحدها');
 select t.eq(jsonb_array_length(public_supplies(:'tok2')), 1, 'والأهل لسه شايفين إننا بندوّر');
 select t.login(:'admin');
@@ -145,7 +146,7 @@ update supply_orders set approved_at = now() - interval '40 minutes' where id = 
 select run_supply_timers(); select run_supply_timers();
 select t.eq((select string_agg(type, ',' order by type) from supply_order_events where order_id = :'o2' and type in ('supplies_remind_pharmacy', 'supplies_silent')), 'supplies_remind_pharmacy,supplies_silent', 'الصيدلية ساكتة: تذكير ثم الإدارة، مرة لكل واحد');
 select t.login(:'admin'); select t.eq(pg_temp.kinds(), 'supply_silent', 'وتظهر في القايمة');
-select t.anon(); select pharmacy_order_step((select pharmacy_token from supply_orders where id = :'o2'), 'accept');
+select t.anon(); select public_pharmacy_step((select pharmacy_token from supply_orders where id = :'o2'), 'accept');
 update supply_orders set accepted_at = now() - interval '2 hours' where id = :'o2';
 select run_supply_timers();
 select t.login(:'admin'); select t.eq(pg_temp.kinds(), 'supply_late', 'اتأخرت بعد القبول: تنبيه');
@@ -162,9 +163,8 @@ select t.eq(pg_temp.last('supplies_ready') ->> 'trial', 'true', 'رسايل ال
 set role anon; select t.anon();
 select t.eq((select count(*)::int from supply_orders) + (select count(*)::int from pharmacy_prices), 0, 'الزائر مايقراش الجداول');
 set role authenticated; select t.login(:'admin');
-update supply_orders set total = 1;
+select t.throws('update supply_orders set total = 1', 'permission', 'والطلب مايتعدلش من برّه الخطوات، حتى من الإدارة');
 reset role;
-select t.eq((select count(*)::int from supply_orders where total = 1), 0, 'والطلب مايتعدلش من برّه الخطوات، حتى من الإدارة');
 select t.ok(not has_function_privilege('anon', 'request_supplies(uuid, jsonb)', 'execute') and not has_function_privilege('anon', 'admin_supplies()', 'execute')
   and not has_function_privilege('authenticated', 'supply_offer(uuid, uuid)', 'execute') and not has_function_privilege('authenticated', 'supply_candidates(uuid)', 'execute')
   and not has_function_privilege('authenticated', 'run_supply_timers()', 'execute'), 'الدوال الداخلية مقفولة');

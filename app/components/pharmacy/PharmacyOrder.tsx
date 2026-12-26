@@ -36,7 +36,7 @@ export default function PharmacyOrder({ token }: { token: string }) {
 
   async function step(p_step: string, p_reason?: string) {
     setBusy(true); setError("");
-    const { error } = await supabase.rpc("pharmacy_order_step", { p_token: token, p_step, p_reason: p_reason || null });
+    const { error } = await supabase.rpc("public_pharmacy_step", { p_token: token, p_step, p_reason: p_reason || null });
     if (error) setError(errorText(error));
     else if (p_step === "decline") { setDeclined(true); setBusy(false); return; }
     await load();
