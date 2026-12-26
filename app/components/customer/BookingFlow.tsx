@@ -8,6 +8,7 @@ import { SAID, cameByLink, sendOrigin } from "@/lib/origin";
 import { cairoLocalToIso, errorText } from "@/lib/format";
 import { DISTRICTS } from "@/lib/districts";
 import { PKG_GROUPS, cadence, pct } from "@/lib/packages";
+import RefundPolicy from "@/components/customer/RefundPolicy";
 import type { PublicPkg } from "@/lib/public-data";
 import type { Provider } from "@/lib/providers";
 import ProviderPicker from "@/components/customer/ProviderPicker";
@@ -47,6 +48,8 @@ export default function BookingFlow() {
   const [said, setSaid] = useState("");
   const [askFrom, setAskFrom] = useState(false);
   useEffect(() => setAskFrom(!cameByLink()), []);
+  const [pay, setPay] = useState<{ card: boolean } | null>(null);
+  useEffect(() => { supabase.rpc("public_contact").then(({ data }: { data: { card: boolean } | null }) => setPay(data)); }, [supabase]);
   const [locating, setLocating] = useState(false);
   const [locError, setLocError] = useState("");
   function locate() {
@@ -352,10 +355,11 @@ export default function BookingFlow() {
               </dl>
               <div className="alert alert-info small" style={{ marginTop: 10 }}>
                 <b>السعر على حسب حالة المريض.</b> بعد ما تبعت الطلب، مختص هيراجع الحالة ويبعتلك السعر النهائي على واتساب خلال دقايق، وقبل أي دفع.
-                {mode === "package" && pkg ? ` والباقة عليها خصم ${pct(pkg.discount)} عن الجلسات المنفصلة، وبتدفع أسبوع بأسبوع.` : " والحجز بيتأكد بعربون بسيط بعد ما توافق على السعر."}
+                {mode === "package" && pkg ? ` والباقة عليها خصم ${pct(pkg.discount)} عن الجلسات المنفصلة، وبتدفع أسبوع بأسبوع.` : pay?.card ? " والدفع بالفيزا قبل الزيارة، بعد ما توافق على السعر." : ""}
                 {f.promo && mode !== "package" ? " وكود الخصم هيتحسب في السعر النهائي." : ""}
               </div>
             </div>
+            <RefundPolicy fee={null} isPackage={mode === "package" && !!pkg} open />
             <label className="check" style={{ alignItems: "flex-start", gap: 10 }}>
               <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} style={{ marginTop: 5 }} />
               <span className="small">موافق على <a href="/terms" target="_blank">شروط الخدمة</a> و<a href="/privacy" target="_blank">سياسة الخصوصية</a>، وإن أي دوا أو محلول هيكون بروشتة طبيب.</span>

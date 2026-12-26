@@ -46,6 +46,9 @@ const payLines = () => {
   L.push('واكتب في ملاحظة التحويل: طلب #' + r.code);
   return L;
 };
+// how to pay: by card from the tracking link, or a transfer and its photo
+const howToPay = () => pay.card ? ['ادفع بالفيزا من هنا: ' + track]
+  : [...payLines(), 'وبعدها ابعت صورة التحويل هنا' + (track ? '، أو ارفعها من هنا: ' + track : '.')];
 const ج = (x) => Number(x || 0).toLocaleString('en-US') + ' ج';
 
 switch (e.event) {
@@ -98,7 +101,7 @@ switch (e.event) {
     if (e.note !== 'by_phone') {
       const owes = Number(r.deposit_due) > 0 && Number(r.paid) < Number(r.deposit_due) && r.payment_status !== 'waived';
       admin('✅ ' + nurseName + ' ' + g('قالت متاحة', 'قال متاح') + '\n' + head + '\nالميعاد: ' + (r.scheduled_at || '-') + '\n\n' + (owes
-        ? '💳 العربون (' + ج(Number(r.deposit_due) - Number(r.paid)) + ') لسه ماوصلش. أول ما تأكد التحويل أكّد ' + g('عليها تتحرك', 'عليه يتحرك') + '.'
+        ? '💳 الدفع المقدم (' + ج(Number(r.deposit_due) - Number(r.paid)) + ') لسه ماوصلش. أول ما يوصل أكّد ' + g('عليها تتحرك', 'عليه يتحرك') + '.'
         : 'أكّد ' + g('عليها تتحرك', 'عليه يتحرك') + ' من لوحة الإدارة.'));
     }
     break;
@@ -113,8 +116,8 @@ switch (e.event) {
     if (p.allergies) lines.push('⚠️ حساسية: ' + p.allergies);
     lines.push('العنوان: ' + (p.address || '-'));
     if (p.maps_url) lines.push('الخريطة: ' + p.maps_url);
-    if (Number(r.left) > 0) lines.push('💰 المتبقي على العميل ' + ج(r.left) + '، بيدفعه لقريب. لو أصرّ يدفعلك كاش سجّله في التطبيق.');
-    else lines.push('✅ العميل دافع كل حاجة، متاخدش منه فلوس.');
+    // the nurse is never told what the client paid or owes
+    lines.push(pay.card ? '💳 الدفع كله لقريب، ماتستلمش فلوس من الأسرة.' : '💰 الدفع لقريب مباشرة. لو الأسرة أصرّت تدفعلك كاش سجّله في التطبيق.');
     lines.push('', 'اضغط "اتحركت" في التطبيق أول ما ' + g('تنزلي', 'تنزل') + '.');
     nurseWa(lines.join('\n'));
     customer('أهلاً ' + (c.name || '') + ' 👋\n' + (Number(r.sessions) > 1 ? 'تم تأكيد ' + (r.package || r.service || '') + '، وأول جلسة يوم ' + (r.scheduled_at || '') + '.\n' : 'تم تأكيد زيارة ' + (r.service || '') + ' يوم ' + (r.scheduled_at || '') + '.\n') + g('الممرضة', 'الممرض') + ': ' + nurseName + '\nهنبلغك لما ' + g('تكون', 'يكون') + ' في الطريق.' + (track ? '\nتابع من هنا: ' + track : '') + '\n— قريب');
@@ -175,9 +178,9 @@ switch (e.event) {
   case 'balance_due': {
     const L = ['الزيارة خلصت، شكراً لثقتك في قريب 💚'];
     if (r.family_report && track) L.push('اقرا تقرير ' + g('الممرضة', 'الممرض') + ' من هنا: ' + track);
-    L.push('', 'المتبقي على طلب #' + r.code + ': ' + ج(e.note || r.left) + '، حوّله على:');
-    L.push(...payLines());
-    L.push('وبعدها ابعت صورة التحويل هنا' + (r.family_report && track ? '، أو ارفعها من نفس اللينك.' : track ? '، أو ارفعها من هنا: ' + track : '.'));
+    L.push('', 'المتبقي على طلب #' + r.code + ': ' + ج(e.note || r.left) + (pay.card ? '.' : '، حوّله على:'));
+    if (pay.card) L.push(...howToPay());
+    else L.push(...payLines(), 'وبعدها ابعت صورة التحويل هنا' + (r.family_report && track ? '، أو ارفعها من نفس اللينك.' : track ? '، أو ارفعها من هنا: ' + track : '.'));
     L.push('— قريب');
     customer(L.join('\n'));
     break;
@@ -185,12 +188,11 @@ switch (e.event) {
   case 'price_set': {
     // management reviewed the case: the final price, then how to pay
     const dep = Number(r.deposit_due) - Number(r.paid || 0);
-    const what = Number(r.sessions) > 1 ? (dep >= Number(r.total) ? 'قيمة الباقة' : 'أول أسبوع') : dep >= Number(r.total) ? 'المبلغ' : 'العربون';
+    const what = Number(r.sessions) > 1 ? (dep >= Number(r.total) ? 'قيمة الباقة' : 'أول أسبوع') : dep >= Number(r.total) ? 'المبلغ' : 'دفعة تأكيد الحجز';
     const L = ['✅ راجعنا الحالة' + (c.name ? ' يا ' + c.name : '') + '.', 'السعر النهائي لـ ' + (r.package || r.service || 'طلبك') + ' (طلب #' + r.code + '): ' + ج(r.total)];
     if (dep > 0 && r.payment_status !== 'waived') {
-      L.push('', '💳 عشان الحجز يتأكد والممرض يتحرك، حوّل ' + what + ' ' + ج(dep) + (dep < Number(r.total) ? ' (أو المبلغ كامل ' + ج(r.total) + ')' : '') + ' على:');
-      L.push(...payLines());
-      L.push('وبعدها ابعت صورة التحويل هنا' + (track ? '، أو ارفعها من هنا: ' + track : '.'));
+      L.push('', '💳 عشان الحجز يتأكد والممرض يتحرك، ' + (pay.card ? 'ادفع ' : 'حوّل ') + what + ' ' + ج(dep) + (dep < Number(r.total) ? ' (أو المبلغ كامل ' + ج(r.total) + ')' : '') + (pay.card ? '.' : ' على:'));
+      L.push(...howToPay());
     } else {
       L.push('بنأكد مع الممرض دلوقتي وهنبلغك أول ما يتحرك.' + (track ? '\nتابع من هنا: ' + track : ''));
     }
@@ -204,7 +206,7 @@ switch (e.event) {
   case 'payment_confirmed': {
     const before = ['new', 'offered', 'nurse_accepted'].includes(r.status);
     let t = '✅ استلمنا ' + ج(e.note) + ' لطلب #' + r.code + '.';
-    if (Number(r.left) > 0) t += (before ? ' حجزك اتأكد، وهنبلغك بالممرض أول ما يتحدد.' : '') + '\nالباقي ' + ج(r.left) + (r.status === 'completed' ? '.' : ' بعد الزيارة.');
+    if (Number(r.left) > 0) t += (before ? ' حجزك اتأكد، وهنبلغك بالممرض أول ما يتحدد.' : '') + '\nالباقي ' + ج(r.left) + (r.status === 'completed' ? '.' : Number(r.sessions) > 1 ? ' بيتدفع أسبوع بأسبوع.' : pay.card ? '.' : ' بعد الزيارة.');
     else t += ' الحساب كده متدفع بالكامل' + (before ? '، وهنبلغك بالممرض أول ما يتحدد.' : '.');
     customer(t + '\n— قريب');
     if (r.status === 'nurse_accepted') admin('💳 الفلوس وصلت على ' + head + '\n' + nurseName + ' مستني، أكّد ' + g('عليها تتحرك', 'عليه يتحرك') + ' من لوحة الإدارة.');
@@ -214,16 +216,15 @@ switch (e.event) {
     customer('التحويل اللي بعته لطلب #' + r.code + ' ماتأكدش: ' + (e.note || '') + '\nلو في مشكلة ردّ علينا هنا' + (track ? '، أو ابعت التحويل من جديد من هنا: ' + track : '.') + '\n— قريب');
     break;
   case 'package_topup': {
-    const L = ['⏳ الأيام المدفوعة في ' + (r.package || 'الباقة') + ' (طلب #' + r.code + ') قربت تخلص.', 'عشان الجلسات تكمل من غير وقفة، حوّل ' + ج(e.note) + ' للأسبوع الجاي على:'];
-    L.push(...payLines());
-    L.push('وبعدها ابعت صورة التحويل هنا' + (track ? '، أو ارفعها من هنا: ' + track : '.'));
+    const L = ['⏳ الأيام المدفوعة في ' + (r.package || 'الباقة') + ' (طلب #' + r.code + ') قربت تخلص.', 'عشان الجلسات تكمل من غير وقفة، ' + (pay.card ? 'ادفع ' : 'حوّل ') + ج(e.note) + ' للأسبوع الجاي' + (pay.card ? '.' : ' على:')];
+    L.push(...howToPay());
     L.push('— قريب');
     customer(L.join('\n'));
     admin('⏳ ' + head + '\nالباقة محتاجة دفع الأسبوع الجاي (' + ج(e.note) + '). العميل وصله تذكير.');
     break;
   }
   case 'refund_due':
-    customer('تم إلغاء ' + (Number(r.sessions) > 1 ? 'الباقة' : 'طلبك') + ' #' + r.code + '.' + (r.cancelled_by === 'qareeb' ? ' ونعتذر جداً عن ده.' : '') + '\nهيرجعلك ' + ج(e.note) + ' خلال 7 أيام بنفس طريقة الدفع اللي دفعت بيها. لو عايزها على رقم تاني ردّ علينا هنا.\n— قريب');
+    customer('تم إلغاء ' + (Number(r.sessions) > 1 ? 'الباقة' : 'طلبك') + ' #' + r.code + '.' + (r.cancelled_by === 'qareeb' ? ' ونعتذر جداً عن ده.' : '') + '\nهيرجعلك ' + ج(e.note) + ' خلال 7 أيام بنفس طريقة الدفع اللي دفعت بيها.' + (pay.card ? '' : ' لو عايزها على رقم تاني ردّ علينا هنا.') + '\n— قريب');
     admin('💸 مستحق استرداد ' + ج(e.note) + ' على ' + head + '\nرجّعهم خلال 7 أيام بنفس طريقة الدفع، وسجّل الاسترداد من لوحة الإدارة.');
     break;
   case 'refund_sent':

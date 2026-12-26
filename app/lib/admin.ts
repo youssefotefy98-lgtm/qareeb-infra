@@ -13,7 +13,7 @@ export type StageKey = "price" | "nurse" | "deposit" | "confirm" | "upcoming" | 
 export const STAGES: { key: StageKey; label: string; hint: string }[] = [
   { key: "price", label: "تحديد السعر", hint: "راجع الحالة وابعت السعر النهائي" },
   { key: "nurse", label: "اختيار ممرض", hint: "مستنيين ممرض يوافق" },
-  { key: "deposit", label: "العربون", hint: "مستنيين العميل يحوّل" },
+  { key: "deposit", label: "الدفع", hint: "مستنيين العميل يدفع" },
   { key: "confirm", label: "تأكيد الحركة", hint: "كله جاهز، أكّد على الممرض" },
   { key: "upcoming", label: "مؤكد", hint: "الممرض عارف العنوان والميعاد" },
   { key: "active", label: "شغال دلوقتي", hint: "في الطريق أو عند المريض" },
@@ -38,7 +38,7 @@ export const QUEUE_KIND: Record<string, { label: string; action: string; detail?
   price: { label: "محتاج سعر نهائي", action: "حدد السعر" },
   pick_nurse: { label: "محتاج ممرض", action: "اختار ممرض" },
   no_reply: { label: "الممرضين ماردوش", action: "تابع", detail: (i) => (Number(i.detail) === 1 ? "اتبعت لممرض واحد" : `اتبعت لـ ${i.detail} ممرضين`) },
-  deposit: { label: "العميل لسه مادفعش العربون", action: "فكّره", detail: (i) => money(i.detail) },
+  deposit: { label: "العميل لسه مادفعش دفعة التأكيد", action: "فكّره", detail: (i) => money(i.detail) },
   refund: { label: "فلوس لازم ترجع للعميل", action: "سجّل الاسترداد", detail: (i) => money(i.detail) },
   balance: { label: "باقي فلوس بعد الزيارة", action: "حصّل", detail: (i) => money(i.detail) },
   bot_emergency: { label: "طوارئ من الشات", action: "كلّمه واتساب", detail: chatText },

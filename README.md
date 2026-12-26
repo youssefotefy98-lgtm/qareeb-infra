@@ -20,3 +20,17 @@ One app serves all three; `app/lib/hosts.ts` decides by the Host header. Each ad
 a `domain`, or the sessions mix again. Old `qareeb-admin` links to customer and nurse pages redirect. The addresses are set in
 `.github/workflows/app-image.yml` (or the SITE_URL / NURSE_URL / ADMIN_URL repository variables). A new address needs a DNS record
 and a Proxy Host with SSL in Nginx Proxy Manager (to `qareeb-app:3000`) **before** the build that uses it goes live.
+
+## Card payments
+Built for PayTabs (Egypt) and off until the company has an account. While off: part of a quick visit up front, the rest after it.
+The one switch is `settings.card_on`, on the prices page. It stays locked until the server has the keys.
+
+To release the code (cards still off), in this order, close together, because the old app reads columns migration 076 removes:
+1. Apply migration 076.
+2. Publish the app.
+3. Copy `tests/n8n/wf01.js` and `wf02.js` into the live nodes. Compare with the live code first: until then nurses still get the client's balance on WhatsApp.
+
+To turn cards on:
+1. Add `PAYTABS_PROFILE_ID` and `PAYTABS_SERVER_KEY` to the environment of the app's project in Hostinger, then restart it.
+2. Make one small real payment and refund it, partly and fully. This has only been tested against a stand-in (`tests/e2e/card.py`).
+3. Press the switch on the prices page.

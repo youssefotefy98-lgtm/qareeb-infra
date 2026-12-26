@@ -15,6 +15,9 @@ services:
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY}
       VAPID_SUBJECT: mailto:youssefotefy98@gmail.com
       PUSH_SECRET: ${PUSH_SECRET}
+      # حساب الدفع بالفيزا (PayTabs). فاضيين لحد ما الحساب يطلع، وزرار تشغيل الفيزا بيفضل مقفول
+      PAYTABS_PROFILE_ID: ${PAYTABS_PROFILE_ID:-}
+      PAYTABS_SERVER_KEY: ${PAYTABS_SERVER_KEY:-}
     networks: [npm_default, n8n_default]
 networks:
   npm_default:

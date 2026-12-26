@@ -99,7 +99,7 @@ export default function RequestDetail({ r, onClose, onChanged: changed, onDelete
   const applyDiscount = () => run(() => supabase.rpc("apply_discount", { p_request: r.id, p_amount: Number(discount || 0), p_reason: discountReason }),
     Number(discount || 0) > 0 ? "اتعمل الخصم واتحسب السعر من جديد." : "اتشال الخصم.");
   const setPrice = () => run(() => supabase.rpc("set_request_price", { p_request: r.id, p_total: Number(finalPrice || 0), p_note: priceNote || null }),
-    "السعر النهائي اتسجل واتبعت للعميل على واتساب مع العربون المطلوب.");
+    "السعر النهائي اتسجل واتبعت للعميل على واتساب مع المبلغ المطلوب.");
   const closeUrgent = () => urgent && run(() => supabase.rpc("close_patient_urgent", { p_visit: urgent.id }), "اتسجل إنك تابعت الحالة، واتشالت من القايمة.");
   const closeReading = () => reading && run(() => supabase.rpc("close_reading_alert", { p_visit: reading.id }), "اتسجل إنك تابعت القراءة، واتشالت من القايمة.");
   const renew = () => {
@@ -231,7 +231,7 @@ export default function RequestDetail({ r, onClose, onChanged: changed, onDelete
                 <button className="btn btn-sm" disabled={busy} style={{ alignSelf: "flex-start" }}
                   onClick={() => confirm(`${o.nurses?.full_name} اعتذر بعد ما وافق؟ الطلب هيرجع يدوّر على ممرض تاني.`) && recordReply(false, o.id)}>اعتذر بعد ما وافق</button>
               )}
-              {r.status === "nurse_accepted" && depositMissing(r) && <div className="small muted">الحركة بتتأكد بعد ما العربون يوصل.</div>}
+              {r.status === "nurse_accepted" && depositMissing(r) && <div className="small muted">الحركة بتتأكد بعد ما الدفعة المطلوبة توصل.</div>}
               {waitingFor.length > 0 && (
                 <section>
                   <h3 className="section-title">مستنيين ردهم</h3>
