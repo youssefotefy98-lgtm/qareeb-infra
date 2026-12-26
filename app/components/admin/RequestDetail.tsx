@@ -148,11 +148,11 @@ export default function RequestDetail({ r, onClose, onChanged: changed, onDelete
     if (stage === "upcoming" || stage === "active") {
       const mins = visit ? minutesLeft(visit.starts_at) : null;
       const waiting = !!visit && ["scheduled", "confirmed"].includes(visit.status);
-      const risky = waiting && mins !== null && mins <= 30;
+      const risky = waiting && mins !== null && mins <= 60;
       return { alert: risky || !who || !!visit?.nurse_out_at, title: visit?.nurse_out_at ? say("الممرض اعتذر، والأسرة اتبلغت") : !who ? say("الزيارة الجاية من غير ممرض") : risky ? say("{full_name} لسه ماتحركش", { full_name: who.full_name }) : waiting ? say("الزيارة {starts_at}", { starts_at: ago(visit!.starts_at) }) : `${who.full_name}: ${all(VISIT_LABEL)[visit?.status || ""] || say("شغال")}`,
-        text: visit ? say("الميعاد {starts_at}{x}", { starts_at: whenText(visit.starts_at), x: visit.started_at ? say(". بدأ {started_at}{x}", { started_at: clock(visit.started_at), x: visit.due_at ? say(" وبيخلص {due_at}", { due_at: endText(visit.due_at) }) : "" }) : "" }) : "", action: <div className="row">
+        text: visit ? say("الميعاد {starts_at}{x}{x2}", { starts_at: whenText(visit.starts_at), x: waiting && who && !visit.nurse_out_at ? (visit.nurse_confirmed_at ? say("، وأكد إنه جاي") : visit.confirm_asked_at ? say("، ولسه ماأكدش إنه جاي") : "") : "", x2: visit.started_at ? say(". بدأ {started_at}{x}", { started_at: clock(visit.started_at), x: visit.due_at ? say(" وبيخلص {due_at}", { due_at: endText(visit.due_at) }) : "" }) : "" }) : "", action: <div className="row">
           {who && <a className={"btn" + (risky ? " btn-primary" : "")} href={`tel:${who.phone}`}><Icon name="phone" size={16} />{say("كلم {full_name}", { full_name: who.full_name })}</a>}
-          {visit && waiting && <button className={"btn" + (!who ? " btn-primary" : "")} onClick={() => setSessionOpen(visit)}>{who ? say("بدّل الممرض") : say("حط ممرض")}</button>}</div> };
+          {visit && (waiting || ["on_the_way", "arrived"].includes(visit.status)) && <button className={"btn" + (!who ? " btn-primary" : "")} onClick={() => setSessionOpen(visit)}>{who ? say("بدّل الممرض") : say("حط ممرض")}</button>}</div> };
     }
     const owes = Number(r.total) - Number(r.paid_amount) - Number(r.refunded_amount);
     if (r.status === "completed" && owes > 0 && r.payment_status !== "waived") return { title: say("باقي {owes} على العميل", { owes: money(owes) }), text: say("الزيارة خلصت والفلوس لسه ماكملتش."), action: tab !== "money" && <button className="btn btn-primary" onClick={() => setTab("money")}>{say("سجّل الدفع")}</button> };
@@ -332,7 +332,7 @@ export default function RequestDetail({ r, onClose, onChanged: changed, onDelete
             <ol className="a-log">
               {!events && <li className="muted">{say("بيحمّل...")}</li>}
               {events?.map((e) => (
-                <li key={e.id} className={["emergency", "patient_urgent", "reading_alert", "nurse_out", "nurse_problem", "nurse_late", "not_moving", "shift_early", "cancelled", "payment_rejected"].includes(e.type) ? "bad" : ""}>
+                <li key={e.id} className={["emergency", "patient_urgent", "reading_alert", "nurse_out", "nurse_problem", "nurse_late", "not_moving", "not_confirmed", "penalty", "shift_early", "cancelled", "payment_rejected"].includes(e.type) ? "bad" : ""}>
                   <b>{all(EVENT_LABEL)[e.type] || say("تحديث على الطلب")}</b>
                   <span className="muted small">{whenText(e.at)}{e.profiles?.full_name ? ` · ${e.profiles.full_name}` : ""}</span>
                   {e.note && <span className="small">{/^\d+(\.\d+)?$/.test(e.note) ? money(e.note) : e.note}</span>}

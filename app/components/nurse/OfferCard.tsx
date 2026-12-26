@@ -2,6 +2,7 @@
 
 import "@/app/journey.css";
 import { useState } from "react";
+import Link from "@/components/LangLink";
 import { count } from "@/lib/packages";
 import { durationText, money } from "@/lib/format";
 import { clock, dayText, inText, personText } from "@/lib/journey";
@@ -80,7 +81,7 @@ export function OfferCard({ o, female, busy, onReply }: { o: Offer; female: bool
         </>
       )}
       <div className="j-note">
-        {t("{x}الاسم والعنوان بيظهروا بعد ما الإدارة تأكد.{x2}", { x: o.price_confirmed === false && t("المبلغ ممكن يزيد بعد مراجعة الحالة، ومش هيقل. "), x2: many ? t(" الموافقة على الباقة كلها، ولو حصل ظرف في يوم بلّغ الإدارة بدري.") : "" })}
+        {t("{x}الاسم والعنوان بيظهروا بعد ما الإدارة تأكد.{x2}", { x: o.price_confirmed === false && t("المبلغ ممكن يزيد بعد مراجعة الحالة، ومش هيقل. "), x2: many ? t(" الموافقة على الباقة كلها، ولو حصل ظرف في يوم بلّغ الإدارة بدري.") : "" })}{" "}<Link href="/nurse/account#rules">{t("قواعد الرجوع بعد التأكيد")}</Link>
       </div>
     </div>
   );
@@ -114,6 +115,7 @@ export function WaitingCard({ o, female, busy, onWithdraw }: { o: Offer; female:
       ) : (
         <button className="btn btn-ghost btn-sm" style={{ marginTop: 10 }} disabled={busy} onClick={() => setSure(true)}>{t("حصل ظرف ومش هقدر أروح")}</button>
       )}
+      <div className="small muted" style={{ marginTop: 6 }}>{t("لحد ما الإدارة تأكد عليك {x} من غير ما حاجة تتحسب.", { x: female ? t("تقدري تعتذري") : t("تقدر تعتذر") })}</div>
     </div>
   );
 }

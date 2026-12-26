@@ -384,5 +384,18 @@ const common: Dict = {
   "الصورة اتشالت من الطلب، بس الملف نفسه مااتمسحش. بلّغ الدعم الفني": "The photo was removed from the request, but the file itself wasn't deleted. Please tell technical support",
   "اختار الملف الأول": "Choose the file first",
   "الملف كبير، ابعت ملف أصغر من 6 ميجا": "The file is too large, send one smaller than 6 MB",
+  "تعب أو مرض": "Tired or ill",
+  "ظرف عائلي": "Family emergency",
+  "ارتباط تاني": "Another commitment",
+  "رجوع في شيفت من غير عذر": "Went back on a shift without a good reason",
+  "نقط": "points",
+  "الزيارة دي لسه من غير ممرض": "This visit has no nurse yet",
+  "التأكيد بيتسجل قبل الحركة بس": "You can only confirm before setting off",
+  "اتسجل اعتذار عن الزيارة دي. كلم الإدارة لو الظروف اتغيرت": "You already said you can't make this visit. Call management if things have changed",
+  "اختار السبب": "Choose the reason",
+  "ده بيتسجل بعد الميعاد، لو الممرض ماتحركش خالص": "This is recorded after the visit time, if the nurse never set off",
+  "الممرض ده موقوف عن الطلبات الجديدة. ارفع الإيقاف الأول من متابعة الفريق": "This nurse is paused from new requests. Lift the pause first, from Team follow-up",
+  "بعذر ولا من غير؟": "With a good reason or without?",
+  "المبلغ اتخصم في حساب اتدفع خلاص. رجّعه للممرض بنفسك": "The amount was deducted in a payout that is already paid. Return it to the nurse yourself",
 };
 export default common;

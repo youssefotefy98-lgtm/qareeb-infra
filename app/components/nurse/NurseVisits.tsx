@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { dateTime, errorText, money } from "@/lib/format";
+import ConfirmShifts from "@/components/nurse/ConfirmShifts";
 import VisitReport from "@/components/nurse/VisitReport";
 import VisitCard, { type Visit } from "@/components/nurse/VisitCard";
 import { clock, dayText, workedText } from "@/lib/journey";
@@ -143,6 +144,7 @@ export default function NurseVisits() {
         onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadDoorPhoto(f); e.target.value = ""; }} />
       <div className="m-body">
         {msg && msg.id !== focus?.visit_id && <div className={"alert alert-" + msg.kind}>{msg.text}</div>}
+        <ConfirmShifts female={female} onChanged={load} />
         {loading && <div className="m-card empty">{t("بيحمّل...")}</div>}
         {!loading && active.length === 0 && <div className="m-card empty">{t("مفيش زيارات مؤكدة دلوقتي.")}</div>}
         {focus && (

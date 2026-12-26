@@ -11,13 +11,14 @@ import { money } from "@/lib/format";
 import Earnings from "@/components/nurse/Earnings";
 import PushCard from "@/components/nurse/PushCard";
 import ReferCard from "@/components/nurse/ReferCard";
+import ShiftRules, { usePolicy } from "@/components/nurse/ShiftRules";
 import type { Summary } from "@/components/nurse/NurseHome";
 import LangSwitch from "@/components/LangSwitch";
 import { useT } from "@/components/I18n";
 
 const REASONS: Record<string, string> = {
   on_time_complete: "زيارة في ميعادها", late: "تأخير", five_star: "تقييم 5 نجوم", low_rating: "تقييم ضعيف",
-  urgent_cover: "غطيت طلب عاجل", violation: "مخالفة",
+  urgent_cover: "غطيت طلب عاجل", violation: "مخالفة", dropout: "رجوع في شيفت من غير عذر", dropout_excused: "العذر اتقبل",
 };
 
 export default function NurseAccount() {
@@ -25,6 +26,9 @@ export default function NurseAccount() {
   const supabase = supabaseBrowser();
   const router = useRouter();
   const [s, setS] = useState<Summary | null>(null);
+  const rules = usePolicy();
+  // the card arrives after the page: go to it then
+  useEffect(() => { if (rules && location.hash === "#rules") document.getElementById("rules")?.scrollIntoView(); }, [rules]);
   const [payouts, setPayouts] = useState<{ id: string; period_start: string; period_end: string; gross: number; deductions: number; net: number; status: string; paid_at: string | null }[]>([]);
   const [points, setPoints] = useState<{ id: number; reason: string; points: number; created_at: string }[]>([]);
   useEffect(() => {
@@ -55,7 +59,7 @@ export default function NurseAccount() {
             <b>{t("القبض")}</b>
             {payouts.map((p) => (
               <div key={p.id} className="row-between" style={{ padding: "8px 0", borderBottom: "1px solid var(--border)" }}>
-                <div className="small">{p.period_start} ← {p.period_end}{Number(p.deductions) > 0 && <div className="muted">{t("اتخصم {deductions} كاش معاك", { deductions: money(p.deductions) })}</div>}</div>
+                <div className="small">{p.period_start} ← {p.period_end}{Number(p.deductions) > 0 && <div className="muted">{t("اتخصم {deductions} (كاش معاك وخصومات)", { deductions: money(p.deductions) })}</div>}</div>
                 <div style={{ textAlign: "end" }}><b>{money(p.net)}</b><div className={"small " + (p.status === "paid" ? "" : "muted")}>{p.status === "paid" ? t("✓ اتقبض") : t("لسه")}</div></div>
               </div>
             ))}
@@ -73,6 +77,7 @@ export default function NurseAccount() {
             </div>
           ))}
         </div>
+        {rules && <div className="m-card" id="rules"><h2 style={{ fontSize: 18, marginBottom: 6 }}>{t("قواعد الرجوع في الشيفت")}</h2><ShiftRules rules={rules} female={s?.gender === "female"} /></div>}
         <ReferCard />
         <PushCard always />
         <button className="btn btn-block" onClick={logout}>{t("خروج")}</button>

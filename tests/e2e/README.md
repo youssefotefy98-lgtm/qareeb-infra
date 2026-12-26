@@ -23,6 +23,7 @@ PostgREST version the server runs, and `gateway.py` standing in for Supabase's l
 11. `python3 pharmacy_supplies.py`: supplies from the visit report to the pharmacy's delivery.
 
 12. `python3 shift_times.py`: a shift from start to end, closing early, the next day of a package, correcting the times.
+13. `python3 shift_confirm.py`: confirming tomorrow's shift, backing out, replacing a nurse on the way, the policy and the contract clause.
 
 13. `python3 patient_case.py`: the patient's file from booking to the nurse, and the ID photo.
 

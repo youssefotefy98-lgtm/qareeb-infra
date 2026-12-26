@@ -16,7 +16,7 @@ type Row = Session & {
   };
 };
 
-const SELECT = `id, status, starts_at, ends_at, session_no, nurse_id, open_since, nurse_amount, started_at, ended_at, due_at, end_reason, end_note, early_seen_at,
+const SELECT = `id, status, starts_at, ends_at, session_no, nurse_id, open_since, nurse_amount, started_at, ended_at, due_at, nurse_out_at, confirm_asked_at, nurse_confirmed_at, end_reason, end_note, early_seen_at,
   nurses!visits_nurse_id_fkey(full_name, phone),
   shift_claims(id, status, created_at, nurses!shift_claims_nurse_id_fkey(full_name, phone)),
   requests!inner(id, code, status, sessions, package_id, services(name_ar, kind), packages(name_ar), patients(full_name, district), customers(full_name, phone))`;
