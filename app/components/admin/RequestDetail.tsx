@@ -144,11 +144,11 @@ export default function RequestDetail({ r, onClose, onChanged: changed, onDelete
     if (stage === "upcoming" || stage === "active") {
       const mins = visit ? minutesLeft(visit.starts_at) : null;
       const waiting = !!visit && ["scheduled", "confirmed"].includes(visit.status);
-      const risky = waiting && mins !== null && mins <= 30;
+      const risky = waiting && mins !== null && mins <= 60;
       return { alert: risky || !who || !!visit?.nurse_out_at, title: visit?.nurse_out_at ? "الممرض اعتذر، والأسرة اتبلغت" : !who ? "الزيارة الجاية من غير ممرض" : risky ? `${who.full_name} لسه ماتحركش` : waiting ? `الزيارة ${ago(visit!.starts_at)}` : `${who.full_name}: ${VISIT_LABEL[visit?.status || ""] || "شغال"}`,
-        text: visit ? `الميعاد ${whenText(visit.starts_at)}${visit.started_at ? `. بدأ ${clock(visit.started_at)}${visit.due_at ? ` وبيخلص ${endText(visit.due_at)}` : ""}` : ""}` : "", action: <div className="row">
+        text: visit ? `الميعاد ${whenText(visit.starts_at)}${waiting && who && !visit.nurse_out_at ? (visit.nurse_confirmed_at ? "، وأكد إنه جاي" : visit.confirm_asked_at ? "، ولسه ماأكدش إنه جاي" : "") : ""}${visit.started_at ? `. بدأ ${clock(visit.started_at)}${visit.due_at ? ` وبيخلص ${endText(visit.due_at)}` : ""}` : ""}` : "", action: <div className="row">
           {who && <a className={"btn" + (risky ? " btn-primary" : "")} href={`tel:${who.phone}`}><Icon name="phone" size={16} />كلم {who.full_name}</a>}
-          {visit && waiting && <button className={"btn" + (!who ? " btn-primary" : "")} onClick={() => setSessionOpen(visit)}>{who ? "بدّل الممرض" : "حط ممرض"}</button>}</div> };
+          {visit && (waiting || ["on_the_way", "arrived"].includes(visit.status)) && <button className={"btn" + (!who ? " btn-primary" : "")} onClick={() => setSessionOpen(visit)}>{who ? "بدّل الممرض" : "حط ممرض"}</button>}</div> };
     }
     const owes = Number(r.total) - Number(r.paid_amount) - Number(r.refunded_amount);
     if (r.status === "completed" && owes > 0 && r.payment_status !== "waived") return { title: `باقي ${money(owes)} على العميل`, text: "الزيارة خلصت والفلوس لسه ماكملتش.", action: tab !== "money" && <button className="btn btn-primary" onClick={() => setTab("money")}>سجّل الدفع</button> };
@@ -326,7 +326,7 @@ export default function RequestDetail({ r, onClose, onChanged: changed, onDelete
             <ol className="a-log">
               {!events && <li className="muted">بيحمّل...</li>}
               {events?.map((e) => (
-                <li key={e.id} className={["emergency", "patient_urgent", "reading_alert", "nurse_out", "nurse_problem", "nurse_late", "not_moving", "shift_early", "cancelled", "payment_rejected"].includes(e.type) ? "bad" : ""}>
+                <li key={e.id} className={["emergency", "patient_urgent", "reading_alert", "nurse_out", "nurse_problem", "nurse_late", "not_moving", "not_confirmed", "penalty", "shift_early", "cancelled", "payment_rejected"].includes(e.type) ? "bad" : ""}>
                   <b>{EVENT_LABEL[e.type] || "تحديث على الطلب"}</b>
                   <span className="muted small">{whenText(e.at)}{e.profiles?.full_name ? ` · ${e.profiles.full_name}` : ""}</span>
                   {e.note && <span className="small">{/^\d+(\.\d+)?$/.test(e.note) ? money(e.note) : e.note}</span>}

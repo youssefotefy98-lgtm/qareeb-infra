@@ -15,7 +15,7 @@ import type { Summary } from "@/components/nurse/NurseHome";
 
 const REASONS: Record<string, string> = {
   on_time_complete: "زيارة في ميعادها", late: "تأخير", five_star: "تقييم 5 نجوم", low_rating: "تقييم ضعيف",
-  urgent_cover: "غطيت طلب عاجل", violation: "مخالفة",
+  urgent_cover: "غطيت طلب عاجل", violation: "مخالفة", dropout: "رجوع في شيفت من غير عذر", dropout_excused: "العذر اتقبل",
 };
 
 export default function NurseAccount() {
@@ -52,7 +52,7 @@ export default function NurseAccount() {
             <b>القبض</b>
             {payouts.map((p) => (
               <div key={p.id} className="row-between" style={{ padding: "8px 0", borderBottom: "1px solid var(--border)" }}>
-                <div className="small">{p.period_start} ← {p.period_end}{Number(p.deductions) > 0 && <div className="muted">اتخصم {money(p.deductions)} كاش معاك</div>}</div>
+                <div className="small">{p.period_start} ← {p.period_end}{Number(p.deductions) > 0 && <div className="muted">اتخصم {money(p.deductions)} (كاش معاك وخصومات)</div>}</div>
                 <div style={{ textAlign: "left" }}><b>{money(p.net)}</b><div className={"small " + (p.status === "paid" ? "" : "muted")}>{p.status === "paid" ? "✓ اتقبض" : "لسه"}</div></div>
               </div>
             ))}

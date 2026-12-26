@@ -1,5 +1,6 @@
 "use client";
 
+import ShiftDropouts from "@/components/ShiftDropouts";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { CATEGORY_SHORT } from "@/lib/hiring";
@@ -35,7 +36,7 @@ export default function TeamCare() {
   const supabase = supabaseBrowser();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [gaps, setGaps] = useState<Gap[]>([]);
-  const [view, setView] = useState<"care" | "all" | "gaps">("care");
+  const [view, setView] = useState<"care" | "all" | "drops" | "gaps">("care");
   const [openId, setOpenId] = useState<string | null>(null);
   const [error, setError] = useState("");
 
@@ -62,11 +63,11 @@ export default function TeamCare() {
       <div className="page-head">
         <div><h1>متابعة الفريق</h1><div className="muted small">مين محتاج مكالمة دلوقتي وليه، وفين محتاجين نوظّف</div></div>
         <div className="a-seg" role="group" aria-label="العرض">
-          {([["care", `محتاجين مكالمة${rows ? ` (${care.length})` : ""}`], ["all", "كل الفريق"], ["gaps", "نوظّف فين"]] as const).map(([k, l]) => <button key={k} aria-pressed={view === k} onClick={() => setView(k)}>{l}</button>)}
+          {([["care", `محتاجين مكالمة${rows ? ` (${care.length})` : ""}`], ["all", "كل الفريق"], ["drops", "رجعوا في شيفت"], ["gaps", "نوظّف فين"]] as const).map(([k, l]) => <button key={k} aria-pressed={view === k} onClick={() => setView(k)}>{l}</button>)}
         </div>
       </div>
       {error && <div className="alert alert-danger" style={{ marginBottom: 12 }}>{error}</div>}
-      {rows && view !== "gaps" && (
+      {rows && view !== "gaps" && view !== "drops" && (
         <div className="a-figures" style={{ marginBottom: 14 }}>
           <div><span>الفريق المتفعل</span><b>{all.length}</b><small>{all.filter((r) => r.gender === "female").length} ستات</small></div>
           <div><span>اشتغلوا آخر 30 يوم</span><b>{working}</b><small>{all.length ? `${Math.round((100 * working) / all.length)}% من الفريق` : "—"}</small></div>
@@ -75,7 +76,7 @@ export default function TeamCare() {
         </div>
       )}
 
-      {view === "gaps" ? <Gaps rows={gaps} /> : (
+      {view === "gaps" ? <Gaps rows={gaps} /> : view === "drops" ? <ShiftDropouts /> : (
         <div className="a-rows">
           {rows === null && !error && <div className="card empty">بيحمّل...</div>}
           {rows !== null && list.length === 0 && <div className="card empty">{all.length === 0 ? "لسه مفيش حد اتفعل في الفريق" : "مفيش حد محتاج مكالمة دلوقتي ✓"}</div>}

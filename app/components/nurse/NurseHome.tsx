@@ -1,5 +1,6 @@
 "use client";
 
+import ConfirmShifts from "@/components/nurse/ConfirmShifts";
 import OpenShifts from "@/components/nurse/OpenShifts";
 import ContractBanner from "@/components/nurse/ContractBanner";
 import { useCallback, useEffect, useState } from "react";
@@ -88,6 +89,8 @@ export default function NurseHome() {
 
       <div className="m-body">
         {msg && <div className={"alert alert-" + msg.kind}>{msg.text}</div>}
+
+        <ConfirmShifts female={female} onChanged={load} />
 
         {next && (
           <Link href="/nurse/visits" className="m-card row-between" style={{ color: "inherit", background: "var(--brand-tint)", borderColor: "var(--brand)" }}>
