@@ -36,6 +36,7 @@
 .a-nav-link.active { background: var(--accent); color: #3C1008; font-weight: 700; }
 .a-user { display: flex; align-items: center; justify-content: space-between; padding: 10px 8px 0; border-top: 1px solid rgba(255, 255, 255, .14); }
 .a-user span { display: block; font-size: 12px; opacity: .7; }
+.a-nav-link.active .a-badge { background: #fff; }
 .a-side .a-icon-btn:hover { background: rgba(255, 255, 255, .12); }
 .a-top, .a-tabs { display: none; }
 
