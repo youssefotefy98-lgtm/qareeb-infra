@@ -14,6 +14,8 @@ import PushCard from "@/components/nurse/PushCard";
 import ReferCard from "@/components/nurse/ReferCard";
 import ShiftRules, { usePolicy } from "@/components/nurse/ShiftRules";
 import type { Summary } from "@/components/nurse/NurseHome";
+import LangSwitch from "@/components/LangSwitch";
+import { useT } from "@/components/I18n";
 
 const REASONS: Record<string, string> = {
   on_time_complete: "زيارة في ميعادها", late: "تأخير", five_star: "تقييم 5 نجوم", low_rating: "تقييم ضعيف",
@@ -21,6 +23,7 @@ const REASONS: Record<string, string> = {
 };
 
 export default function NurseAccount() {
+  const { t, all } = useT();
   const supabase = supabaseBrowser();
   const router = useRouter();
   const [s, setS] = useState<Summary | null>(null);
@@ -47,7 +50,7 @@ export default function NurseAccount() {
 
   return (
     <>
-      <header className="m-head"><h1>{s?.full_name || "حسابي"}</h1><div className="sub">{s?.rating ? `⭐ ${s.rating} · ` : ""}{s?.points ?? 0} نقطة</div></header>
+      <header className="m-head"><LangSwitch className="lang-switch on-dark" /><h1>{s?.full_name || t("حسابي")}</h1><div className="sub">{t("{x}{x2} نقطة", { x: s?.rating ? `⭐ ${s.rating} · ` : "", x2: s?.points ?? 0 })}</div></header>
       <div className="m-body">
         <ProfileCard />
         <NurseDocs />
@@ -55,31 +58,31 @@ export default function NurseAccount() {
         <Earnings s={s} />
         {payouts.length > 0 && (
           <div className="m-card">
-            <b>القبض</b>
+            <b>{t("القبض")}</b>
             {payouts.map((p) => (
               <div key={p.id} className="row-between" style={{ padding: "8px 0", borderBottom: "1px solid var(--border)" }}>
-                <div className="small">{p.period_start} ← {p.period_end}{Number(p.deductions) > 0 && <div className="muted">اتخصم {money(p.deductions)} (كاش معاك وخصومات)</div>}</div>
-                <div style={{ textAlign: "left" }}><b>{money(p.net)}</b><div className={"small " + (p.status === "paid" ? "" : "muted")}>{p.status === "paid" ? "✓ اتقبض" : "لسه"}</div></div>
+                <div className="small">{p.period_start} ← {p.period_end}{Number(p.deductions) > 0 && <div className="muted">{t("اتخصم {deductions} (كاش معاك وخصومات)", { deductions: money(p.deductions) })}</div>}</div>
+                <div style={{ textAlign: "end" }}><b>{money(p.net)}</b><div className={"small " + (p.status === "paid" ? "" : "muted")}>{p.status === "paid" ? t("✓ اتقبض") : t("لسه")}</div></div>
               </div>
             ))}
           </div>
         )}
         <div className="m-card">
-          <b>النقاط</b>
+          <b>{t("النقاط")}</b>
           <div className="small muted" style={{ marginTop: 4 }}>
-            النقاط بتزيد لما تلتزم بالميعاد وتكمّل التقرير وتاخد تقييم كويس. كل ما نقاطك تزيد، بتترشح للإدارة الأول في الطلبات الجديدة.
+            {t("النقاط بتزيد لما تلتزم بالميعاد وتكمّل التقرير وتاخد تقييم كويس. كل ما نقاطك تزيد، بتترشح للإدارة الأول في الطلبات الجديدة.")}
           </div>
           {points.map((p) => (
             <div key={p.id} className="row-between small" style={{ padding: "6px 0", borderBottom: "1px solid var(--border)" }}>
-              <span>{REASONS[p.reason] || p.reason}<span className="muted"> · {dateTime(p.created_at)}</span></span>
+              <span>{all(REASONS)[p.reason] || p.reason}<span className="muted"> · {dateTime(p.created_at)}</span></span>
               <b style={{ color: p.points >= 0 ? "var(--success)" : "var(--danger)" }}>{p.points > 0 ? "+" : ""}{p.points}</b>
             </div>
           ))}
         </div>
-        {rules && <div className="m-card" id="rules"><h2 style={{ fontSize: 18, marginBottom: 6 }}>قواعد الرجوع في الشيفت</h2><ShiftRules rules={rules} female={s?.gender === "female"} /></div>}
+        {rules && <div className="m-card" id="rules"><h2 style={{ fontSize: 18, marginBottom: 6 }}>{t("قواعد الرجوع في الشيفت")}</h2><ShiftRules rules={rules} female={s?.gender === "female"} /></div>}
         <ReferCard />
         <PushCard always />
-        <button className="btn btn-block" onClick={logout}>خروج</button>
+        <button className="btn btn-block" onClick={logout}>{t("خروج")}</button>
       </div>
     </>
   );

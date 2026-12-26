@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { appOf } from "@/lib/install";
+import { useT } from "@/components/I18n";
 
 type How = "button" | "ios" | "menu";
 
@@ -12,6 +13,7 @@ type How = "button" | "ios" | "menu";
  * Hidden inside the installed app, after installing, and once dismissed. Also registers the service worker (push).
  */
 export default function InstallApp({ name, why }: { name: string; why: string }) {
+  const { t } = useT();
   const [how, setHow] = useState<How | null>(null);
   const key = `qareeb-install-dismissed:${name}`;
   const hide = () => { try { localStorage.setItem(key, "1"); } catch { /* private mode */ } setHow(null); };
@@ -45,19 +47,19 @@ export default function InstallApp({ name, why }: { name: string; why: string })
 
   if (!how) return null;
   return (
-    <div className="m-card install-card" role="region" aria-label={`ثبّت تطبيق ${name}`}>
+    <div className="m-card install-card" role="region" aria-label={t("ثبّت تطبيق {name}", { name })}>
       <div className="row-between" style={{ alignItems: "flex-start", gap: 8 }}>
         <div>
-          <b>📲 ثبّت تطبيق {name} على موبايلك</b>
+          <b>{t("📲 ثبّت تطبيق {name} على موبايلك", { name })}</b>
           <div className="small muted" style={{ marginTop: 4, lineHeight: 1.7 }}>
             {why}
-            {how === "ios" && <> اضغط زرار المشاركة في المتصفح، وبعدين <b>«إضافة إلى الشاشة الرئيسية»</b>.</>}
-            {how === "menu" && <> افتح قايمة المتصفح <b>⋮</b>، وبعدين <b>«إضافة إلى الشاشة الرئيسية»</b>.</>}
+            {how === "ios" && <>{" "}{t("اضغط زرار المشاركة في المتصفح، وبعدين")}{" "}<b>{t("«إضافة إلى الشاشة الرئيسية»")}</b>.</>}
+            {how === "menu" && <>{" "}{t("افتح قايمة المتصفح")}{" "}<b>⋮</b>{t("، وبعدين")}{" "}<b>{t("«إضافة إلى الشاشة الرئيسية»")}</b>.</>}
           </div>
         </div>
-        <button type="button" className="btn btn-ghost btn-sm" aria-label="إخفاء" onClick={hide}>✕</button>
+        <button type="button" className="btn btn-ghost btn-sm" aria-label={t("إخفاء")} onClick={hide}>✕</button>
       </div>
-      {how === "button" && <button type="button" className="btn btn-primary btn-sm" style={{ marginTop: 8 }} onClick={install}>ثبّت التطبيق</button>}
+      {how === "button" && <button type="button" className="btn btn-primary btn-sm" style={{ marginTop: 8 }} onClick={install}>{t("ثبّت التطبيق")}</button>}
     </div>
   );
 }

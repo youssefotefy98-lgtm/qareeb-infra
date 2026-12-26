@@ -17,10 +17,10 @@
 .j-note { font-size: 12.5px; color: var(--ink-muted); margin-top: 10px; }
 
 .j-list { list-style: none; margin: 12px 0 0; padding: 0; }
-.j-list li { position: relative; padding: 0 34px 14px 0; color: var(--ink-muted); }
+.j-list li { position: relative; padding-block: 0 14px; padding-inline: 34px 0; color: var(--ink-muted); }
 .j-list li:last-child { padding-bottom: 0; }
-.j-list li::before { content: ""; position: absolute; right: 0; top: 1px; width: 22px; height: 22px; border-radius: 50%; background: var(--surface-raised); border: 2px solid var(--border); }
-.j-list li:not(:last-child)::after { content: ""; position: absolute; right: 10px; top: 25px; bottom: 1px; width: 2px; background: var(--border); }
+.j-list li::before { content: ""; position: absolute; inset-inline-start: 0; top: 1px; width: 22px; height: 22px; border-radius: 50%; background: var(--surface-raised); border: 2px solid var(--border); }
+.j-list li:not(:last-child)::after { content: ""; position: absolute; inset-inline-start: 10px; top: 25px; bottom: 1px; width: 2px; background: var(--border); }
 .j-list li.done { color: var(--ink); }
 .j-list li.done::before { content: "✓"; background: var(--brand); border-color: var(--brand); color: #fff; font-size: 12px; font-weight: 700; display: grid; place-items: center; line-height: 1; }
 .j-list li.done::after { background: var(--brand) !important; }
@@ -43,9 +43,9 @@
 .j-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
 .j-pair .btn { min-height: 46px; }
 .j-allergy { background: var(--danger-tint); color: var(--danger); font-weight: 700; border-radius: 12px; padding: 10px 12px; margin-top: 10px; }
-.j-row { width: 100%; text-align: right; font: inherit; color: inherit; cursor: pointer; }
+.j-row { width: 100%; text-align: start; font: inherit; color: inherit; cursor: pointer; }
 .j-opts { display: grid; gap: 8px; }
-.j-opts .btn { min-height: 50px; justify-content: flex-start; white-space: normal; text-align: right; }
+.j-opts .btn { min-height: 50px; justify-content: flex-start; white-space: normal; text-align: start; }
 .j-opts.two { grid-template-columns: 1fr 1fr; }
 .j-opts.two .btn { justify-content: center; }
 

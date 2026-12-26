@@ -15,6 +15,8 @@ import CasePanel, { CaseWishes } from "./CasePanel";
 import Icon from "./icons";
 import { useQueue } from "./QueueContext";
 import { DECLINE_LABEL, latestOffer, moneyPending, openOffers, refundOwed, stageOf, type Req, type Suggestion } from "./request-data";
+import { useT } from "@/components/I18n";
+import { inArabic } from "@/lib/i18n";
 
 type Tab = "info" | "nurse" | "report" | "money" | "log";
 type Event = { id: number; type: string; at: string; note: string | null; profiles: { full_name: string } | null };
@@ -22,6 +24,7 @@ const TABS: { key: Tab; label: string }[] = [{ key: "info", label: "الحالة
 
 /** One request in a side drawer: where it is, the one next step on top, then the details by subject */
 export default function RequestDetail({ r, onClose, onChanged: changed, onDeleted }: { r: Req; onClose: () => void; onChanged: () => void; onDeleted: () => void }) {
+  const { t: say, all } = useT();
   const supabase = supabaseBrowser();
   const { reload } = useQueue();
   const stage = stageOf(r);
@@ -55,7 +58,7 @@ export default function RequestDetail({ r, onClose, onChanged: changed, onDelete
   const visits = [...(r.visits || [])].sort((a, b) => a.starts_at.localeCompare(b.starts_at));
   const visit = visits.find((v) => ["on_the_way", "arrived", "started", "handed_over"].includes(v.status)) || visits.find((v) => ["scheduled", "confirmed"].includes(v.status));
   const who = visit ? visit.nurses : o?.nurses;                      // after a swap the visit knows who is really going
-  const unit = r.services?.kind === "quick" ? "جلسة" : "يوم";
+  const unit = r.services?.kind === "quick" ? say("جلسة") : say("يوم");
   const mapsUrl = p?.lat && p?.lng ? `https://maps.google.com/?q=${p.lat},${p.lng}` : null;
 
   // close with Escape, unless a window on top of the drawer is open
@@ -92,126 +95,126 @@ export default function RequestDetail({ r, onClose, onChanged: changed, onDelete
     else { setMsg({ kind: "success", text: ok }); onChanged(); }
   }
   const sendOffer = () => picked && run(() => supabase.rpc("send_offer", { p_request: r.id, p_nurse: picked, p_note: note || null }),
-    "اتبعت الطلب. الممرض هيوصله إشعار، ولو ماردش في نص ساعة هيتبعتله واتساب.");
-  const confirmMove = () => o && run(() => supabase.rpc("confirm_move", { p_offer: o.id }), "اتأكد. الممرض وصله العنوان ويقدر يتحرك.");
+    say("اتبعت الطلب. الممرض هيوصله إشعار، ولو ماردش في نص ساعة هيتبعتله واتساب."));
+  const confirmMove = () => o && run(() => supabase.rpc("confirm_move", { p_offer: o.id }), say("اتأكد. الممرض وصله العنوان ويقدر يتحرك."));
   const recordReply = (available: boolean, offerId: string) => run(() => supabase.rpc("record_offer_reply", { p_offer: offerId, p_available: available }),
-    available ? "اتسجل إنه متاح." : "اتسجل إنه مش متاح.");
+    available ? say("اتسجل إنه متاح.") : say("اتسجل إنه مش متاح."));
   const applyDiscount = () => run(() => supabase.rpc("apply_discount", { p_request: r.id, p_amount: Number(discount || 0), p_reason: discountReason }),
-    Number(discount || 0) > 0 ? "اتعمل الخصم واتحسب السعر من جديد." : "اتشال الخصم.");
+    Number(discount || 0) > 0 ? say("اتعمل الخصم واتحسب السعر من جديد.") : say("اتشال الخصم."));
   const setPrice = () => run(() => supabase.rpc("set_request_price", { p_request: r.id, p_total: Number(finalPrice || 0), p_note: priceNote || null }),
-    "السعر النهائي اتسجل واتبعت للعميل على واتساب مع المبلغ المطلوب.");
-  const closeUrgent = () => urgent && run(() => supabase.rpc("close_patient_urgent", { p_visit: urgent.id }), "اتسجل إنك تابعت الحالة، واتشالت من القايمة.");
-  const closeReading = () => reading && run(() => supabase.rpc("close_reading_alert", { p_visit: reading.id }), "اتسجل إنك تابعت القراءة، واتشالت من القايمة.");
+    say("السعر النهائي اتسجل واتبعت للعميل على واتساب مع المبلغ المطلوب."));
+  const closeUrgent = () => urgent && run(() => supabase.rpc("close_patient_urgent", { p_visit: urgent.id }), say("اتسجل إنك تابعت الحالة، واتشالت من القايمة."));
+  const closeReading = () => reading && run(() => supabase.rpc("close_reading_alert", { p_visit: reading.id }), say("اتسجل إنك تابعت القراءة، واتشالت من القايمة."));
   const renew = () => {
-    if (!confirm("تعمل باقة جديدة لنفس الحالة تبدأ بعد آخر جلسة، وتتبعت لنفس الممرض؟")) return;
-    run(() => supabase.rpc("renew_package", { p_request: r.id }), "اتعمل طلب التجديد واتبعت لنفس الممرض. هتلاقيه في الطلبات الشغالة.");
+    if (!confirm(say("تعمل باقة جديدة لنفس الحالة تبدأ بعد آخر جلسة، وتتبعت لنفس الممرض؟"))) return;
+    run(() => supabase.rpc("renew_package", { p_request: r.id }), say("اتعمل طلب التجديد واتبعت لنفس الممرض. هتلاقيه في الطلبات الشغالة."));
   };
 
   const priceForm = (
     <>
       <div className="grid-2">
-        <div className="field"><label>السعر النهائي{Number(r.sessions) > 1 ? ` (للباقة كلها، ${r.sessions} ${unit})` : ""}</label>
+        <div className="field"><label>{say("السعر النهائي{x}", { x: Number(r.sessions) > 1 ? say(" (للباقة كلها، {sessions} {unit})", { sessions: r.sessions, unit }) : "" })}</label>
           <input className="input" type="number" min={1} value={finalPrice} onChange={(e) => setFinalPrice(e.target.value)} /></div>
-        <div className="field"><label>السبب (بيظهر للعميل)</label>
-          <input className="input" value={priceNote} onChange={(e) => setPriceNote(e.target.value)} placeholder="مثلاً: جرحين سكر، الغيار بياخد وقت أطول" /></div>
+        <div className="field"><label>{say("السبب (بيظهر للعميل)")}</label>
+          <input className="input" value={priceNote} onChange={(e) => setPriceNote(e.target.value)} placeholder={say("مثلاً: جرحين سكر، الغيار بياخد وقت أطول")} /></div>
       </div>
-      <button className="btn btn-primary" disabled={busy || !Number(finalPrice)} onClick={setPrice}>{r.price_confirmed_at ? "عدّل السعر وابعته للعميل" : "ابعت السعر النهائي للعميل"}</button>
-      <div className="small muted">لو السعر زاد، أجر الممرض بيزيد بنفس النسبة. لو قل، أجره مابيقلش والفرق من نصيب قريب.</div>
+      <button className="btn btn-primary" disabled={busy || !Number(finalPrice)} onClick={setPrice}>{r.price_confirmed_at ? say("عدّل السعر وابعته للعميل") : say("ابعت السعر النهائي للعميل")}</button>
+      <div className="small muted">{say("لو السعر زاد، أجر الممرض بيزيد بنفس النسبة. لو قل، أجره مابيقلش والفرق من نصيب {brand}.")}</div>
     </>
   );
 
   // the one thing to do now
   const next = (() => {
-    if (urgent) return { alert: true, title: "حالة المريض عاجلة", text: `اتكتبت في التقرير ${ago(urgent.urgent_at)}. كلّم أهل المريض والممرض، ولو فيه خطر الإسعاف 123.`, action: <div className="row">
-      <a className="btn btn-primary" href={`tel:${r.customers?.phone}`}><Icon name="phone" size={16} />كلّم الأسرة</a>
-      {urgent.nurses && <a className="btn" href={`tel:${urgent.nurses.phone}`}><Icon name="phone" size={16} />كلّم {urgent.nurses.full_name}</a>}
-      <button className="btn" disabled={busy} onClick={closeUrgent}>اتابعت</button></div> };
-    if (reading) return { alert: true, title: `قراءة برّه الحدود: ${reading.reading_alert}`, text: `اتسجلت ${ago(reading.reading_alert_at)}. اتأكد من الممرض إنه قاس صح، وبلّغ أهل المريض يعرضوها على الطبيب المعالج.`, action: <div className="row">
-      {reading.nurses && <a className="btn btn-primary" href={`tel:${reading.nurses.phone}`}><Icon name="phone" size={16} />كلّم {reading.nurses.full_name}</a>}
-      <a className="btn" href={`tel:${r.customers?.phone}`}><Icon name="phone" size={16} />كلّم الأسرة</a>
-      <button className="btn" disabled={busy} onClick={closeReading}>اتابعت</button></div> };
-    if (refundOwed(r)) return { title: `رجّع ${money(Number(r.refund_due) - Number(r.refunded_amount))} للعميل`, text: "رجّع الفلوس بنفس طريقة الدفع، وبعدين سجّلها.", action: <button className="btn btn-primary" onClick={() => setTab("money")}>سجّل الاسترداد</button> };
-    if (moneyPending(r)) return { title: "فيه تحويل مستني تأكيدك", text: "اتأكد إن المبلغ وصل الحساب، وبعدين أكّده من الفلوس.", action: tab !== "money" && <button className="btn btn-primary" onClick={() => setTab("money")}>راجع التحويل</button> };
-    if (stage === "price") return { title: "حدد السعر النهائي", text: <>السعر ده مبدئي ({money(r.estimate_total)}). العميل مش هيدفع غير لما يوصله السعر النهائي.</>, action: priceForm };
+    if (urgent) return { alert: true, title: say("حالة المريض عاجلة"), text: say("اتكتبت في التقرير {urgent_at}. كلّم أهل المريض والممرض، ولو فيه خطر الإسعاف 123.", { urgent_at: ago(urgent.urgent_at) }), action: <div className="row">
+      <a className="btn btn-primary" href={`tel:${r.customers?.phone}`}><Icon name="phone" size={16} />{say("كلّم الأسرة")}</a>
+      {urgent.nurses && <a className="btn" href={`tel:${urgent.nurses.phone}`}><Icon name="phone" size={16} />{say("كلّم {full_name}", { full_name: urgent.nurses.full_name })}</a>}
+      <button className="btn" disabled={busy} onClick={closeUrgent}>{say("اتابعت")}</button></div> };
+    if (reading) return { alert: true, title: say("قراءة برّه الحدود: {reading_alert}", { reading_alert: reading.reading_alert }), text: say("اتسجلت {reading_alert_at}. اتأكد من الممرض إنه قاس صح، وبلّغ أهل المريض يعرضوها على الطبيب المعالج.", { reading_alert_at: ago(reading.reading_alert_at) }), action: <div className="row">
+      {reading.nurses && <a className="btn btn-primary" href={`tel:${reading.nurses.phone}`}><Icon name="phone" size={16} />{say("كلّم {full_name}", { full_name: reading.nurses.full_name })}</a>}
+      <a className="btn" href={`tel:${r.customers?.phone}`}><Icon name="phone" size={16} />{say("كلّم الأسرة")}</a>
+      <button className="btn" disabled={busy} onClick={closeReading}>{say("اتابعت")}</button></div> };
+    if (refundOwed(r)) return { title: say("رجّع {x} للعميل", { x: money(Number(r.refund_due) - Number(r.refunded_amount)) }), text: say("رجّع الفلوس بنفس طريقة الدفع، وبعدين سجّلها."), action: <button className="btn btn-primary" onClick={() => setTab("money")}>{say("سجّل الاسترداد")}</button> };
+    if (moneyPending(r)) return { title: say("فيه تحويل مستني تأكيدك"), text: say("اتأكد إن المبلغ وصل الحساب، وبعدين أكّده من الفلوس."), action: tab !== "money" && <button className="btn btn-primary" onClick={() => setTab("money")}>{say("راجع التحويل")}</button> };
+    if (stage === "price") return { title: say("حدد السعر النهائي"), text: <>{say("السعر ده مبدئي ({estimate_total}). العميل مش هيدفع غير لما يوصله السعر النهائي.", { estimate_total: money(r.estimate_total) })}</>, action: priceForm };
     if (stage === "nurse") return r.status === "new"
-      ? { title: "اختار ممرض", text: "مفيش ممرض عنده الطلب دلوقتي.", action: tab !== "nurse" && <button className="btn btn-primary" onClick={() => setTab("nurse")}>شوف أنسب الممرضين</button> }
-      : { title: waitingFor.length === 1 ? `مستنيين رد ${waitingFor[0].nurses?.full_name}` : `مستنيين رد ${waitingFor.length} ممرضين`, text: `اتبعتلهم ${ago(waitingFor[0]?.sent_at)}. أول واحد يقول متاح بياخد الطلب.`, action: tab !== "nurse" && <button className="btn" onClick={() => setTab("nurse")}>كلمهم أو اختار غيرهم</button> };
+      ? { title: say("اختار ممرض"), text: say("مفيش ممرض عنده الطلب دلوقتي."), action: tab !== "nurse" && <button className="btn btn-primary" onClick={() => setTab("nurse")}>{say("شوف أنسب الممرضين")}</button> }
+      : { title: waitingFor.length === 1 ? say("مستنيين رد {full_name}", { full_name: waitingFor[0].nurses?.full_name }) : say("مستنيين رد {length} ممرضين", { length: waitingFor.length }), text: say("اتبعتلهم {sent_at}. أول واحد يقول متاح بياخد الطلب.", { sent_at: ago(waitingFor[0]?.sent_at) }), action: tab !== "nurse" && <button className="btn" onClick={() => setTab("nurse")}>{say("كلمهم أو اختار غيرهم")}</button> };
     if (stage === "deposit") {
       const left = Number(r.deposit_due) - Number(r.paid_amount);
-      const text = `أهلاً ${r.customers?.full_name || ""}، معاك قريب. الممرض جاهز لطلب رقم ${r.code}، وفاضل تحويل ${money(left)} عشان نأكد الميعاد. التفاصيل وطريقة الدفع هنا: ${SITE_URL}/t/${r.track_token}`;
-      return { title: `العميل لسه مادفعش ${money(left)}`, text: `${o?.nurses?.full_name} ${female ? "جاهزة" : "جاهز"}، والحركة بتتأكد بعد ما الفلوس توصل.`, action: <div className="row"><a className="btn btn-primary" target="_blank" rel="noreferrer" href={waLink(r.customers?.phone, text) || "#"}><Icon name="chat" size={16} />فكّره على واتساب</a><button className="btn" onClick={() => setTab("money")}>سجّل دفع أو إعفاء</button></div> };
+      const text = inArabic("أهلاً {x}، معاك {brand}. الممرض جاهز لطلب رقم {code}، وفاضل تحويل {left} عشان نأكد الميعاد. التفاصيل وطريقة الدفع هنا: {SITE_URL}/t/{track_token}", { x: r.customers?.full_name || "", code: r.code, left: money(left, "ar"), SITE_URL, track_token: r.track_token });
+      return { title: say("العميل لسه مادفعش {left}", { left: money(left) }), text: say("{full_name} {x}، والحركة بتتأكد بعد ما الفلوس توصل.", { full_name: o?.nurses?.full_name, x: female ? say("جاهزة") : say("جاهز") }), action: <div className="row"><a className="btn btn-primary" target="_blank" rel="noreferrer" href={waLink(r.customers?.phone, text) || "#"}><Icon name="chat" size={16} />{say("فكّره على واتساب")}</a><button className="btn" onClick={() => setTab("money")}>{say("سجّل دفع أو إعفاء")}</button></div> };
     }
-    if (stage === "confirm") return { title: `${o?.nurses?.full_name} ${female ? "متاحة والفلوس تمام" : "متاح والفلوس تمام"}`, text: "أول ما تأكد هيوصله العنوان، والعميل يعرف مين جاي.", action: <button className="btn btn-primary" disabled={busy} onClick={confirmMove}>أكّد {female ? "عليها تتحرك" : "عليه يتحرك"}</button> };
+    if (stage === "confirm") return { title: `${o?.nurses?.full_name} ${female ? say("متاحة والفلوس تمام") : say("متاح والفلوس تمام")}`, text: say("أول ما تأكد هيوصله العنوان، والعميل يعرف مين جاي."), action: <button className="btn btn-primary" disabled={busy} onClick={confirmMove}>{say("أكّد {x}", { x: female ? say("عليها تتحرك") : say("عليه يتحرك") })}</button> };
     if (stage === "upcoming" || stage === "active") {
       const mins = visit ? minutesLeft(visit.starts_at) : null;
       const waiting = !!visit && ["scheduled", "confirmed"].includes(visit.status);
       const risky = waiting && mins !== null && mins <= 60;
-      return { alert: risky || !who || !!visit?.nurse_out_at, title: visit?.nurse_out_at ? "الممرض اعتذر، والأسرة اتبلغت" : !who ? "الزيارة الجاية من غير ممرض" : risky ? `${who.full_name} لسه ماتحركش` : waiting ? `الزيارة ${ago(visit!.starts_at)}` : `${who.full_name}: ${VISIT_LABEL[visit?.status || ""] || "شغال"}`,
-        text: visit ? `الميعاد ${whenText(visit.starts_at)}${waiting && who && !visit.nurse_out_at ? (visit.nurse_confirmed_at ? "، وأكد إنه جاي" : visit.confirm_asked_at ? "، ولسه ماأكدش إنه جاي" : "") : ""}${visit.started_at ? `. بدأ ${clock(visit.started_at)}${visit.due_at ? ` وبيخلص ${endText(visit.due_at)}` : ""}` : ""}` : "", action: <div className="row">
-          {who && <a className={"btn" + (risky ? " btn-primary" : "")} href={`tel:${who.phone}`}><Icon name="phone" size={16} />كلم {who.full_name}</a>}
-          {visit && (waiting || ["on_the_way", "arrived"].includes(visit.status)) && <button className={"btn" + (!who ? " btn-primary" : "")} onClick={() => setSessionOpen(visit)}>{who ? "بدّل الممرض" : "حط ممرض"}</button>}</div> };
+      return { alert: risky || !who || !!visit?.nurse_out_at, title: visit?.nurse_out_at ? say("الممرض اعتذر، والأسرة اتبلغت") : !who ? say("الزيارة الجاية من غير ممرض") : risky ? say("{full_name} لسه ماتحركش", { full_name: who.full_name }) : waiting ? say("الزيارة {starts_at}", { starts_at: ago(visit!.starts_at) }) : `${who.full_name}: ${all(VISIT_LABEL)[visit?.status || ""] || say("شغال")}`,
+        text: visit ? say("الميعاد {starts_at}{x}{x2}", { starts_at: whenText(visit.starts_at), x: waiting && who && !visit.nurse_out_at ? (visit.nurse_confirmed_at ? say("، وأكد إنه جاي") : visit.confirm_asked_at ? say("، ولسه ماأكدش إنه جاي") : "") : "", x2: visit.started_at ? say(". بدأ {started_at}{x}", { started_at: clock(visit.started_at), x: visit.due_at ? say(" وبيخلص {due_at}", { due_at: endText(visit.due_at) }) : "" }) : "" }) : "", action: <div className="row">
+          {who && <a className={"btn" + (risky ? " btn-primary" : "")} href={`tel:${who.phone}`}><Icon name="phone" size={16} />{say("كلم {full_name}", { full_name: who.full_name })}</a>}
+          {visit && (waiting || ["on_the_way", "arrived"].includes(visit.status)) && <button className={"btn" + (!who ? " btn-primary" : "")} onClick={() => setSessionOpen(visit)}>{who ? say("بدّل الممرض") : say("حط ممرض")}</button>}</div> };
     }
     const owes = Number(r.total) - Number(r.paid_amount) - Number(r.refunded_amount);
-    if (r.status === "completed" && owes > 0 && r.payment_status !== "waived") return { title: `باقي ${money(owes)} على العميل`, text: "الزيارة خلصت والفلوس لسه ماكملتش.", action: tab !== "money" && <button className="btn btn-primary" onClick={() => setTab("money")}>سجّل الدفع</button> };
+    if (r.status === "completed" && owes > 0 && r.payment_status !== "waived") return { title: say("باقي {owes} على العميل", { owes: money(owes) }), text: say("الزيارة خلصت والفلوس لسه ماكملتش."), action: tab !== "money" && <button className="btn btn-primary" onClick={() => setTab("money")}>{say("سجّل الدفع")}</button> };
     return null;
   })() as { title: string; text: React.ReactNode; action: React.ReactNode; alert?: boolean } | null;
 
-  const step = STAGES.findIndex((s) => s.key === stage);
+  const step = all(STAGES).findIndex((s) => s.key === stage);
 
   return (
     <div className="a-drawer-back" onClick={onClose}>
-      <aside ref={box} tabIndex={-1} className="a-drawer" role="dialog" aria-modal="true" aria-label={`طلب رقم ${r.code}`} onClick={(e) => e.stopPropagation()}>
+      <aside ref={box} tabIndex={-1} className="a-drawer" role="dialog" aria-modal="true" aria-label={say("طلب رقم {code}", { code: r.code })} onClick={(e) => e.stopPropagation()}>
         <header className="a-drawer-head">
           <div>
-            <h2>{p?.full_name}{p?.age ? <span className="muted">، {p.age} سنة</span> : null}</h2>
-            <div className="muted">#{r.code} · {r.packages?.name_ar || r.services?.name_ar} · {whenText(r.scheduled_at)}</div>
+            <h2>{p?.full_name}{p?.age ? <span className="muted">{say("، {age} سنة", { age: p.age })}</span> : null}</h2>
+            <div className="muted">#{r.code} · {say(r.packages?.name_ar) || say(r.services?.name_ar)} · {whenText(r.scheduled_at)}</div>
           </div>
-          <button className="a-icon-btn" onClick={onClose} aria-label="قفل"><Icon name="close" /></button>
+          <button className="a-icon-btn" onClick={onClose} aria-label={say("قفل")}><Icon name="close" /></button>
         </header>
 
         <div className="a-drawer-body">
           {stage ? (
-            <ol className="a-steps">{STAGES.map((s, i) => <li key={s.key} className={i < step ? "done" : i === step ? "now" : ""} aria-current={i === step ? "step" : undefined}>{s.label}</li>)}</ol>
-          ) : <span className={"chip " + STATUS_CHIP[r.status]}>{STATUS_LABEL[r.status]}{r.status === "cancelled" && r.cancel_reason ? `، ${r.cancelled_by === "qareeb" ? "من قريب" : "من العميل"}: ${r.cancel_reason}` : ""}</span>}
+            <ol className="a-steps">{all(STAGES).map((s, i) => <li key={s.key} className={i < step ? "done" : i === step ? "now" : ""} aria-current={i === step ? "step" : undefined}>{s.label}</li>)}</ol>
+          ) : <span className={"chip " + STATUS_CHIP[r.status]}>{all(STATUS_LABEL)[r.status]}{r.status === "cancelled" && r.cancel_reason ? say("، {x}: {cancel_reason}", { x: r.cancelled_by === "qareeb" ? say("من {brand}") : say("من العميل"), cancel_reason: r.cancel_reason }) : ""}</span>}
 
           {msg && <div className={"alert alert-" + msg.kind} role="status">{msg.text}</div>}
           {next && <section className={"a-next" + (next.alert ? " alert-now" : "")}><h3>{next.title}</h3>{next.text && <p>{next.text}</p>}{next.action}</section>}
 
           <div className="a-dtabs" role="tablist">
-            {TABS.map((t) => <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)}>{t.label}{t.key === "money" && (moneyPending(r) || refundOwed(r)) && <i className="a-dot" />}</button>)}
+            {all(TABS).map((t) => <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)}>{t.label}{t.key === "money" && (moneyPending(r) || refundOwed(r)) && <i className="a-dot" />}</button>)}
           </div>
 
           {tab === "info" && (
             <>
               {Number(r.sessions) <= 1 && visits.filter((v) => v.started_at).map((v) => (
-                <button key={v.id} className="a-session" onClick={() => setSessionOpen(v)}><span><b>الوقت الفعلي</b><span className={v.end_reason ? "a-bad" : ""}>{workedText(v.started_at, v.ended_at)}{v.end_reason ? "، بدري" : ""}</span></span><span className="small">التفاصيل</span></button>
+                <button key={v.id} className="a-session" onClick={() => setSessionOpen(v)}><span><b>{say("الوقت الفعلي")}</b><span className={v.end_reason ? "a-bad" : ""}>{workedText(v.started_at, v.ended_at)}{v.end_reason ? say("، بدري") : ""}</span></span><span className="small">{say("التفاصيل")}</span></button>
               ))}
-              {p?.allergies && <div className="alert alert-danger"><b>حساسية:</b> {p.allergies}</div>}
+              {p?.allergies && <div className="alert alert-danger"><b>{say("حساسية:")}</b> {p.allergies}</div>}
               <dl className="kv">
-                {p?.diagnosis && <><dt>التشخيص</dt><dd>{p.diagnosis}</dd></>}
-                <dt>العنوان</dt><dd>{p?.address}<div className="muted small">{[p?.district, p?.zones?.name_ar].filter(Boolean).join("، ")}{mapsUrl && <> · <a href={mapsUrl} target="_blank" rel="noreferrer">افتح الخريطة</a></>}</div></dd>
-                <dt>الميعاد</dt><dd>{dateTime(r.scheduled_at)}{r.urgent && <> <span className="chip chip-danger">عاجل</span></>}</dd>
-                {r.packages && <><dt>الباقة</dt><dd>{r.sessions} {unit}{Number(r.every_days) > 1 ? "، يوم بعد يوم" : ""} · {money(r.unit_price)} لكل {unit}</dd></>}
-                {r.customer_note && <><dt>ملاحظة العميل</dt><dd>{r.customer_note}</dd></>}
-                <dt>المصدر</dt><dd>{SOURCE_LABEL[r.source] || (r.source === "bot" ? "البوت" : r.source)}{r.partners && ` · ${r.partners.name}`} · {ago(r.created_at)}</dd>
+                {p?.diagnosis && <><dt>{say("التشخيص")}</dt><dd>{p.diagnosis}</dd></>}
+                <dt>{say("العنوان")}</dt><dd>{p?.address}<div className="muted small">{[say(p?.district), say(p?.zones?.name_ar)].filter(Boolean).join(say("، "))}{mapsUrl && <> · <a href={mapsUrl} target="_blank" rel="noreferrer">{say("افتح الخريطة")}</a></>}</div></dd>
+                <dt>{say("الميعاد")}</dt><dd>{dateTime(r.scheduled_at)}{r.urgent && <> <span className="chip chip-danger">{say("عاجل")}</span></>}</dd>
+                {r.packages && <><dt>{say("الباقة")}</dt><dd>{say("{sessions} {unit}{x} · {unit_price} لكل {unit2}", { sessions: r.sessions, unit, x: Number(r.every_days) > 1 ? say("، يوم بعد يوم") : "", unit_price: money(r.unit_price), unit2: unit })}</dd></>}
+                {r.customer_note && <><dt>{say("ملاحظة العميل")}</dt><dd>{r.customer_note}</dd></>}
+                <dt>{say("المصدر")}</dt><dd>{all(SOURCE_LABEL)[r.source] || (r.source === "bot" ? say("البوت") : r.source)}{r.partners && ` · ${r.partners.name}`} · {ago(r.created_at)}</dd>
               </dl>
               <CasePanel requestId={r.id} stamp={r.updated_at} />
               <div className="a-person">
-                <div><b>{r.customers?.full_name}</b><span className="muted small">اللي طلب الخدمة · <bdi className="ltr">{r.customers?.phone}</bdi></span></div>
-                <a className="btn btn-sm" href={`tel:${r.customers?.phone}`}><Icon name="phone" size={15} />كلمه</a>
-                <a className="btn btn-sm" href={waLink(r.customers?.phone) || "#"} target="_blank" rel="noreferrer"><Icon name="chat" size={15} />واتساب</a>
+                <div><b>{r.customers?.full_name}</b><span className="muted small">{say("اللي طلب الخدمة ·")}{" "}<bdi className="ltr">{r.customers?.phone}</bdi></span></div>
+                <a className="btn btn-sm" href={`tel:${r.customers?.phone}`}><Icon name="phone" size={15} />{say("كلمه")}</a>
+                <a className="btn btn-sm" href={waLink(r.customers?.phone) || "#"} target="_blank" rel="noreferrer"><Icon name="chat" size={15} />{say("واتساب")}</a>
               </div>
               {r.local_phone && <div className="a-person">
-                <div><b>{r.local_name || "حد في مصر"}</b><span className="muted small">نكلمه يوم الزيارة، لأن اللي حجز برّه مصر · <bdi className="ltr">{r.local_phone}</bdi></span></div>
-                <a className="btn btn-sm" href={`tel:${r.local_phone}`}><Icon name="phone" size={15} />كلمه</a>
-                <a className="btn btn-sm" href={waLink(r.local_phone) || "#"} target="_blank" rel="noreferrer"><Icon name="chat" size={15} />واتساب</a>
+                <div><b>{r.local_name || say("حد في مصر")}</b><span className="muted small">{say("نكلمه يوم الزيارة، لأن اللي حجز برّه مصر ·")}{" "}<bdi className="ltr">{r.local_phone}</bdi></span></div>
+                <a className="btn btn-sm" href={`tel:${r.local_phone}`}><Icon name="phone" size={15} />{say("كلمه")}</a>
+                <a className="btn btn-sm" href={waLink(r.local_phone) || "#"} target="_blank" rel="noreferrer"><Icon name="chat" size={15} />{say("واتساب")}</a>
               </div>}
-              <a className="small" href={`${SITE_URL}/t/${r.track_token}`} target="_blank" rel="noreferrer">شوف صفحة المتابعة زي ما العميل شايفها</a>
+              <a className="small" href={`${SITE_URL}/t/${r.track_token}`} target="_blank" rel="noreferrer">{say("شوف صفحة المتابعة زي ما العميل شايفها")}</a>
               <div className="row a-cancel">
                 {!["completed", "cancelled"].includes(r.status) && (
-                  <button className="btn btn-danger btn-sm" disabled={busy} onClick={() => setCancelOpen(true)}>{Number(r.sessions) > 1 && r.status === "in_progress" ? "إيقاف الباقة" : "إلغاء الطلب"}</button>
+                  <button className="btn btn-danger btn-sm" disabled={busy} onClick={() => setCancelOpen(true)}>{Number(r.sessions) > 1 && r.status === "in_progress" ? say("إيقاف الباقة") : say("إلغاء الطلب")}</button>
                 )}
-                {owner && <button className="btn btn-sm" disabled={busy} onClick={() => setDeleteOpen(true)}>مسح الطلب نهائي</button>}
+                {owner && <button className="btn btn-sm" disabled={busy} onClick={() => setDeleteOpen(true)}>{say("مسح الطلب نهائي")}</button>}
               </div>
             </>
           )}
@@ -221,78 +224,78 @@ export default function RequestDetail({ r, onClose, onChanged: changed, onDelete
               <CaseWishes requestId={r.id} stamp={r.updated_at} />
               {who && !waitingFor.length && (
                 <div className="a-person">
-                  <div><b>{who.full_name}</b><span className="muted small">{visit ? VISIT_LABEL[visit.status] : o ? OFFER_LABEL[o.status] : ""}{o?.responded_at ? ` · رد ${timeOnly(o.responded_at)}` : ""}</span></div>
-                  <a className="btn btn-sm" href={`tel:${who.phone}`}><Icon name="phone" size={15} />كلمه</a>
-                  {Number(r.sessions) <= 1 && visit && ["scheduled", "confirmed"].includes(visit.status) && <button className="btn btn-sm" onClick={() => setSessionOpen(visit)}>بدّل الممرض</button>}
-                  {Number(r.sessions) <= 1 && visit && ["on_the_way", "arrived", "started", "handed_over"].includes(visit.status) && <button className="btn btn-sm" onClick={() => setSessionOpen(visit)}>اقفل الزيارة</button>}
+                  <div><b>{who.full_name}</b><span className="muted small">{visit ? all(VISIT_LABEL)[visit.status] : o ? all(OFFER_LABEL)[o.status] : ""}{o?.responded_at ? say(" · رد {responded_at}", { responded_at: timeOnly(o.responded_at) }) : ""}</span></div>
+                  <a className="btn btn-sm" href={`tel:${who.phone}`}><Icon name="phone" size={15} />{say("كلمه")}</a>
+                  {Number(r.sessions) <= 1 && visit && ["scheduled", "confirmed"].includes(visit.status) && <button className="btn btn-sm" onClick={() => setSessionOpen(visit)}>{say("بدّل الممرض")}</button>}
+                  {Number(r.sessions) <= 1 && visit && ["on_the_way", "arrived", "started", "handed_over"].includes(visit.status) && <button className="btn btn-sm" onClick={() => setSessionOpen(visit)}>{say("اقفل الزيارة")}</button>}
                 </div>
               )}
               {r.status === "nurse_accepted" && o?.status === "accepted" && (
                 <button className="btn btn-sm" disabled={busy} style={{ alignSelf: "flex-start" }}
-                  onClick={() => confirm(`${o.nurses?.full_name} اعتذر بعد ما وافق؟ الطلب هيرجع يدوّر على ممرض تاني.`) && recordReply(false, o.id)}>اعتذر بعد ما وافق</button>
+                  onClick={() => confirm(say("{full_name} اعتذر بعد ما وافق؟ الطلب هيرجع يدوّر على ممرض تاني.", { full_name: o.nurses?.full_name })) && recordReply(false, o.id)}>{say("اعتذر بعد ما وافق")}</button>
               )}
-              {r.status === "nurse_accepted" && depositMissing(r) && <div className="small muted">الحركة بتتأكد بعد ما الدفعة المطلوبة توصل.</div>}
+              {r.status === "nurse_accepted" && depositMissing(r) && <div className="small muted">{say("الحركة بتتأكد بعد ما الدفعة المطلوبة توصل.")}</div>}
               {waitingFor.length > 0 && (
                 <section>
-                  <h3 className="section-title">مستنيين ردهم</h3>
+                  <h3 className="section-title">{say("مستنيين ردهم")}</h3>
                   {waitingFor.map((x) => (
                     <div key={x.id} className="a-person">
-                      <div><b>{x.nurses?.full_name}</b><span className="muted small">العرض بيتقفل {x.expires_at ? ago(x.expires_at) : "—"}{x.whatsapp_sent_at ? " · اتبعتله واتساب" : ""}</span></div>
-                      <a className="btn btn-sm" href={`tel:${x.nurses?.phone}`}><Icon name="phone" size={15} />كلمه</a>
-                      <button className="btn btn-sm" disabled={busy} onClick={() => recordReply(true, x.id)}>متاح</button>
-                      <button className="btn btn-sm" disabled={busy} onClick={() => recordReply(false, x.id)}>مش متاح</button>
+                      <div><b>{x.nurses?.full_name}</b><span className="muted small">{say("العرض بيتقفل {x}{x2}", { x: x.expires_at ? ago(x.expires_at) : "—", x2: x.whatsapp_sent_at ? say(" · اتبعتله واتساب") : "" })}</span></div>
+                      <a className="btn btn-sm" href={`tel:${x.nurses?.phone}`}><Icon name="phone" size={15} />{say("كلمه")}</a>
+                      <button className="btn btn-sm" disabled={busy} onClick={() => recordReply(true, x.id)}>{say("متاح")}</button>
+                      <button className="btn btn-sm" disabled={busy} onClick={() => recordReply(false, x.id)}>{say("مش متاح")}</button>
                     </div>
                   ))}
-                  <div className="small muted" style={{ marginTop: 6 }}>لو كلمت حد بالتليفون، سجّل رده من هنا.</div>
+                  <div className="small muted" style={{ marginTop: 6 }}>{say("لو كلمت حد بالتليفون، سجّل رده من هنا.")}</div>
                 </section>
               )}
               {canPrice && declined.length > 0 && (
                 <section>
-                  <h3 className="section-title">اعتذروا ({declined.length})</h3>
-                  {declined.map((x) => <div key={x.id} className="price-row"><span>{x.nurses?.full_name}</span><span className="muted small">{x.decline_reason ? DECLINE_LABEL[x.decline_reason] || "سبب تاني" : "من غير سبب"}</span></div>)}
+                  <h3 className="section-title">{say("اعتذروا ({length})", { length: declined.length })}</h3>
+                  {declined.map((x) => <div key={x.id} className="price-row"><span>{x.nurses?.full_name}</span><span className="muted small">{x.decline_reason ? DECLINE_LABEL[x.decline_reason] || say("سبب تاني") : say("من غير سبب")}</span></div>)}
                 </section>
               )}
               {r.chosen && canPrice && (
-                <div className="alert alert-info small">⭐ العميل اختار <b>{r.chosen.full_name}</b> بنفسه{r.chosen_only ? "، ومش عايز حد غيره. لو هتبعت لحد تاني كلّمه الأول." : ". لو اعتذر، بنسأل أقرب المتاحين."}</div>
+                <div className="alert alert-info small">{say("⭐ العميل اختار")}{" "}<b>{r.chosen.full_name}</b>{" "}{r.chosen_only ? say("بنفسه، ومش عايز حد غيره. لو هتبعت لحد تاني كلّمه الأول.") : say("بنفسه. لو اعتذر، بنسأل أقرب المتاحين.")}</div>
               )}
               {canOffer && (
                 <section className="stack" style={{ gap: 8 }}>
-                  <h3 className="section-title" style={{ margin: 0 }}>{r.status === "offered" ? "ابعت لممرض تاني (العرض بيتلغى عند الباقيين)" : "أنسب الممرضين"}</h3>
-                  {!suggestions && <div className="muted small">بيدوّر...</div>}
-                  {suggestions?.length === 0 && <div className="alert alert-warning">مفيش ممرض مناسب في المنطقة دي. راجع إتاحة الممرضين أو مناطقهم.</div>}
+                  <h3 className="section-title" style={{ margin: 0 }}>{r.status === "offered" ? say("ابعت لممرض تاني (العرض بيتلغى عند الباقيين)") : say("أنسب الممرضين")}</h3>
+                  {!suggestions && <div className="muted small">{say("بيدوّر...")}</div>}
+                  {suggestions?.length === 0 && <div className="alert alert-warning">{say("مفيش ممرض مناسب في المنطقة دي. راجع إتاحة الممرضين أو مناطقهم.")}</div>}
                   {suggestions?.map((s) => (
                     <label key={s.nurse_id} className={"nurse-option" + (picked === s.nurse_id ? " picked" : "")} style={{ cursor: "pointer" }}>
                       <div>
-                        <div className="row"><input type="radio" name="nurse" checked={picked === s.nurse_id} onChange={() => setPicked(s.nurse_id)} /><b>{s.full_name}</b><span className="small muted">{CATEGORY_LABEL[s.category] || s.category}</span>
-                          {docs[s.nurse_id] && docs[s.nurse_id] !== "approved" && <span className="chip chip-danger">ورقه مش متراجع</span>}</div>
-                        <div className="small muted">{s.distance_km !== null ? `${s.distance_km} كم` : "المسافة مش معروفة"} · {s.points} نقطة{s.rating ? ` · تقييم ${s.rating}` : ""}</div>
+                        <div className="row"><input type="radio" name="nurse" checked={picked === s.nurse_id} onChange={() => setPicked(s.nurse_id)} /><b>{s.full_name}</b><span className="small muted">{all(CATEGORY_LABEL)[s.category] || s.category}</span>
+                          {docs[s.nurse_id] && docs[s.nurse_id] !== "approved" && <span className="chip chip-danger">{say("ورقه مش متراجع")}</span>}</div>
+                        <div className="small muted">{say("{x} · {points} نقطة{x2}", { x: s.distance_km !== null ? say("{distance_km} كم", { distance_km: s.distance_km }) : say("المسافة مش معروفة"), points: s.points, x2: s.rating ? say(" · تقييم {rating}", { rating: s.rating }) : "" })}</div>
                       </div>
-                      <span className={"chip " + (s.available ? "chip-success" : "chip-warning")}>{s.available ? "متاح" : "مش مسجل متاح"}</span>
+                      <span className={"chip " + (s.available ? "chip-success" : "chip-warning")}>{s.available ? say("متاح") : say("مش مسجل متاح")}</span>
                     </label>
                   ))}
                   {!!suggestions?.length && <>
-                    <div className="field"><label>ملاحظة للممرض (اختياري)</label><input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="مثلاً: هات معاك بلاستر ورقي" /></div>
-                    <button className="btn btn-primary" disabled={!picked || busy} onClick={sendOffer}>ابعتله الطلب</button>
+                    <div className="field"><label>{say("ملاحظة للممرض (اختياري)")}</label><input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder={say("مثلاً: هات معاك بلاستر ورقي")} /></div>
+                    <button className="btn btn-primary" disabled={!picked || busy} onClick={sendOffer}>{say("ابعتله الطلب")}</button>
                   </>}
                 </section>
               )}
               {Number(r.sessions) > 1 && visits.length > 0 && (
                 <section>
-                  <div className="row-between"><h3 className="section-title" style={{ margin: 0 }}>الجلسات ({visits.filter((v) => v.status === "completed").length} من {r.sessions})</h3>
-                    {r.package_id && r.status !== "cancelled" && <button className="btn btn-sm" disabled={busy} onClick={renew}>جدّد الباقة</button>}</div>
-                  <div className="small muted" style={{ margin: "4px 0" }}>دوس على أي جلسة تغيّر ممرضها أو تعرضها على الممرضين.</div>
+                  <div className="row-between"><h3 className="section-title" style={{ margin: 0 }}>{say("الجلسات ({length} من {sessions})", { length: visits.filter((v) => v.status === "completed").length, sessions: r.sessions })}</h3>
+                    {r.package_id && r.status !== "cancelled" && <button className="btn btn-sm" disabled={busy} onClick={renew}>{say("جدّد الباقة")}</button>}</div>
+                  <div className="small muted" style={{ margin: "4px 0" }}>{say("دوس على أي جلسة تغيّر ممرضها أو تعرضها على الممرضين.")}</div>
                   {visits.map((v) => {
                     const claims = (v.shift_claims || []).filter((c) => c.status === "pending").length;
                     return (
                       <button key={v.id} className="a-session" onClick={() => setSessionOpen(v)}>
-                        <span><b>{v.session_no ?? "—"}</b>{dateTime(v.starts_at)}<span className={v.nurses ? "muted" : "a-bad"}>{v.nurses?.full_name || (v.open_since ? "معروضة على الممرضين" : "من غير ممرض")}</span>{v.started_at && <span className={v.end_reason ? "a-bad" : ""}>{workedText(v.started_at, v.ended_at)}{v.end_reason ? "، بدري" : ""}</span>}</span>
-                        {claims > 0 ? <span className="chip chip-warning">{claims} عايز ياخدها</span> : <span className={"chip " + (v.status === "completed" ? "chip-success" : v.status === "cancelled" ? "chip-danger" : "")}>{VISIT_LABEL[v.status] || v.status}</span>}
+                        <span><b>{v.session_no ?? "—"}</b>{dateTime(v.starts_at)}<span className={v.nurses ? "muted" : "a-bad"}>{v.nurses?.full_name || (v.open_since ? say("معروضة على الممرضين") : say("من غير ممرض"))}</span>{v.started_at && <span className={v.end_reason ? "a-bad" : ""}>{workedText(v.started_at, v.ended_at)}{v.end_reason ? say("، بدري") : ""}</span>}</span>
+                        {claims > 0 ? <span className="chip chip-warning">{say("{claims} عايز ياخدها", { claims })}</span> : <span className={"chip " + (v.status === "completed" ? "chip-success" : v.status === "cancelled" ? "chip-danger" : "")}>{all(VISIT_LABEL)[v.status] || v.status}</span>}
                       </button>
                     );
                   })}
                 </section>
               )}
-              {!who && !canOffer && visits.length === 0 && <div className="muted">مفيش ممرض على الطلب ده.</div>}
+              {!who && !canOffer && visits.length === 0 && <div className="muted">{say("مفيش ممرض على الطلب ده.")}</div>}
             </>
           )}
 
@@ -302,23 +305,23 @@ export default function RequestDetail({ r, onClose, onChanged: changed, onDelete
             <>
               <section>
                 {Number(r.discount_amount) > 0 && <>
-                  <div className="price-row"><span>السعر الأساسي</span><span>{money(r.list_price)}</span></div>
-                  <div className="price-row" style={{ color: "var(--success)" }}><span>خصم ({r.discount_reason === "promo" ? `كود ${r.promo_code}` : r.discount_reason === "package" ? "الباقة" : r.discount_reason === "nearby" ? "ممرض قريب" : "من الإدارة"})</span><span>-{money(r.discount_amount)}</span></div>
+                  <div className="price-row"><span>{say("السعر الأساسي")}</span><span>{money(r.list_price)}</span></div>
+                  <div className="price-row" style={{ color: "var(--success)" }}><span>{say("خصم ({x})", { x: r.discount_reason === "promo" ? say("كود {promo_code}", { promo_code: r.promo_code }) : r.discount_reason === "package" ? say("الباقة") : r.discount_reason === "nearby" ? say("ممرض قريب") : say("من الإدارة") })}</span><span>-{money(r.discount_amount)}</span></div>
                 </>}
-                <div className="price-row"><span>الممرض</span><span>{money(r.nurse_amount)}</span></div>
-                {Number(r.partner_amount) > 0 && <div className="price-row"><span>عمولة {r.partners?.name}</span><span>{money(r.partner_amount)}</span></div>}
-                <div className="price-row"><span>صافي قريب</span><span>{money(r.company_amount)}</span></div>
-                <div className="price-row total"><span>العميل يدفع{r.price_confirmed_at ? "" : " (سعر مبدئي)"}</span><span>{money(r.total)}</span></div>
-                {canPrice && r.price_confirmed_at && <details className="a-details"><summary>عدّل السعر النهائي</summary><div className="stack">{priceForm}</div></details>}
+                <div className="price-row"><span>{say("الممرض")}</span><span>{money(r.nurse_amount)}</span></div>
+                {Number(r.partner_amount) > 0 && <div className="price-row"><span>{say("عمولة {name}", { name: r.partners?.name })}</span><span>{money(r.partner_amount)}</span></div>}
+                <div className="price-row"><span>{say("صافي {brand}")}</span><span>{money(r.company_amount)}</span></div>
+                <div className="price-row total"><span>{say("العميل يدفع{x}", { x: r.price_confirmed_at ? "" : say(" (سعر مبدئي)") })}</span><span>{money(r.total)}</span></div>
+                {canPrice && r.price_confirmed_at && <details className="a-details"><summary>{say("عدّل السعر النهائي")}</summary><div className="stack">{priceForm}</div></details>}
                 {canDiscount && (
-                  <details className="a-details"><summary>اعمل خصم</summary>
+                  <details className="a-details"><summary>{say("اعمل خصم")}</summary>
                     <div className="stack">
                       <div className="grid-2">
-                        <div className="field"><label>المبلغ (جنيه)</label><input className="input" type="number" min={0} value={discount} onChange={(e) => setDiscount(e.target.value)} placeholder="0" /></div>
-                        <div className="field"><label>السبب</label><select className="select" value={discountReason} onChange={(e) => setDiscountReason(e.target.value as "nearby" | "manual")}>
-                          <option value="nearby">الممرض ساكن قريب (بيتقسم)</option><option value="manual">خصم من الإدارة (من نصيب قريب)</option></select></div>
+                        <div className="field"><label>{say("المبلغ (جنيه)")}</label><input className="input" type="number" min={0} value={discount} onChange={(e) => setDiscount(e.target.value)} placeholder="0" /></div>
+                        <div className="field"><label>{say("السبب")}</label><select className="select" value={discountReason} onChange={(e) => setDiscountReason(e.target.value as "nearby" | "manual")}>
+                          <option value="nearby">{say("الممرض ساكن قريب (بيتقسم)")}</option><option value="manual">{say("خصم من الإدارة (من نصيب {brand})")}</option></select></div>
                       </div>
-                      <button className="btn btn-sm" disabled={busy} onClick={applyDiscount}>طبّق الخصم</button>
+                      <button className="btn btn-sm" disabled={busy} onClick={applyDiscount}>{say("طبّق الخصم")}</button>
                     </div>
                   </details>
                 )}
@@ -330,15 +333,15 @@ export default function RequestDetail({ r, onClose, onChanged: changed, onDelete
 
           {tab === "log" && (
             <ol className="a-log">
-              {!events && <li className="muted">بيحمّل...</li>}
+              {!events && <li className="muted">{say("بيحمّل...")}</li>}
               {events?.map((e) => (
                 <li key={e.id} className={["emergency", "patient_urgent", "reading_alert", "nurse_out", "nurse_problem", "nurse_late", "not_moving", "not_confirmed", "penalty", "shift_early", "cancelled", "payment_rejected"].includes(e.type) ? "bad" : ""}>
-                  <b>{EVENT_LABEL[e.type] || "تحديث على الطلب"}</b>
+                  <b>{all(EVENT_LABEL)[e.type] || say("تحديث على الطلب")}</b>
                   <span className="muted small">{whenText(e.at)}{e.profiles?.full_name ? ` · ${e.profiles.full_name}` : ""}</span>
                   {e.note && <span className="small">{/^\d+(\.\d+)?$/.test(e.note) ? money(e.note) : e.note}</span>}
                 </li>
               ))}
-              {events && <li><b>الطلب اتسجل</b><span className="muted small">{whenText(r.created_at)} · {SOURCE_LABEL[r.source] || (r.source === "bot" ? "البوت" : r.source)}</span></li>}
+              {events && <li><b>{say("الطلب اتسجل")}</b><span className="muted small">{whenText(r.created_at)} · {all(SOURCE_LABEL)[r.source] || (r.source === "bot" ? say("البوت") : r.source)}</span></li>}
             </ol>
           )}
         </div>

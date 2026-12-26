@@ -8,7 +8,7 @@ export const SUPPLY_STATUS: Record<SupplyStatus, { label: string; chip: string }
   sent: { label: "عند الصيدلية، مستنيين ردها", chip: "chip-warning" },
   accepted: { label: "الصيدلية بتجهّز", chip: "chip-info" },
   on_the_way: { label: "في الطريق", chip: "chip-info" },
-  delivered: { label: "وصل", chip: "chip-success" },
+  delivered: { label: "وصل##order", chip: "chip-success" },
   refused: { label: "الأهل مش محتاجينه", chip: "" },
   expired: { label: "الأهل ماردوش", chip: "" },
   cancelled: { label: "اتلغى", chip: "" },

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { cairoLocalToIso, errorText } from "@/lib/format";
+import { useT } from "@/components/I18n";
 import { numberFrom, typedProblem } from "@/lib/numbers";
 
 type Zone = { id: number; name_ar: string };
@@ -19,6 +20,7 @@ const empty = {
 };
 
 export default function NewRequestModal({ onClose, onCreated, phone = "" }: { onClose: () => void; onCreated: (id: string) => void; phone?: string }) {
+  const { t } = useT();
   const supabase = supabaseBrowser();
   const [zones, setZones] = useState<Zone[]>([]);
   const [services, setServices] = useState<Service[]>([]);
@@ -100,46 +102,46 @@ export default function NewRequestModal({ onClose, onCreated, phone = "" }: { on
     <div className="backdrop" onClick={onClose}>
       <form className="card card-pad modal stack" onClick={(e) => e.stopPropagation()} onSubmit={submit}>
         <div className="row-between">
-          <h2>طلب جديد</h2>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>إغلاق</button>
+          <h2>{t("طلب جديد")}</h2>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>{t("إغلاق")}</button>
         </div>
         {error && <div className="alert alert-danger">{error}</div>}
 
-        <h3 className="section-title">العميل</h3>
+        <h3 className="section-title">{t("العميل")}</h3>
         <div className="grid-3">
           <div className="field">
-            <label>الموبايل</label>
+            <label>{t("الموبايل")}</label>
             <input className="input" inputMode="tel" required value={f.phone} onChange={(e) => set("phone", e.target.value)} onBlur={lookup} placeholder="01xxxxxxxxx" />
           </div>
           <div className="field">
-            <label>الاسم</label>
+            <label>{t("الاسم")}</label>
             <input className="input" required value={f.customerName} disabled={!!customer} onChange={(e) => set("customerName", e.target.value)} />
           </div>
           <div className="field">
-            <label>جه منين</label>
+            <label>{t("جه منين")}</label>
             <select className="select" value={f.source} onChange={(e) => set("source", e.target.value)}>
-              <option value="phone">تليفون</option>
-              <option value="whatsapp">واتساب</option>
-              <option value="admin">الإدارة</option>
+              <option value="phone">{t("تليفون")}</option>
+              <option value="whatsapp">{t("واتساب")}</option>
+              <option value="admin">{t("الإدارة")}</option>
             </select>
           </div>
         </div>
-        {customer && <div className="alert alert-info">عميل موجود قبل كده ({customer.patients?.length || 0} مريض مسجل).</div>}
+        {customer && <div className="alert alert-info">{t("عميل موجود قبل كده ({x} مريض مسجل).", { x: customer.patients?.length || 0 })}</div>}
         <div className="field">
-          <label>الشريك (لو جه عن طريق صيدلية أو عيادة)</label>
+          <label>{t("الشريك (لو جه عن طريق صيدلية أو عيادة)")}</label>
           <select className="select" value={f.partnerId} onChange={(e) => set("partnerId", e.target.value)}>
-            <option value="">— مفيش —</option>
+            <option value="">{t("— مفيش —")}</option>
             {partners.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.code})</option>)}
           </select>
         </div>
 
-        <h3 className="section-title">المريض</h3>
+        <h3 className="section-title">{t("المريض")}</h3>
         {customer && customer.patients?.length > 0 && (
           <div className="field">
-            <label>اختار المريض</label>
+            <label>{t("اختار المريض")}</label>
             <select className="select" value={f.patientId} onChange={(e) => set("patientId", e.target.value)}>
               {customer.patients.map((p) => <option key={p.id} value={p.id}>{p.full_name} · {p.address}</option>)}
-              <option value="new">+ مريض جديد</option>
+              <option value="new">{t("+ مريض جديد")}</option>
             </select>
           </div>
         )}
@@ -147,92 +149,92 @@ export default function NewRequestModal({ onClose, onCreated, phone = "" }: { on
           <>
             <div className="grid-3">
               <div className="field">
-                <label>اسم المريض</label>
+                <label>{t("اسم المريض")}</label>
                 <input className="input" required value={f.patientName} onChange={(e) => set("patientName", e.target.value)} />
               </div>
               <div className="field">
-                <label>السن</label>
+                <label>{t("السن")}</label>
                 <input className="input" inputMode="numeric" value={f.age} onChange={(e) => set("age", e.target.value)} />
                 {typedProblem("age", f.age) && <span className="small" role="alert" style={{ color: "var(--danger)" }}>{typedProblem("age", f.age)}</span>}
               </div>
               <div className="field">
-                <label>النوع</label>
+                <label>{t("النوع")}</label>
                 <select className="select" value={f.gender} onChange={(e) => set("gender", e.target.value)}>
                   <option value="">—</option>
-                  <option value="male">ذكر</option>
-                  <option value="female">أنثى</option>
+                  <option value="male">{t("ذكر")}</option>
+                  <option value="female">{t("أنثى")}</option>
                 </select>
               </div>
             </div>
             <div className="grid-2">
               <div className="field">
-                <label>المنطقة</label>
+                <label>{t("المنطقة")}</label>
                 <select className="select" required value={f.zoneId} onChange={(e) => set("zoneId", e.target.value)}>
-                  <option value="">اختار</option>
-                  {zones.map((z) => <option key={z.id} value={z.id}>{z.name_ar}</option>)}
+                  <option value="">{t("اختار")}</option>
+                  {zones.map((z) => <option key={z.id} value={z.id}>{t(z.name_ar)}</option>)}
                 </select>
               </div>
               <div className="field">
-                <label>العنوان بالتفصيل</label>
-                <input className="input" required value={f.address} onChange={(e) => set("address", e.target.value)} placeholder="الحي، العمارة، الدور، الشقة" />
+                <label>{t("العنوان بالتفصيل")}</label>
+                <input className="input" required value={f.address} onChange={(e) => set("address", e.target.value)} placeholder={t("الحي، العمارة، الدور، الشقة")} />
               </div>
             </div>
             <div className="grid-2">
               <div className="field">
-                <label>التشخيص (اختياري)</label>
+                <label>{t("التشخيص (اختياري)")}</label>
                 <input className="input" value={f.diagnosis} onChange={(e) => set("diagnosis", e.target.value)} />
               </div>
               <div className="field">
-                <label>حساسية من أدوية (اختياري)</label>
+                <label>{t("حساسية من أدوية (اختياري)")}</label>
                 <input className="input" value={f.allergies} onChange={(e) => set("allergies", e.target.value)} />
               </div>
             </div>
           </>
         )}
 
-        <h3 className="section-title">الخدمة</h3>
+        <h3 className="section-title">{t("الخدمة")}</h3>
         <div className="grid-2">
           <div className="field">
-            <label>الخدمة</label>
+            <label>{t("الخدمة")}</label>
             <select className="select" required value={f.serviceId} onChange={(e) => { set("serviceId", e.target.value); set("packageId", ""); }}>
-              <option value="">اختار</option>
-              {services.map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
+              <option value="">{t("اختار")}</option>
+              {services.map((s) => <option key={s.id} value={s.id}>{t(s.name_ar)}</option>)}
             </select>
           </div>
           {pkgs.some((p) => String(p.service_id) === f.serviceId) && (
             <div className="field">
-              <label>مرة واحدة ولا باقة؟</label>
+              <label>{t("مرة واحدة ولا باقة؟")}</label>
               <select className="select" value={f.packageId} onChange={(e) => set("packageId", e.target.value)}>
-                <option value="">مرة واحدة</option>
+                <option value="">{t("مرة واحدة")}</option>
                 {pkgs.filter((p) => String(p.service_id) === f.serviceId).map((p) => (
-                  <option key={p.id} value={p.id}>{p.name_ar} · {Number(p.total).toLocaleString("en-US")} ج (-{Math.round(Number(p.discount) * 100)}%)</option>
+                  <option key={p.id} value={p.id}>{t("{name_ar} · {x} ج (-{x2}%)", { name_ar: t(p.name_ar), x: Number(p.total).toLocaleString("en-US"), x2: Math.round(Number(p.discount) * 100) })}</option>
                 ))}
               </select>
             </div>
           )}
           <div className="field">
-            <label>{f.packageId ? "أول يوم" : "الميعاد"}</label>
+            <label>{f.packageId ? t("أول يوم") : t("الميعاد")}</label>
             <input className="input" type="datetime-local" required value={f.when} onChange={(e) => set("when", e.target.value)} />
           </div>
         </div>
         <div className="grid-2">
           {!f.packageId && <div className="field">
-            <label>كود خصم (اختياري)</label>
+            <label>{t("كود خصم (اختياري)")}</label>
             <input className="input ltr" style={{ display: "block" }} value={f.promo} onChange={(e) => set("promo", e.target.value.toUpperCase())} />
           </div>}
           <div className="field">
-            <label>ملاحظة للممرض (اختياري)</label>
+            <label>{t("ملاحظة للممرض (اختياري)")}</label>
             <input className="input" value={f.note} onChange={(e) => set("note", e.target.value)} />
           </div>
         </div>
         {!f.packageId && <label className="check">
           <input type="checkbox" checked={f.urgent} onChange={(e) => set("urgent", e.target.checked)} />
-          طلب عاجل (الزيارات السريعة بتزيد 30%)
+          {t("طلب عاجل (الزيارات السريعة بتزيد 30%)")}
         </label>}
 
         <div className="row" style={{ justifyContent: "flex-end" }}>
-          <button type="button" className="btn" onClick={onClose}>إلغاء</button>
-          <button className="btn btn-primary" disabled={busy}>{busy ? "بيسجل..." : "سجّل الطلب"}</button>
+          <button type="button" className="btn" onClick={onClose}>{t("إلغاء")}</button>
+          <button className="btn btn-primary" disabled={busy}>{busy ? t("بيسجل...") : t("سجّل الطلب")}</button>
         </div>
       </form>
     </div>

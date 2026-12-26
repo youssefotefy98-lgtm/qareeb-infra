@@ -8,6 +8,7 @@ import { END_REASON, endText, shiftNow } from "@/lib/journey";
 import { readVital } from "@/lib/vitals";
 import { vitalProblem } from "@/lib/numbers";
 import SuppliesPicker, { type SupplyItem } from "./SuppliesPicker";
+import { useT } from "@/components/I18n";
 
 const VITALS: { key: string; label: string; placeholder: string; mode: "text" | "decimal" }[] = [
   { key: "bp", label: "الضغط", placeholder: "120/80", mode: "text" },
@@ -20,6 +21,7 @@ const VITALS: { key: string; label: string; placeholder: string; mode: "text" | 
 export default function VisitReport({ visitId, shift, isShift, female, onDone, onCancel }: {
   visitId: string; shift: { start: string; due: string; early: number } | null; isShift: boolean; female: boolean; onDone: () => void; onCancel: () => void;
 }) {
+  const { t, all } = useT();
   const supabase = supabaseBrowser();
   const [vitals, setVitals] = useState<Record<string, string>>({});
   const [wrong, setWrong] = useState<Record<string, string>>({});   // shown under the reading as soon as she leaves it
@@ -59,21 +61,21 @@ export default function VisitReport({ visitId, shift, isShift, female, onDone, o
   function problemOf(x: (typeof VITALS)[number], typed: string) {
     if (!typed.trim()) return null;
     const value = readVital(x.key, typed);
-    const p = value === null ? `${x.label}: "${typed.trim()}" مش واضح. ${g("اكتبيه", "اكتبه")} بالشكل ده: ${x.placeholder}.` : vitalProblem(x.key, value) && `${vitalProblem(x.key, value)} ${g("راجعي الجهاز واكتبيه", "راجع الجهاز واكتبه")} تاني.`;
+    const p = value === null ? t("{label}: \"{x}\" مش واضح. {x2} بالشكل ده: {placeholder}.", { label: x.label, x: typed.trim(), x2: g(t("اكتبيه"), t("اكتبه")), placeholder: x.placeholder }) : vitalProblem(x.key, value) && t("{key} {x} تاني.", { key: vitalProblem(x.key, value), x: g(t("راجعي الجهاز واكتبيه"), t("راجع الجهاز واكتبه")) });
     // the meter shows HI or LO instead of a number exactly when the patient is in danger
-    return p && x.key === "sugar" ? `${p} لو الجهاز كاتب HI أو LO، ${g("سيبي الخانة فاضية واكتبيها في الملاحظات واختاري", "سيب الخانة فاضية واكتبها في الملاحظات واختار")} "عاجلة".` : p;
+    return p && x.key === "sugar" ? t("{p} لو الجهاز كاتب HI أو LO، {x} \"عاجلة\".", { p, x: g(t("سيبي الخانة فاضية واكتبيها في الملاحظات واختاري"), t("سيب الخانة فاضية واكتبها في الملاحظات واختار")) }) : p;
   }
 
   async function submit() {
     const early = !!shift && shiftNow(shift.start, shift.due, shift.early).early;   // asked again now: writing takes minutes
-    if (early && !endReason) { setError("اختار سبب إنهاء الشيفت بدري"); return; }
-    if (early && endReason === "other" && !endNote.trim()) { setError("اكتب سبب إنهاء الشيفت بدري"); return; }
-    if (!notes.trim() && Object.values(vitals).every((v) => !v)) { setError("اكتب ملاحظة أو قياس واحد على الأقل"); return; }
-    if (!condition) { setError("اختار حالة المريض دلوقتي"); return; }
-    if (isShift && !nextTodo.trim()) { setError("اكتب المطلوب من الممرض اللي بعدك"); return; }
+    if (early && !endReason) { setError(t("اختار سبب إنهاء الشيفت بدري")); return; }
+    if (early && endReason === "other" && !endNote.trim()) { setError(t("اكتب سبب إنهاء الشيفت بدري")); return; }
+    if (!notes.trim() && Object.values(vitals).every((v) => !v)) { setError(t("اكتب ملاحظة أو قياس واحد على الأقل")); return; }
+    if (!condition) { setError(t("اختار حالة المريض دلوقتي")); return; }
+    if (isShift && !nextTodo.trim()) { setError(t("اكتب المطلوب من الممرض اللي بعدك")); return; }
     // a reading that cannot be read or cannot be true stops here, so it is never saved
     const v: Record<string, string | number> = {};
-    for (const x of VITALS) {
+    for (const x of all(VITALS)) {
       const typed = vitals[x.key] || "";
       if (!typed.trim()) continue;
       const problem = problemOf(x, typed);
@@ -120,21 +122,21 @@ export default function VisitReport({ visitId, shift, isShift, female, onDone, o
   return (
     <div className="backdrop" onClick={onCancel}>
       <div className="card card-pad modal stack" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 520 }}>
-        <div className="row-between"><h2>تقرير الزيارة</h2><button className="btn btn-ghost btn-sm" onClick={onCancel}>إغلاق</button></div>
-        <div className="alert alert-info">أهل المريض هيقروا التقرير ده. {g("اكتبيه", "اكتبه")} بكلام بسيط وواضح.</div>
+        <div className="row-between"><h2>{t("تقرير الزيارة")}</h2><button className="btn btn-ghost btn-sm" onClick={onCancel}>{t("إغلاق")}</button></div>
+        <div className="alert alert-info">{t("أهل المريض هيقروا التقرير ده. {x} بكلام بسيط وواضح.", { x: g(t("اكتبيه"), t("اكتبه")) })}</div>
         {time?.early && (
           <div className="alert alert-warning stack" style={{ gap: 8 }}>
-            <b>الشيفت بيخلص {endText(shift!.due)}، ولسه فاضل {time.left}.</b>
-            <span>لو {g("هتقفليه", "هتقفله")} دلوقتي، {g("اختاري", "اختار")} السبب. الإدارة هيوصلها تنبيه.</span>
-            <div className="row" role="group" aria-label="سبب الإنهاء بدري">
-              {Object.entries(END_REASON).map(([k, l]) => <button key={k} type="button" aria-pressed={endReason === k} className={"btn btn-sm" + (endReason === k ? " btn-primary" : "")} onClick={() => { setEndReason(k); setError(""); }}>{l}</button>)}
+            <b>{t("الشيفت بيخلص {due}، ولسه فاضل {left}.", { due: endText(shift!.due), left: time.left })}</b>
+            <span>{t("لو {x} دلوقتي، {x2} السبب. الإدارة هيوصلها تنبيه.", { x: g(t("هتقفليه"), t("هتقفله")), x2: g(t("اختاري"), t("اختار")) })}</span>
+            <div className="row" role="group" aria-label={t("سبب الإنهاء بدري")}>
+              {Object.entries(all(END_REASON)).map(([k, l]) => <button key={k} type="button" aria-pressed={endReason === k} className={"btn btn-sm" + (endReason === k ? " btn-primary" : "")} onClick={() => { setEndReason(k); setError(""); }}>{l}</button>)}
             </div>
-            {endReason && <input className="input" aria-label="تفاصيل السبب" value={endNote} onChange={(e) => setEndNote(e.target.value)} placeholder={endReason === "other" ? "اكتب السبب" : "تفاصيل (اختياري)"} />}
+            {endReason && <input className="input" aria-label={t("تفاصيل السبب")} value={endNote} onChange={(e) => setEndNote(e.target.value)} placeholder={endReason === "other" ? t("اكتب السبب") : t("تفاصيل (اختياري)")} />}
           </div>
         )}
-        <h3 className="section-title">القياسات</h3>
+        <h3 className="section-title">{t("القياسات")}</h3>
         <div className="grid-3">
-          {VITALS.map((x) => (
+          {all(VITALS).map((x) => (
             <div key={x.key} className="field">
               <label htmlFor={"vital-" + x.key}>{x.label}</label>
               <input id={"vital-" + x.key} className="input ltr" style={{ display: "block", ...(wrong[x.key] ? { borderColor: "var(--danger)" } : {}) }} inputMode={x.mode} placeholder={x.placeholder}
@@ -143,42 +145,42 @@ export default function VisitReport({ visitId, shift, isShift, female, onDone, o
             </div>
           ))}
         </div>
-        {VITALS.filter((x) => wrong[x.key]).map((x) => <div key={x.key} className="alert alert-danger small" role="alert">{wrong[x.key]}</div>)}
-        <div className="field"><label>الأدوية والمحاليل اللي اتدت (كل واحد في سطر)</label>
-          <textarea className="textarea" value={meds} onChange={(e) => setMeds(e.target.value)} placeholder={"محلول ملح 500 مل\nسيفترياكسون 1 جم"} /></div>
-        <div className="field"><label>ملاحظاتك للأهل عن الحالة</label>
-          <textarea className="textarea" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="عملت إيه، وحالة المريض، وإيه اللي ياخدوا بالهم منه" /></div>
-        <div className="field"><label>حالة المريض دلوقتي</label>
+        {all(VITALS).filter((x) => wrong[x.key]).map((x) => <div key={x.key} className="alert alert-danger small" role="alert">{wrong[x.key]}</div>)}
+        <div className="field"><label>{t("الأدوية والمحاليل اللي اتدت (كل واحد في سطر)")}</label>
+          <textarea className="textarea" value={meds} onChange={(e) => setMeds(e.target.value)} placeholder={t("محلول ملح 500 مل\nسيفترياكسون 1 جم")} /></div>
+        <div className="field"><label>{t("ملاحظاتك للأهل عن الحالة")}</label>
+          <textarea className="textarea" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t("عملت إيه، وحالة المريض، وإيه اللي ياخدوا بالهم منه")} /></div>
+        <div className="field"><label>{t("حالة المريض دلوقتي")}</label>
           <div className="grid-3">
-            {Object.entries(CONDITION).map(([k, l]) => (
+            {Object.entries(all(CONDITION)).map(([k, l]) => (
               <button key={k} type="button" aria-pressed={condition === k} className={"btn btn-sm" + (condition === k ? (k === "urgent" ? " btn-danger-solid" : " btn-primary") : "")} onClick={() => { setCondition(k); setError(""); }}>{l}</button>
             ))}
           </div>
         </div>
         {condition === "urgent" && (
           <div className="alert alert-danger">
-            <b>لو فيه خطر على حياته، {g("كلمي", "كلم")} الإسعاف <a href="tel:123">123</a> الأول.</b>
-            <div style={{ marginTop: 4 }}>{g("كلمي", "كلم")} الطبيب المعالج {g("وبلّغي", "وبلّغ")} أهله دلوقتي. الإدارة هيوصلها تنبيه أول ما {g("تحفظي", "تحفظ")} التقرير.</div>
+            <b>{t("لو فيه خطر على حياته، {x} الإسعاف", { x: g(t("كلمي"), t("كلم")) })}{" "}<a href="tel:123">123</a>{" "}{t("الأول.")}</b>
+            <div style={{ marginTop: 4 }}>{t("{x} الطبيب المعالج {x2} أهله دلوقتي. الإدارة هيوصلها تنبيه أول ما {x3} التقرير.", { x: g(t("كلمي"), t("كلم")), x2: g(t("وبلّغي"), t("وبلّغ")), x3: g(t("تحفظي"), t("تحفظ")) })}</div>
           </div>
         )}
-        <div className="field"><label>صور (جرح، روشتة، ... اختياري، للإدارة بس)</label>
+        <div className="field"><label>{t("صور (جرح، روشتة، ... اختياري، للإدارة بس)")}</label>
           <input type="file" accept="image/*" multiple capture="environment" onChange={(e) => setPhotos(Array.from(e.target.files || []).slice(0, 4))} />
-          {photos.length > 0 && <span className="small muted">{photos.length} صورة</span>}
+          {photos.length > 0 && <span className="small muted">{t("{length} صورة", { length: photos.length })}</span>}
         </div>
         {list.length > 0 && <SuppliesPicker items={list} picked={picked} onChange={setPicked} female={female} />}
         {isShift && (
           <>
-            <h3 className="section-title">تسليم الشيفت</h3>
-            <div className="field"><label>المطلوب من الممرض اللي بعدك</label>
-              <textarea className="textarea" value={nextTodo} onChange={(e) => setNextTodo(e.target.value)} placeholder="مثلاً: جرعة الأنسولين الساعة 8، قياس سكر قبل الأكل" /></div>
-            <div className="field"><label>{list.length ? "حاجات تانية قربت تخلص، للممرض اللي بعدك" : "مستلزمات قربت تخلص"} (افصل بفاصلة)</label>
-              <input className="input" value={supplies} onChange={(e) => setSupplies(e.target.value)} placeholder="شاش، بلاستر، سرنجات" /></div>
+            <h3 className="section-title">{t("تسليم الشيفت")}</h3>
+            <div className="field"><label>{t("المطلوب من الممرض اللي بعدك")}</label>
+              <textarea className="textarea" value={nextTodo} onChange={(e) => setNextTodo(e.target.value)} placeholder={t("مثلاً: جرعة الأنسولين الساعة 8، قياس سكر قبل الأكل")} /></div>
+            <div className="field"><label>{t("{x} (افصل بفاصلة)", { x: list.length ? t("حاجات تانية قربت تخلص، للممرض اللي بعدك") : t("مستلزمات قربت تخلص") })}</label>
+              <input className="input" value={supplies} onChange={(e) => setSupplies(e.target.value)} placeholder={t("شاش، بلاستر، سرنجات")} /></div>
           </>
         )}
-        <div className="field"><label>ملاحظة للإدارة بس (اختياري، الأهل مش هيشوفوها)</label>
-          <textarea className="textarea" value={privateNote} onChange={(e) => setPrivateNote(e.target.value)} placeholder="أي حاجة تخص الشغل أو الأسرة ولازم الإدارة تعرفها" /></div>
+        <div className="field"><label>{t("ملاحظة للإدارة بس (اختياري، الأهل مش هيشوفوها)")}</label>
+          <textarea className="textarea" value={privateNote} onChange={(e) => setPrivateNote(e.target.value)} placeholder={t("أي حاجة تخص الشغل أو الأسرة ولازم الإدارة تعرفها")} /></div>
         {error && <div className="alert alert-danger" role="alert">{error}</div>}
-        <button className="btn btn-primary m-btn-main" disabled={busy} onClick={submit}>{busy ? "بيحفظ..." : "احفظ التقرير وقفّل الزيارة"}</button>
+        <button className="btn btn-primary m-btn-main" disabled={busy} onClick={submit}>{busy ? t("بيحفظ...") : t("احفظ التقرير وقفّل الزيارة")}</button>
       </div>
     </div>
   );

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText } from "@/lib/format";
+import { useT } from "@/components/I18n";
 
 type Doc = { id: string; kind: string; file_path: string; uploaded_at: string; verified: boolean };
 type Me = { id: string; category: string; criminal_waived_until: string | null; docs_status: string; docs_note: string | null; license_number: string | null; license_expires_on: string | null; experience_years: number | null };
@@ -25,6 +26,7 @@ export const DOCS_STATUS: Record<string, { label: string; chip: string }> = {
 
 /** Paperwork section for the nurse's account page. `compact` = banner for the home screen. */
 export default function NurseDocs({ compact = false }: { compact?: boolean }) {
+  const { t, all } = useT();
   const supabase = supabaseBrowser();
   const [me, setMe] = useState<Me | null>(null);
   const [docs, setDocs] = useState<Doc[]>([]);
@@ -49,7 +51,7 @@ export default function NurseDocs({ compact = false }: { compact?: boolean }) {
   useEffect(() => { load(); }, [load]);
 
   if (!me) return null;
-  const st = DOCS_STATUS[me.docs_status] || DOCS_STATUS.missing;
+  const st = all(DOCS_STATUS)[me.docs_status] || DOCS_STATUS.missing;
 
   // same rule as my_license_due(): the last 30 days, or already over
   const renewing = me.docs_status === "approved" && !!me.license_expires_on && new Date(me.license_expires_on).getTime() <= Date.now() + 30 * 86400000;
@@ -58,13 +60,13 @@ export default function NurseDocs({ compact = false }: { compact?: boolean }) {
     if (me.docs_status === "approved") {
       if (renewing) return (
         <a href="/nurse/account#docs" className="alert alert-danger" style={{ display: "block", color: "inherit" }}>
-          <b>ترخيصك بينتهي {me.license_expires_on}</b><div className="small">ارفع الترخيص الجديد. من غيره الطلبات الجديدة بتقف.</div>
+          <b>{t("ترخيصك بينتهي {license_expires_on}", { license_expires_on: me.license_expires_on })}</b><div className="small">{t("ارفع الترخيص الجديد. من غيره الطلبات الجديدة بتقف.")}</div>
         </a>
       );
       if (!me.criminal_waived_until || docs.some((d) => d.kind === "criminal_record")) return null;
       return (
         <a href="/nurse/account#docs" className="alert alert-warning" style={{ display: "block", color: "inherit" }}>
-          <b>ارفع الفيش قبل {me.criminal_waived_until}</b><div className="small">بعد التاريخ ده الطلبات الجديدة بتقف لحد ما ترفعه.</div>
+          <b>{t("ارفع الفيش قبل {criminal_waived_until}", { criminal_waived_until: me.criminal_waived_until })}</b><div className="small">{t("بعد التاريخ ده الطلبات الجديدة بتقف لحد ما ترفعه.")}</div>
         </a>
       );
     }
@@ -72,9 +74,9 @@ export default function NurseDocs({ compact = false }: { compact?: boolean }) {
       <a href="/nurse/account#docs" className={"alert " + (me.docs_status === "rejected" ? "alert-danger" : me.docs_status === "pending" ? "alert-info" : "alert-warning")} style={{ display: "block", color: "inherit" }}>
         <b>{st.label}</b>
         <div className="small">
-          {me.docs_status === "pending" ? "الإدارة بتراجع ورقك، وأول ما يتقبل هتبدأ توصلك طلبات." :
-           me.docs_status === "rejected" ? (me.docs_note || "افتح حسابي وشوف المطلوب.") :
-           "مش هتوصلك طلبات قبل ما ترفع ورقك والفيش. اضغط هنا."}
+          {me.docs_status === "pending" ? t("الإدارة بتراجع ورقك، وأول ما يتقبل هتبدأ توصلك طلبات.") :
+           me.docs_status === "rejected" ? (me.docs_note || t("افتح حسابي وشوف المطلوب.")) :
+           t("مش هتوصلك طلبات قبل ما ترفع ورقك والفيش. اضغط هنا.")}
         </div>
       </a>
     );
@@ -84,12 +86,12 @@ export default function NurseDocs({ compact = false }: { compact?: boolean }) {
   const has = (k: string) => docs.some((d) => d.kind === k);
   const aide = me.category === "aide";
   const today = new Date().toISOString().slice(0, 10);
-  const kinds = DOC_KINDS.filter((k) => !(aide && k.nurseOnly));
+  const kinds = all(DOC_KINDS).filter((k) => !(aide && k.nurseOnly));
   const waived = !!me.criminal_waived_until && me.criminal_waived_until >= today;
   // what still blocks sending, said in words instead of a greyed-out button
   const missing = [
     ...kinds.filter((k) => k.required && !has(k.key) && !(k.key === "criminal_record" && waived)).map((k) => k.label),
-    ...(!aide && !lic.trim() ? ["رقم الترخيص"] : []),
+    ...(!aide && !lic.trim() ? [t("رقم الترخيص")] : []),
   ];
 
   async function upload(kind: string, files: FileList | null) {
@@ -98,7 +100,7 @@ export default function NurseDocs({ compact = false }: { compact?: boolean }) {
     try {
       const { data: { user } } = await supabase.auth.getUser();
       for (const f of Array.from(files).slice(0, 2)) {
-        if (f.size > 8 * 1024 * 1024) throw new Error("الصورة أكبر من 8 ميجا");
+        if (f.size > 8 * 1024 * 1024) throw new Error(t("الصورة أكبر من 8 ميجا"));
         const ext = (f.name.split(".").pop() || "jpg").toLowerCase();
         const path = `${user?.id}/${kind}-${Date.now()}-${Math.round(Math.random() * 1e4)}.${ext}`;
         const up = await supabase.storage.from("nurse-docs").upload(path, f, { contentType: f.type || "image/jpeg" });
@@ -129,59 +131,59 @@ export default function NurseDocs({ compact = false }: { compact?: boolean }) {
     const { error } = await supabase.rpc("submit_my_docs", { p_license_number: lic, p_license_expires_on: exp || null });
     setBusy(null);
     if (error) setMsg({ kind: "danger", text: errorText(error) });
-    else { setMsg({ kind: "success", text: "اتبعت للمراجعة. هنبلغك أول ما يتقبل." }); load(); }
+    else { setMsg({ kind: "success", text: t("اتبعت للمراجعة. هنبلغك أول ما يتقبل.") }); load(); }
   }
 
   return (
     <div className="m-card stack" id="docs">
-      <div className="row-between"><b>ورقي</b><span className={"chip " + st.chip}>{st.label}</span></div>
-      {me.docs_status === "rejected" && me.docs_note && <div className="alert alert-danger small">ملاحظة الإدارة: {me.docs_note}</div>}
+      <div className="row-between"><b>{t("ورقي")}</b><span className={"chip " + st.chip}>{st.label}</span></div>
+      {me.docs_status === "rejected" && me.docs_note && <div className="alert alert-danger small">{t("ملاحظة الإدارة: {docs_note}", { docs_note: me.docs_note })}</div>}
       {msg && <div className={"alert alert-" + msg.kind + " small"}>{msg.text}</div>}
       {kinds.map((k) => (
         <div key={k.key} id={k.key} className="row-between" style={{ borderBottom: "1px solid var(--border)", paddingBottom: 8 }}>
           <div>
             <div>{k.label} {k.required && <span className="small" style={{ color: "var(--danger)" }}>*</span>}</div>
-            {k.key === "experience" && !has(k.key) && <div className="small muted">من مستشفى أو مركز اشتغلت فيه. بعد المراجعة، سنين خبرتك بتظهر للعميل وهو بيختار.</div>}
+            {k.key === "experience" && !has(k.key) && <div className="small muted">{t("من مستشفى أو مركز اشتغلت فيه. بعد المراجعة، سنين خبرتك بتظهر للعميل وهو بيختار.")}</div>}
             {docs.filter((d) => d.kind === k.key).map((d) => (
               <div key={d.id} className="small muted">
-                ✓ {k.key === "experience" ? (d.verified ? "اتراجعت" : "اترفعت، والإدارة هتراجعها") : "اترفعت"} {(!locked || (k.key === "experience" && !d.verified)) && <button className="btn btn-ghost btn-sm" disabled={busy === d.id} onClick={() => remove(d)}>امسح</button>}
+                ✓ {k.key === "experience" ? (d.verified ? t("اتراجعت") : t("اترفعت، والإدارة هتراجعها")) : t("اترفعت")} {(!locked || (k.key === "experience" && !d.verified)) && <button className="btn btn-ghost btn-sm" disabled={busy === d.id} onClick={() => remove(d)}>{t("امسح")}</button>}
               </div>
             ))}
           </div>
           {(!locked || (k.key === "criminal_record" && !has(k.key)) || (renewing && k.key === "license") || (k.key === "experience" && !docs.some((d) => d.kind === k.key && d.verified))) && (
             <label className={"btn btn-sm" + (has(k.key) ? "" : " btn-primary")} style={{ cursor: "pointer" }}>
-              {busy === k.key ? "بيرفع..." : has(k.key) ? "ضيف" : "ارفع"}
+              {busy === k.key ? t("بيرفع...") : has(k.key) ? t("ضيف") : t("ارفع")}
               <input type="file" accept="image/*,application/pdf" multiple hidden onChange={(e) => upload(k.key, e.target.files)} />
             </label>
           )}
         </div>
       ))}
       {me.criminal_waived_until && me.criminal_waived_until >= today && !has("criminal_record") && (
-        <div className="alert alert-warning small">الإدارة أجّلت الفيش لحد {me.criminal_waived_until}. ارفعه أول ما يطلع.</div>
+        <div className="alert alert-warning small">{t("الإدارة أجّلت الفيش لحد {criminal_waived_until}. ارفعه أول ما يطلع.", { criminal_waived_until: me.criminal_waived_until })}</div>
       )}
       {has("experience") && !docs.some((d) => d.kind === "experience" && d.verified) && (
-        <div className="field"><label htmlFor="years">سنين الخبرة اللي في الشهادة</label>
+        <div className="field"><label htmlFor="years">{t("سنين الخبرة اللي في الشهادة")}</label>
           <input id="years" className="input" type="number" inputMode="numeric" min={0} max={60} value={years} onChange={(e) => setYears(e.target.value)} onBlur={saveYears} /></div>
       )}
       {!aide && <div className="grid-2">
-        <div className="field"><label>رقم ترخيص المزاولة</label>
+        <div className="field"><label>{t("رقم ترخيص المزاولة")}</label>
           <input className="input ltr" style={{ display: "block" }} value={lic} disabled={locked && !renewing} onChange={(e) => setLic(e.target.value)} /></div>
-        <div className="field"><label>بينتهي في</label>
+        <div className="field"><label>{t("بينتهي في")}</label>
           <input className="input" type="date" value={exp} disabled={locked && !renewing} onChange={(e) => setExp(e.target.value)} /></div>
       </div>}
       {!locked && (
         <button className="btn btn-primary m-btn-main" disabled={busy === "submit" || missing.length > 0} onClick={submit}>
-          {me.docs_status === "pending" ? "ابعت التعديل للمراجعة" : "ابعت ورقي للمراجعة"}
+          {me.docs_status === "pending" ? t("ابعت التعديل للمراجعة") : t("ابعت ورقي للمراجعة")}
         </button>
       )}
       {renewing && (
         <>
-          <div className="alert alert-warning small">ارفع صورة الترخيص الجديد واكتب تاريخه، وبعدين ابعته. الطلبات الجديدة بتستنى لحد ما الإدارة تراجعه.</div>
-          <button className="btn btn-primary m-btn-main" disabled={busy === "submit" || !lic.trim() || !exp || exp <= me.license_expires_on!} onClick={submit}>ابعت التجديد للمراجعة</button>
+          <div className="alert alert-warning small">{t("ارفع صورة الترخيص الجديد واكتب تاريخه، وبعدين ابعته. الطلبات الجديدة بتستنى لحد ما الإدارة تراجعه.")}</div>
+          <button className="btn btn-primary m-btn-main" disabled={busy === "submit" || !lic.trim() || !exp || exp <= me.license_expires_on!} onClick={submit}>{t("ابعت التجديد للمراجعة")}</button>
         </>
       )}
-      {!locked && missing.length > 0 && <div className="small muted">ناقص: {missing.join("، ")}</div>}
-      <div className="small muted">الصور بتتحفظ في مكان خاص، والإدارة بس اللي بتشوفها.</div>
+      {!locked && missing.length > 0 && <div className="small muted">{t("ناقص: {x}", { x: missing.join(t("، ")) })}</div>}
+      <div className="small muted">{t("الصور بتتحفظ في مكان خاص، والإدارة بس اللي بتشوفها.")}</div>
     </div>
   );
 }

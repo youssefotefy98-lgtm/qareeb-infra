@@ -1,5 +1,5 @@
 /** The code a tracked WhatsApp link leaves in the first message: "... (كود ad-hospital)" */
-export const withCode = (text: string, code: string) => `${text} (كود ${code})`;
+export const withCode = (text: string, code: string) => `${text} (كود ${code})`;   // Arabic only
 
 /** Takes the code out, so the bot reads only what the customer wrote */
 export function takeCode(text: string): { text: string; code: string | null } {

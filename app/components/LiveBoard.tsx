@@ -1,12 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/LangLink";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText, waLink } from "@/lib/format";
 import { VISIT_LABEL, ago, whenText } from "@/lib/admin";
 import { clock, endText, shiftNow } from "@/lib/journey";
 import Icon from "@/components/admin/icons";
+import { useT } from "@/components/I18n";
+import { tr } from "@/lib/i18n";
 
 type Live = {
   id: string; status: string; starts_at: string; late_minutes: number | null; started_at: string | null; due_at: string | null;
@@ -21,17 +23,18 @@ const REPORTS: Record<string, string> = { emergency: "الممرض ضغط طوا
 function riskOf(v: Live): string | null {
   const report = [...v.visit_events].filter((e) => REPORTS[e.type]).sort((a, b) => b.at.localeCompare(a.at))[0];
   const mins = Math.round((new Date(v.starts_at).getTime() - Date.now()) / 60000);
-  if (report) return REPORTS[report.type] + (report.note ? `: ${report.note}` : "");
+  if (report) return tr(REPORTS[report.type]) + (report.note ? `: ${report.note}` : "");
   if (["scheduled", "confirmed"].includes(v.status)) {
-    if (!v.nurses) return "الزيارة من غير ممرض";
-    if (mins <= 30) return mins >= 0 ? `الميعاد ${ago(v.starts_at)} ولسه ماتحركش` : `الميعاد فات ${ago(v.starts_at)} ولسه ماتحركش`;
+    if (!v.nurses) return tr("الزيارة من غير ممرض");
+    if (mins <= 30) return mins >= 0 ? tr("الميعاد {starts_at} ولسه ماتحركش", { starts_at: ago(v.starts_at) }) : tr("الميعاد فات {starts_at} ولسه ماتحركش", { starts_at: ago(v.starts_at) });
   }
-  if (v.status === "on_the_way" && mins < -10) return `الميعاد فات ${ago(v.starts_at)} ولسه في الطريق`;
-  if (v.due_at && Date.now() - new Date(v.due_at).getTime() > 30 * 60000) return `الشيفت خلص وقته ${ago(v.due_at)} ولسه مفتوح`;
+  if (v.status === "on_the_way" && mins < -10) return tr("الميعاد فات {starts_at} ولسه في الطريق", { starts_at: ago(v.starts_at) });
+  if (v.due_at && Date.now() - new Date(v.due_at).getTime() > 30 * 60000) return tr("الشيفت خلص وقته {due_at} ولسه مفتوح", { due_at: ago(v.due_at) });
   return null;
 }
 
 export default function LiveBoard() {
+  const { t: say, all } = useT();
   const supabase = supabaseBrowser();
   const [rows, setRows] = useState<Live[] | null>(null);
   const [error, setError] = useState("");
@@ -57,39 +60,39 @@ export default function LiveBoard() {
     return () => { supabase.removeChannel(ch); clearInterval(poll); clearInterval(clock); };
   }, [supabase, load]);
 
-  const all = (rows || []).map((v) => ({ v, risk: riskOf(v) }));
+  const everyVisit = (rows || []).map((v) => ({ v, risk: riskOf(v) }));
   const groups = [
-    { title: "محتاجة تتدخل", list: all.filter((x) => x.risk) },
-    { title: "شغالة دلوقتي", list: all.filter((x) => !x.risk && !["scheduled", "confirmed"].includes(x.v.status)) },
-    { title: "جاية خلال 24 ساعة", list: all.filter((x) => !x.risk && ["scheduled", "confirmed"].includes(x.v.status)) },
+    { title: say("محتاجة تتدخل"), list: everyVisit.filter((x) => x.risk) },
+    { title: say("شغالة دلوقتي"), list: everyVisit.filter((x) => !x.risk && !["scheduled", "confirmed"].includes(x.v.status)) },
+    { title: say("جاية خلال 24 ساعة"), list: everyVisit.filter((x) => !x.risk && ["scheduled", "confirmed"].includes(x.v.status)) },
   ];
 
   return (
     <>
-      <div className="page-head"><h1>التتبع المباشر</h1><span className="muted small">بتتحدث لوحدها</span></div>
+      <div className="page-head"><h1>{say("التتبع المباشر")}</h1><span className="muted small">{say("بتتحدث لوحدها")}</span></div>
       {error && <div className="alert alert-danger" style={{ marginBottom: 12 }}>{error}</div>}
-      {!rows && !error && <div className="card empty">بيحمّل...</div>}
-      {rows?.length === 0 && <div className="card empty">مفيش زيارات شغالة أو جاية خلال 24 ساعة</div>}
+      {!rows && !error && <div className="card empty">{say("بيحمّل...")}</div>}
+      {rows?.length === 0 && <div className="card empty">{say("مفيش زيارات شغالة أو جاية خلال 24 ساعة")}</div>}
       {groups.filter((g) => g.list.length).map((g, gi) => (
         <section key={g.title} className="a-live-group">
           <h2>{g.title} <span className="muted">{g.list.length}</span></h2>
           <div className="a-live">
             {g.list.map(({ v, risk }) => {
               const p = v.requests?.patients;
-              const step = v.status === "handed_over" ? 3 : Math.max(0, STEPS.findIndex((s) => s.key === v.status));
+              const step = v.status === "handed_over" ? 3 : Math.max(0, all(STEPS).findIndex((s) => s.key === v.status));
               const loc = [...v.visit_events].filter((e) => e.lat).sort((a, b) => b.at.localeCompare(a.at))[0];
               return (
                 <article key={v.id} className={risk ? "risk" : ""}>
                   <header><Link href={`/admin/requests?r=${v.requests?.id}`}><b>{p?.full_name}</b></Link><span>{whenText(v.starts_at)}</span></header>
-                  <p className="muted">#{v.requests?.code} · {v.requests?.services?.name_ar} · {p?.district || p?.zones?.name_ar || "—"}</p>
-                  {v.started_at && (() => { const s = v.due_at ? shiftNow(v.started_at, v.due_at, 0) : null; return <p>بدأ {clock(v.started_at)}{s ? `، وبيخلص ${endText(v.due_at!)}${s.over ? "" : ` (فاضل ${s.left})`}` : ""}</p>; })()}
+                  <p className="muted">#{v.requests?.code} · {say(v.requests?.services?.name_ar)} · {say(p?.district) || say(p?.zones?.name_ar) || "—"}</p>
+                  {v.started_at && (() => { const s = v.due_at ? shiftNow(v.started_at, v.due_at, 0) : null; return <p>{say("بدأ {started_at}{x}", { started_at: clock(v.started_at), x: s ? say("، وبيخلص {x}{x2}", { x: endText(v.due_at!), x2: s.over ? "" : say(" (فاضل {left})", { left: s.left }) }) : "" })}</p>; })()}
                   {risk && <p className="a-bad"><b>{risk}</b></p>}
-                  <ol className="a-steps four">{STEPS.map((s, i) => <li key={s.key} className={i < step ? "done" : i === step ? "now" : ""}>{s.label}</li>)}</ol>
+                  <ol className="a-steps four">{all(STEPS).map((s, i) => <li key={s.key} className={i < step ? "done" : i === step ? "now" : ""}>{s.label}</li>)}</ol>
                   <footer>
-                    {v.nurses ? <a className={"btn btn-sm" + (gi === 0 ? " btn-primary" : "")} href={`tel:${v.nurses.phone}`}><Icon name="phone" size={15} />{v.nurses.full_name}</a> : <Link className="btn btn-sm btn-primary" href={`/admin/requests?r=${v.requests?.id}`}>حط ممرض</Link>}
-                    <a className="btn btn-sm" href={waLink(v.requests?.customers?.phone) || "#"} target="_blank" rel="noreferrer"><Icon name="chat" size={15} />العميل</a>
-                    <a className="btn btn-sm" target="_blank" rel="noreferrer" href={p?.lat ? `https://maps.google.com/?q=${p.lat},${p.lng}` : `https://maps.google.com/?q=${encodeURIComponent(p?.address || "")}`}><Icon name="live" size={15} />المريض</a>
-                    {loc && <a className="btn btn-sm" target="_blank" rel="noreferrer" href={`https://maps.google.com/?q=${loc.lat},${loc.lng}`} title={VISIT_LABEL[loc.type] || ""}><Icon name="live" size={15} />مكان الممرض ({ago(loc.at)})</a>}
+                    {v.nurses ? <a className={"btn btn-sm" + (gi === 0 ? " btn-primary" : "")} href={`tel:${v.nurses.phone}`}><Icon name="phone" size={15} />{v.nurses.full_name}</a> : <Link className="btn btn-sm btn-primary" href={`/admin/requests?r=${v.requests?.id}`}>{say("حط ممرض")}</Link>}
+                    <a className="btn btn-sm" href={waLink(v.requests?.customers?.phone) || "#"} target="_blank" rel="noreferrer"><Icon name="chat" size={15} />{say("العميل")}</a>
+                    <a className="btn btn-sm" target="_blank" rel="noreferrer" href={p?.lat ? `https://maps.google.com/?q=${p.lat},${p.lng}` : `https://maps.google.com/?q=${encodeURIComponent(p?.address || "")}`}><Icon name="live" size={15} />{say("المريض")}</a>
+                    {loc && <a className="btn btn-sm" target="_blank" rel="noreferrer" href={`https://maps.google.com/?q=${loc.lat},${loc.lng}`} title={all(VISIT_LABEL)[loc.type] || ""}><Icon name="live" size={15} />{say("مكان الممرض ({at})", { at: ago(loc.at) })}</a>}
                   </footer>
                 </article>
               );

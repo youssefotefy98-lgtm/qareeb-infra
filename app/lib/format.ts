@@ -1,3 +1,6 @@
+import { localeOf, pageLang, tr, trMessage, type Lang } from "./i18n.ts";
+
+// Every date and number text takes the language; in the browser it is the page's own when left out
 export type RequestStatus =
   | "new" | "offered" | "nurse_accepted" | "confirmed" | "in_progress" | "completed" | "cancelled";
 
@@ -44,32 +47,37 @@ export const OFFER_LABEL: Record<string, string> = {
   confirmed: "اتأكد",
 };
 
-export function money(v: number | string | null | undefined) {
+export function money(v: number | string | null | undefined, lang: Lang = pageLang()) {
   if (v === null || v === undefined || v === "") return "—";
   const n = Number(v);
-  return n.toLocaleString("en-US", { maximumFractionDigits: 2 }) + " ج";
+  const amount = n.toLocaleString("en-US", { maximumFractionDigits: 2 });
+  return lang === "en" ? `EGP ${amount}` : `${amount} ج`;   // Arabic only
 }
 
 const cairo = { timeZone: "Africa/Cairo" } as const;
 
-export function dateTime(v: string | null | undefined) {
+export function dateTime(v: string | null | undefined, lang: Lang = pageLang()) {
   if (!v) return "—";
-  return new Date(v).toLocaleString("ar-EG-u-nu-latn", { ...cairo, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  return new Date(v).toLocaleString(localeOf(lang), { ...cairo, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
 }
 
-export function timeOnly(v: string | null | undefined) {
+export function timeOnly(v: string | null | undefined, lang: Lang = pageLang()) {
   if (!v) return "—";
-  return new Date(v).toLocaleTimeString("ar-EG-u-nu-latn", { ...cairo, hour: "numeric", minute: "2-digit" });
+  return new Date(v).toLocaleTimeString(localeOf(lang), { ...cairo, hour: "numeric", minute: "2-digit", hour12: true });
 }
 
-/** "45 دقيقة" or "3 ساعات و10 دقايق" */
-export function durationText(mins: number) {
+/** "45 دقيقة" or "3 ساعات و10 دقايق"; "45 minutes" or "3 hours 10 min" */
+export function durationText(mins: number, lang: Lang = pageLang()) {
   const m = Math.max(0, Math.round(mins));
-  const ms = (n: number) => (n === 1 ? "دقيقة" : n === 2 ? "دقيقتين" : n >= 3 && n <= 10 ? `${n} دقايق` : `${n} دقيقة`);
+  if (lang === "en") {
+    const eh = Math.floor(m / 60), em = m % 60, hours = `${eh} hour${eh === 1 ? "" : "s"}`;
+    return m < 60 ? `${m} minute${m === 1 ? "" : "s"}` : em ? `${hours} ${em} min` : hours;
+  }
+  const ms = (n: number) => (n === 1 ? "دقيقة" : n === 2 ? "دقيقتين" : n >= 3 && n <= 10 ? `${n} دقايق` : `${n} دقيقة`);   // Arabic only
   if (m < 60) return ms(m);
   const h = Math.floor(m / 60), r = m % 60;
-  const hs = h === 1 ? "ساعة" : h === 2 ? "ساعتين" : h <= 10 ? `${h} ساعات` : `${h} ساعة`;
-  return r ? `${hs} و${ms(r)}` : hs;
+  const hs = h === 1 ? "ساعة" : h === 2 ? "ساعتين" : h <= 10 ? `${h} ساعات` : `${h} ساعة`;   // Arabic only
+  return r ? `${hs} و${ms(r)}` : hs;   // Arabic only
 }
 
 /** wa.me link from an Egyptian number in any common form, or a foreign one that starts with + */
@@ -108,23 +116,23 @@ export function cairoLocalToIso(local: string) {
 
 export function errorText(e: unknown) {
   if (!e) return "";
-  if (typeof e === "string") return e;
+  if (typeof e === "string") return trMessage(e);
   const m = (e as { message?: string }).message || "";
-  if (/failed to fetch|network|load failed/i.test(m)) return "مفيش اتصال بالسيرفر، اتأكد من النت وجرّب تاني";
-  if (/permission denied|row-level security/i.test(m)) return "مش مسموحلك تعمل الخطوة دي";
+  if (/failed to fetch|network|load failed/i.test(m)) return tr("مفيش اتصال بالسيرفر، اتأكد من النت وجرّب تاني");
+  if (/permission denied|row-level security/i.test(m)) return tr("مش مسموحلك تعمل الخطوة دي");
   // technical database messages never reach the screen in English
-  if (/duplicate key/i.test(m)) return /phone/i.test(m) ? "رقم الموبايل ده متسجل على حساب تاني" : /email/i.test(m) ? "الإيميل ده متسجل قبل كده" : "البيانات دي متسجلة قبل كده";
-  if (/violates foreign key/i.test(m)) return "مش ممكن، فيه بيانات تانية مربوطة بيه";
-  if (/violates check constraint|invalid input/i.test(m)) return "فيه قيمة مش مقبولة، راجع البيانات";
-  if (/out of range for type|numeric field overflow/i.test(m)) return "فيه رقم كبير زيادة عن الطبيعي، راجع الأرقام";
-  if (/null value in column/i.test(m)) return "فيه خانة مطلوبة فاضية";
-  if (/only management/i.test(m)) return "الخطوة دي للإدارة بس";
-  if (/nurses only/i.test(m)) return "الخطوة دي من حساب الممرض بس";
-  if (/nurse has not accepted/i.test(m)) return "الممرض لسه ماوافقش على الطلب ده";
-  if (/visit not found|offer not found/i.test(m)) return "مش لاقيين الزيارة دي، اعمل تحديث للصفحة";
-  if (/not your (visit|request)|only the assigned nurse/i.test(m)) return "الزيارة دي مش متسجلة باسمك";
-  if (/no price rule/i.test(m)) return "الخدمة دي مالهاش سعر في المنطقة دي، ظبط الأسعار الأول";
-  if (/JWT|token is expired|not authenticated/i.test(m)) return "الجلسة انتهت، ادخل تاني";
-  if (/[\u0600-\u06FF]/.test(m)) return m;                    // our own Arabic messages pass through
-  return m ? "حصل خطأ، جرّب تاني. لو اتكرر ابعت صورة الشاشة للإدارة." : "حصل خطأ، جرّب تاني";
+  if (/duplicate key/i.test(m)) return /phone/i.test(m) ? tr("رقم الموبايل ده متسجل على حساب تاني") : /email/i.test(m) ? tr("الإيميل ده متسجل قبل كده") : tr("البيانات دي متسجلة قبل كده");
+  if (/violates foreign key/i.test(m)) return tr("مش ممكن، فيه بيانات تانية مربوطة بيه");
+  if (/violates check constraint|invalid input/i.test(m)) return tr("فيه قيمة مش مقبولة، راجع البيانات");
+  if (/out of range for type|numeric field overflow/i.test(m)) return tr("فيه رقم كبير زيادة عن الطبيعي، راجع الأرقام");
+  if (/null value in column/i.test(m)) return tr("فيه خانة مطلوبة فاضية");
+  if (/only management/i.test(m)) return tr("الخطوة دي للإدارة بس");
+  if (/nurses only/i.test(m)) return tr("الخطوة دي من حساب الممرض بس");
+  if (/nurse has not accepted/i.test(m)) return tr("الممرض لسه ماوافقش على الطلب ده");
+  if (/visit not found|offer not found/i.test(m)) return tr("مش لاقيين الزيارة دي، اعمل تحديث للصفحة");
+  if (/not your (visit|request)|only the assigned nurse/i.test(m)) return tr("الزيارة دي مش متسجلة باسمك");
+  if (/no price rule/i.test(m)) return tr("الخدمة دي مالهاش سعر في المنطقة دي، ظبط الأسعار الأول");
+  if (/JWT|token is expired|not authenticated/i.test(m)) return tr("الجلسة انتهت، ادخل تاني");
+  if (/[\u0600-\u06FF]/.test(m)) return trMessage(m);                    // our own Arabic messages pass through
+  return m ? tr("حصل خطأ، جرّب تاني. لو اتكرر ابعت صورة الشاشة للإدارة.") : tr("حصل خطأ، جرّب تاني");
 }

@@ -7,11 +7,13 @@ import { clock } from "@/lib/journey";
 import ProviderCard from "@/components/customer/ProviderCard";
 import ProviderPicker from "@/components/customer/ProviderPicker";
 import { type Provider, type SeenProvider, isFemale } from "@/lib/providers";
+import { useT } from "@/components/I18n";
 
 /** Tracking page, until the booking is confirmed: who is being asked, and picking or changing the person */
 export default function ChosenProvider({ token, seen, canChoose, sessions, onDone }: {
   token: string; seen: SeenProvider | null; canChoose: boolean; sessions: number; onDone: () => void;
 }) {
+  const { t } = useT();
   const supabase = supabaseBrowser();
   const [list, setList] = useState<Provider[] | null>(null);
   const [open, setOpen] = useState(false);
@@ -35,6 +37,7 @@ export default function ChosenProvider({ token, seen, canChoose, sessions, onDon
   }
 
   const f = seen && isFemale(seen);
+  const first = seen?.name.split(" ")[0];
   const others = (list || []).filter((p) => p.id !== seen?.id || state === "declined");
   const picking = canChoose && others.length > 0 && (open || state === "declined" || !seen);
   if (!seen && !picking) return null;
@@ -42,20 +45,20 @@ export default function ChosenProvider({ token, seen, canChoose, sessions, onDon
     <div className="m-card stack">
       {seen && (
         <>
-          <b>{state === "accepted" ? (f ? "وافقت تيجي لك" : "وافق ييجي لك") : state === "declined" ? `${seen.name.split(" ")[0]} ${f ? "مش متاحة" : "مش متاح"} في ميعادك` : `اخترت ${seen.name.split(" ")[0]}`}</b>
+          <b>{state === "accepted" ? (f ? t("وافقت تيجي لك") : t("وافق ييجي لك")) : state === "declined" ? t(f ? "{name} مش متاحة في ميعادك" : "{name} مش متاح في ميعادك", { name: first }) : t("اخترت {name}", { name: first })}</b>
           {state !== "declined" && <ProviderCard p={seen} />}
-          {state === "asked" && <div className="small muted">{f ? "وصلها طلبك" : "وصله طلبك"}{seen.until ? `، و${f ? "هترد" : "هيرد"} قبل ${clock(seen.until)}` : ""}.</div>}
-          {state === "declined" && <div className="small muted">{others.length ? (seen.only ? "اختار حد تاني من المتاحين:" : "بنسأل أقرب حد متاح دلوقتي. ولو تحب تختار بنفسك:") : "بندوّر لك على حد مناسب، وهنبلغك أول ما نلاقيه."}</div>}
-          {state === "accepted" && <div className="small" style={{ color: "var(--success)" }}>✓ راجعنا {f ? "ورقها" : "ورقه"}</div>}
+          {state === "asked" && <div className="small muted">{seen.until ? t(f ? "وصلها طلبك، وهترد قبل {until}." : "وصله طلبك، وهيرد قبل {until}.", { until: clock(seen.until) }) : t(f ? "وصلها طلبك." : "وصله طلبك.")}</div>}
+          {state === "declined" && <div className="small muted">{others.length ? (seen.only ? t("اختار حد تاني من المتاحين:") : t("بنسأل أقرب حد متاح دلوقتي. ولو تحب تختار بنفسك:")) : t("بندوّر لك على حد مناسب، وهنبلغك أول ما نلاقيه.")}</div>}
+          {state === "accepted" && <div className="small" style={{ color: "var(--success)" }}>{t(f ? "✓ راجعنا ورقها" : "✓ راجعنا ورقه")}</div>}
         </>
       )}
-      {!seen && <b>تحب تختار مين ييجي لك؟</b>}
-      {seen && canChoose && state === "asked" && !open && others.length > 0 && <button type="button" className="btn btn-sm" style={{ alignSelf: "flex-start" }} onClick={() => setOpen(true)}>اختار حد تاني</button>}
+      {!seen && <b>{t("تحب تختار مين ييجي لك؟")}</b>}
+      {seen && canChoose && state === "asked" && !open && others.length > 0 && <button type="button" className="btn btn-sm" style={{ alignSelf: "flex-start" }} onClick={() => setOpen(true)}>{t("اختار حد تاني")}</button>}
       {error && <div className="alert alert-danger small">{error}</div>}
       {picking && (
         <>
           <ProviderPicker list={others} value={value} onPick={setValue} only={only} onOnly={setOnly} sessions={sessions} forMe={false} />
-          <button type="button" className="btn btn-primary" disabled={busy || !value} onClick={choose}>{busy ? "بيتبعت..." : "ابعت له الطلب"}</button>
+          <button type="button" className="btn btn-primary" disabled={busy || !value} onClick={choose}>{busy ? t("بيتبعت...") : t("ابعت له الطلب")}</button>
         </>
       )}
     </div>
