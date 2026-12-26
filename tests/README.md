@@ -28,6 +28,7 @@ that touches `supabase/` or `tests/` (`.github/workflows/tests.yml`).
 | 87_pharmacy_supplies | supplies from a partner pharmacy: who may ask, the price and discount, approval, what the pharmacy sees and when, the next pharmacy, timers, settling |
 | 89_review_fixes | one nurse for two patients, expired licences, a nurse who backs out, visits that stay on the list, late transfers, nurse pay counted once, empty readings |
 | 91_shift_times | real start and end, shifts counted from the start, closing early with a reason, carrying on to the next day, corrections |
+| 92_patient_case | medical history, reports and wishes; what the nurse sees and when; the ID photo, who opens it, and that deleting takes the files |
 | n8n/messages.test.mjs | no empty texts, no "undefined/null", valid WhatsApp numbers, no leaked address or phone |
 
 `tests/n8n/wf01.js`, `wf02.js`, `wf05.js`, `wf11.js` are copies of the code nodes in n8n. After changing a message in n8n,

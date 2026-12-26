@@ -11,6 +11,7 @@ import CancelModal from "@/components/CancelModal";
 import SessionPanel, { type Session } from "@/components/SessionPanel";
 import DeleteRequestModal from "./DeleteRequestModal";
 import ReportsTab from "./ReportsTab";
+import CasePanel, { CaseWishes } from "./CasePanel";
 import Icon from "./icons";
 import { useQueue } from "./QueueContext";
 import { DECLINE_LABEL, latestOffer, moneyPending, openOffers, refundOwed, stageOf, type Req, type Suggestion } from "./request-data";
@@ -194,6 +195,7 @@ export default function RequestDetail({ r, onClose, onChanged: changed, onDelete
                 {r.customer_note && <><dt>ملاحظة العميل</dt><dd>{r.customer_note}</dd></>}
                 <dt>المصدر</dt><dd>{SOURCE_LABEL[r.source] || (r.source === "bot" ? "البوت" : r.source)}{r.partners && ` · ${r.partners.name}`} · {ago(r.created_at)}</dd>
               </dl>
+              <CasePanel requestId={r.id} stamp={r.updated_at} />
               <div className="a-person">
                 <div><b>{r.customers?.full_name}</b><span className="muted small">اللي طلب الخدمة · <bdi className="ltr">{r.customers?.phone}</bdi></span></div>
                 <a className="btn btn-sm" href={`tel:${r.customers?.phone}`}><Icon name="phone" size={15} />كلمه</a>
@@ -216,6 +218,7 @@ export default function RequestDetail({ r, onClose, onChanged: changed, onDelete
 
           {tab === "nurse" && (
             <>
+              <CaseWishes requestId={r.id} stamp={r.updated_at} />
               {who && !waitingFor.length && (
                 <div className="a-person">
                   <div><b>{who.full_name}</b><span className="muted small">{visit ? VISIT_LABEL[visit.status] : o ? OFFER_LABEL[o.status] : ""}{o?.responded_at ? ` · رد ${timeOnly(o.responded_at)}` : ""}</span></div>
