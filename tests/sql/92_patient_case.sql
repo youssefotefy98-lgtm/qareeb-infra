@@ -13,8 +13,6 @@ select pg_temp.book('01033330002', 'quick') as qk \gset
 select id as rid from requests where track_token = :'tk' \gset
 select id as qid from requests where track_token = :'qk' \gset
 
-select t.eq(public_case(:'qk') ->> 'id_wanted', 'true', 'البطاقة مطلوبة في كل الحجوزات');
-update settings set value = '"shifts"' where key = 'id_photo_for';      -- the narrower setting, checked from here on
 set role anon; select t.anon();
 select t.eq(public_case(gen_random_uuid()), null::jsonb, 'لينك غلط: مفيش ملف');
 select t.eq(public_case(:'tk') ->> 'id_wanted', 'true', 'شيفت: البطاقة مطلوبة');
@@ -88,7 +86,10 @@ select t.login(:admin);
 select t.eq((select admin_case(id) ->> 'from_code' from requests where track_token = :'tk2'), (select code::text from requests where id = :'rid'), 'الإدارة: شايفة آخر ملف لنفس المريض ومن أنهي طلب');
 
 -- the setting, closing, deleting
-update settings set value = '"none"' where key = 'id_photo_for'; select t.eq(public_case(:'tk') ->> 'id_wanted', 'false', 'الإعداد: ماتطلبهاش');
+select t.throws('select set_id_photo_mode(false)', 'للمدير', 'زر البطاقة: للمدير بس');
+select t.login(:owner); select set_id_photo_mode(false);
+select t.eq((public_case(:'tk') ->> 'id_wanted') || (id_photo_mode() ->> 'on') || (admin_case(:'rid') ->> 'id_state'), 'falsefalsechecked', 'المدير وقّفها: مابتتطلبش، والصور القديمة موجودة');
+select set_id_photo_mode(true); select t.eq((public_case(:'tk') ->> 'id_wanted') || (public_case(:'qk') ->> 'id_wanted'), 'truefalse', 'المدير شغّلها: الشيفتات الطويلة بس');
 update settings set value = '"all"' where key = 'id_photo_for'; select t.eq(public_case(:'qk') ->> 'id_wanted', 'true', 'الإعداد: كل الحجوزات');
 delete from requests where track_token = :'tk2';
 delete from visits where id = :'vid'; update requests set status = 'cancelled' where id = :'rid'; delete from offers where request_id = :'rid';

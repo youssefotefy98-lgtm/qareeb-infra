@@ -5,7 +5,8 @@
 --    and what the family would like in the provider.
 -- 2. The family fills it while booking or from the tracking link, until the request is closed.
 -- 3. The nurse sees the health part once the visit is hers, and only what helps her decide before that. Never the ID.
--- 4. A photo of the customer's ID, for the requests chosen in settings.id_photo_for (all, shifts, none). Youssef chose all.
+-- 4. A photo of the customer's ID, for the requests chosen in settings.id_photo_for (shifts, none, all).
+--    It starts with the 12 and 24-hour shifts, and the owner turns it off or on from the customers page.
 --    Nobody reads it from the browser: management opens it through the server, and every opening is written down.
 -- =========================================================
 
@@ -16,7 +17,7 @@ begin
   execute replace(src, p_from, p_to);
 end $$;
 
-insert into settings (key, value) values ('id_photo_for', '"all"') on conflict (key) do nothing;
+insert into settings (key, value) values ('id_photo_for', '"shifts"') on conflict (key) do nothing;
 
 create table if not exists request_case (
   request_id     uuid primary key references requests(id) on delete cascade,
@@ -60,7 +61,7 @@ on conflict (id) do nothing;
 -- ---------- Helpers, used inside the functions below only ----------
 create or replace function id_wanted(p_request uuid) returns boolean
 language sql stable security definer set search_path = public as $$
-  select case coalesce((select value #>> '{}' from settings where key = 'id_photo_for'), 'all')
+  select case coalesce((select value #>> '{}' from settings where key = 'id_photo_for'), 'shifts')
     when 'all' then true when 'none' then false
     else exists (select 1 from requests r join services s on s.id = r.service_id where r.id = p_request and s.kind in ('shift_12', 'shift_24')) end
 $$;
@@ -230,6 +231,24 @@ begin
 end $$;
 revoke all on function admin_case(uuid), admin_customer_id(uuid, text) from public, anon;
 grant execute on function admin_case(uuid), admin_customer_id(uuid, text) to authenticated;
+
+-- the owner's switch: long shifts, or nobody. Turning it off keeps the photos already sent.
+create or replace function id_photo_mode() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not is_staff() then raise exception 'Only management'; end if;
+  return jsonb_build_object('on', coalesce((select value #>> '{}' from settings where key = 'id_photo_for'), 'shifts') <> 'none', 'is_owner', is_owner());
+end $$;
+create or replace function set_id_photo_mode(p_on boolean) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not is_owner() then raise exception 'تشغيل طلب صورة البطاقة وإيقافه للمدير بس'; end if;
+  if p_on is null then raise exception 'اختيار مش صحيح'; end if;
+  insert into settings (key, value) values ('id_photo_for', to_jsonb(case when p_on then 'shifts' else 'none' end))
+    on conflict (key) do update set value = excluded.value;
+end $$;
+revoke all on function id_photo_mode(), set_id_photo_mode(boolean) from public, anon;
+grant execute on function id_photo_mode(), set_id_photo_mode(boolean) to authenticated;
 
 -- deleting a request for good takes its files too
 select pg_temp.patch('delete_request(uuid,boolean)', $a$    'payment-receipts', coalesce($a$,
