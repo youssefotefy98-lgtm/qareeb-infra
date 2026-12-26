@@ -1,5 +1,6 @@
 "use client";
 
+import IdPhotoSwitch from "./IdPhotoSwitch";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -57,6 +58,7 @@ export default function CustomersBoard() {
       <div className="a-toolbar"><div className="a-pills">
         {FILTERS.map((f) => <button key={f.key} aria-pressed={filter === f.key} onClick={() => { setFilter(f.key); setLimit(PAGE); }}>{f.label}</button>)}
       </div>{rows && <span className="muted small">{total} عميل</span>}</div>
+      <IdPhotoSwitch />
       {error && <div className="alert alert-danger" style={{ marginBottom: 12 }}>{error}</div>}
       {!rows && !error && <div className="card empty">بيحمّل...</div>}
       {rows && (

@@ -603,3 +603,18 @@ button { -webkit-tap-highlight-color: transparent; }
 .pulse [aria-pressed=true] { background: var(--brand); border-color: var(--brand); color: #fff; }
 @media (max-width: 420px) { .pulse { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 .hs-link { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 8px; background: var(--surface); font-size: 12.5px; overflow-wrap: anywhere; }
+
+/* The patient's file */
+.case-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.case-chips button { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface-raised); color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; }
+.case-chips button[aria-pressed="true"] { background: var(--brand-tint); border-color: var(--brand); color: var(--brand-deep); font-weight: 700; }
+.case-chips button:focus-visible, .case-file:focus-within { outline: 2px solid var(--brand); outline-offset: 1px; }
+.case-file { position: relative; cursor: pointer; }
+.field label.case-file { font-size: 14px; color: var(--ink); }
+.case-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
+.case-file[aria-disabled="true"] { opacity: .55; }
+.case-part { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--border); padding-top: 12px; }
+.case-nurse { background: var(--surface); border-radius: 12px; padding: 12px; margin-top: 12px; display: grid; gap: 8px; }
+.case-admin { display: grid; gap: 8px; border-top: 1px solid var(--border); padding-top: 12px; }
+.case-id { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; display: grid; gap: 8px; }
+.case-id img { width: 100%; max-height: 340px; object-fit: contain; border-radius: 8px; background: var(--surface); }

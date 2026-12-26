@@ -9,6 +9,7 @@ import { OutCost, usePolicy } from "@/components/nurse/ShiftRules";
 import EmergencyButton from "@/components/nurse/EmergencyButton";
 import CashCollect from "@/components/nurse/CashCollect";
 import PatientHistory from "@/components/nurse/PatientHistory";
+import PatientCase from "@/components/nurse/PatientCase";
 
 export type Visit = {
   visit_id: string; status: string; request_code: number; service: string; service_kind: string;
@@ -124,6 +125,7 @@ export default function VisitCard({ v, female, busy, msg, adminPhone, action, on
       {phase >= 2 && <CashCollect visitId={v.visit_id} left={Number(v.customer_left || 0)} collected={Number(v.cash_collected || 0)} onDone={reload} />}
       {phase >= 1 && <EmergencyButton visitId={v.visit_id} adminPhone={adminPhone} />}
 
+      <PatientCase visitId={v.visit_id} />
       <PatientHistory visitId={v.visit_id} />
 
       <dl className="kv" style={{ marginTop: 14 }}>
