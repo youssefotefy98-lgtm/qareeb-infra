@@ -25,7 +25,10 @@ for (const { url, body } of payloads) {
   const $ = () => ({ first: () => ({ json: cfg }), item: { json: cfg }, all: () => [{ json: cfg }] });
   const $input = { first: () => ({ json: { body } }), all: () => [{ json: { body } }] };
   let out;
-  try { out = new Function('$', '$input', code(wf))($, $input); }
+  try {
+    out = new Function('$', '$input', code(wf))($, $input);
+    if (wf === '02') out = new Function('$', '$input', code('02-guard'))($, { all: () => out });
+  }
   catch (e) { fails.push(`[${wf} ${ev}] crashed: ${e.message}`); continue; }
   seen[wf + ' ' + ev] = (seen[wf + ' ' + ev] || 0) + out.length;
   // a decline while others are still being asked is not management's problem yet

@@ -26,14 +26,11 @@ const base = { instance: cfg.evolutionInstance, event: e.event, code: r.code };
 const sendWa = (to, number, text) => { if (number) out.push({ json: { ...base, channel: 'whatsapp', to, number, text } }); };
 // adminWhatsapp may hold several numbers separated by commas (Yousef, Mohamed)
 const admin = (text) => String(cfg.adminWhatsapp || '').split(',').map((x) => wa(x.trim()) || x.trim()).filter(Boolean).forEach((num) => sendWa('admin', num, text));
-// a number the family typed into the address or a note is hidden from the nurse (links are left alone)
-const PHONE = /((\+|00|٠٠)?[2٢][ .-]?)?[0٠]?[1١][ .-]?[0125٠١٢٥]([ .-]?[0-9٠-٩]){8}(?![0-9٠-٩])|\+?[0-9٠-٩]{8,15}/g;
-const hidePhones = (t) => String(t).split(/(https?:\/\/\S+)/).map((x, i) => i % 2 ? x : x.replace(PHONE, '[رقم مخفي]')).join('');
 // Nurse WhatsApp: always for the 30-min reminder; for other steps only while the switch is on
-const nurseWa = (text, always = false) => { if (cfg.notifyNurses && n && (always || cfg.whatsappOnOfferSent)) sendWa('nurse', wa(n.phone), hidePhones(text)); };
+const nurseWa = (text, always = false) => { if (cfg.notifyNurses && n && (always || cfg.whatsappOnOfferSent)) sendWa('nurse', wa(n.phone), text); };
 const customer = (text) => { if (cfg.notifyCustomers) sendWa('customer', wa(c.phone), text); };
 // App notification to the nurse's phone(s)
-const push = (title, body, url, tag) => { if (n && n.phone) out.push({ json: { ...base, channel: 'push', to: 'nurse', phone: n.phone, title, body: hidePhones(body), url, tag } }); };
+const push = (title, body, url, tag) => { if (n && n.phone) out.push({ json: { ...base, channel: 'push', to: 'nurse', phone: n.phone, title, body, url, tag } }); };
 
 // booked from abroad: the person in Egypt is the one to call on the day
 const cust = (c.name || '-') + (c.phone ? ' (' + c.phone + ')' : '') + (c.local_phone ? '، واللي في مصر: ' + (c.local_name || '-') + ' (' + c.local_phone + ')' : '');
@@ -122,7 +119,6 @@ switch (e.event) {
     if (p.maps_url) lines.push('الخريطة: ' + p.maps_url);
     // the nurse is never told what the client paid or owes
     lines.push('💰 الدفع لرفيق هوم كير مباشرة. ماتطلبش كاش، ولو الأسرة احتاجت تدفعلك كاش سجّله في التطبيق.');
-    lines.push('🔒 التواصل مع الأسرة من خلال الإدارة بس، وممنوع تبادل الأرقام.');
     lines.push('', 'اضغط "اتحركت" في التطبيق أول ما ' + g('تنزلي', 'تنزل') + '.');
     nurseWa(lines.join('\n'));
     customer('أهلاً ' + (c.name || '') + ' 👋\n' + (Number(r.sessions) > 1 ? 'تم تأكيد ' + (r.package || r.service || '') + '، وأول جلسة يوم ' + (r.scheduled_at || '') + '.\n' : 'تم تأكيد زيارة ' + (r.service || '') + ' يوم ' + (r.scheduled_at || '') + '.\n') + g('الممرضة', 'الممرض') + ': ' + nurseName + '\nهنبلغك لما ' + g('تكون', 'يكون') + ' في الطريق.' + (track ? '\nتابع من هنا: ' + track : '') + '\n— رفيق هوم كير');

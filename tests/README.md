@@ -36,7 +36,7 @@ that touches `supabase/` or `tests/` (`.github/workflows/tests.yml`).
 | 93_no_outside_contact | a phone number typed into the address, the diagnosis or a note is hidden from the nurse |
 | n8n/messages.test.mjs | no empty texts, no "undefined/null", valid WhatsApp numbers, no leaked address or phone |
 
-`tests/n8n/wf01.js`, `wf02.js`, `wf05.js`, `wf11.js` are copies of the code nodes in n8n. After changing a message in n8n,
+`tests/n8n/wf01.js`, `wf02.js`, `wf02-guard.js` (the step "Hide Family Numbers" after "Build Messages"), `wf05.js`, `wf11.js` are copies of the code nodes in n8n. After changing a message in n8n,
 copy the node's code here (or the other way round) so the test checks what is live.
 Never run `run.sh` against the production database: it drops and recreates the database it is given (`qareeb_test`).
 
