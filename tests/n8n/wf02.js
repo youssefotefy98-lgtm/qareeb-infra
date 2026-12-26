@@ -48,7 +48,7 @@ const payLines = () => {
   return L;
 };
 // how to pay: by card from the tracking link, or a transfer and its photo
-const howToPay = () => pay.card ? ['ادفع بالفيزا من هنا: ' + track]
+const howToPay = () => pay.card ? ['ادفع بالفيزا من هنا: ' + track, 'مش معاك كارت؟ ردّ علينا هنا ونرتّب الدفع كاش.']
   : [...payLines(), 'وبعدها ابعت صورة التحويل هنا' + (track ? '، أو ارفعها من هنا: ' + track : '.')];
 const ج = (x) => Number(x || 0).toLocaleString('en-US') + ' ج';
 
@@ -118,7 +118,7 @@ switch (e.event) {
     lines.push('العنوان: ' + (p.address || '-'));
     if (p.maps_url) lines.push('الخريطة: ' + p.maps_url);
     // the nurse is never told what the client paid or owes
-    lines.push(pay.card ? '💳 الدفع كله لقريب، ماتستلمش فلوس من الأسرة.' : '💰 الدفع لقريب مباشرة. لو الأسرة أصرّت تدفعلك كاش سجّله في التطبيق.');
+    lines.push('💰 الدفع لقريب مباشرة. ماتطلبش كاش، ولو الأسرة احتاجت تدفعلك كاش سجّله في التطبيق.');
     lines.push('', 'اضغط "اتحركت" في التطبيق أول ما ' + g('تنزلي', 'تنزل') + '.');
     nurseWa(lines.join('\n'));
     customer('أهلاً ' + (c.name || '') + ' 👋\n' + (Number(r.sessions) > 1 ? 'تم تأكيد ' + (r.package || r.service || '') + '، وأول جلسة يوم ' + (r.scheduled_at || '') + '.\n' : 'تم تأكيد زيارة ' + (r.service || '') + ' يوم ' + (r.scheduled_at || '') + '.\n') + g('الممرضة', 'الممرض') + ': ' + nurseName + '\nهنبلغك لما ' + g('تكون', 'يكون') + ' في الطريق.' + (track ? '\nتابع من هنا: ' + track : '') + '\n— قريب');
@@ -230,7 +230,7 @@ switch (e.event) {
   case 'payment_confirmed': {
     const before = ['new', 'offered', 'nurse_accepted'].includes(r.status);
     let t = '✅ استلمنا ' + ج(e.note) + ' لطلب #' + r.code + '.';
-    if (Number(r.left) > 0) t += (before ? ' حجزك اتأكد، وهنبلغك بالممرض أول ما يتحدد.' : '') + '\nالباقي ' + ج(r.left) + (r.status === 'completed' ? '.' : Number(r.sessions) > 1 ? ' بيتدفع أسبوع بأسبوع.' : pay.card ? '.' : ' بعد الزيارة.');
+    if (Number(r.left) > 0) t += (before ? ' حجزك اتأكد، وهنبلغك بالممرض أول ما يتحدد.' : '') + '\nالباقي ' + ج(r.left) + (r.status === 'completed' ? '.' : Number(r.sessions) > 1 ? ' بيتدفع أسبوع بأسبوع.' : ' بعد الزيارة.');
     else t += ' الحساب كده متدفع بالكامل' + (before ? '، وهنبلغك بالممرض أول ما يتحدد.' : '.');
     customer(t + '\n— قريب');
     if (r.status === 'nurse_accepted') admin('💳 الفلوس وصلت على ' + head + '\n' + nurseName + ' مستني، أكّد ' + g('عليها تتحرك', 'عليه يتحرك') + ' من لوحة الإدارة.');

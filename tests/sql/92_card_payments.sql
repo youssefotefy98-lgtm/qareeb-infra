@@ -1,4 +1,4 @@
--- Card payments: off = as before; on = paid in full before the nurse is confirmed. And what the nurse can see of the client's money.
+-- Card payments: off = as before; on = the same amounts paid by card, cash still possible. And what the nurse can see of the client's money.
 \set admin '00000000-0000-0000-0000-00000000000d'
 \set mona '00000000-0000-0000-0000-0000000000b1'
 create function t.book(p_phone text, p_service int, p_day int) returns uuid language sql as $$
@@ -34,7 +34,8 @@ update settings set value = 'true' where key = 'card_on';
 select t.anon();
 select t.book('01055550002', 3, 21) as tok \gset
 select id as rid from requests where track_token = :'tok' \gset
-select t.eq((select deposit_due = total from requests where id = :'rid'), true, 'الفيزا شغالة: الزيارة السريعة بتتدفع كاملة قبلها');
+select t.eq((select deposit_due from requests where id = :'rid'), 100.00, 'الفيزا شغالة: 100 قبل الزيارة السريعة والباقي بعدها');
+select t.eq(deposit_for(8::smallint, 900, 1::smallint, 1::smallint, 900), 900::numeric, 'الشيفت كامل مقدماً');
 select t.eq(deposit_for(3::smallint, 3000, 10::smallint, 1::smallint, 300), 2100::numeric, 'الباقة لسه أسبوع بأسبوع');
 select t.throws(format('select start_card_payment(%L)', :'tok'), 'بنراجع', 'مفيش دفع قبل السعر النهائي');
 select t.login(:'admin');
@@ -45,9 +46,10 @@ select t.ok(public_track(:'tok')->'payment'->>'instapay' is null, 'بيانات 
 select t.throws(format('select submit_payment(%L, 100, %L, %L)', :'tok', 'instapay', 'x1'), 'فيزا', 'مفيش تحويلات والفيزا شغالة');
 select t.throws(format('select start_card_payment(%L, 9999)', :'tok'), 'لحد', 'مبلغ أكبر من الحساب مرفوض');
 select t.throws(format('select start_card_payment(%L, 0)', :'tok'), 'لحد', 'صفر مرفوض');
-select start_card_payment(:'tok') as o \gset
+select t.eq((start_card_payment(:'tok')->>'amount')::numeric, 100::numeric, 'المطلوب الأول دفعة التأكيد');
+select start_card_payment(:'tok', 450) as o \gset
 select (:'o'::jsonb->>'id') as op \gset
-select t.eq((:'o'::jsonb->>'amount')::numeric, 450::numeric, 'المطلوب = الحساب كله');
+select t.eq((:'o'::jsonb->>'amount')::numeric, 450::numeric, 'يقدر يدفع الحساب كله لو حب');
 select t.eq((select count(*)::int from jsonb_object_keys(:'o'::jsonb)), 3, 'اللي بيخرج لشركة الدفع رقم ومبلغ بس');
 select t.eq(finish_card_payment(:'op', false, null, null, 'Declined'), 'failed', 'كارت مرفوض');
 select t.eq((select paid_amount from requests where id = :'rid'), 0.00, 'الكارت المرفوض مابيتحسبش');
@@ -59,7 +61,7 @@ select t.eq((select payment_status from requests where id = :'rid'), 'paid', 'ا
 select t.throws(format('select start_card_payment(%L)', :'tok'), 'بالكامل', 'مفيش دفع تاني بعد الحساب ما خلص');
 select t.eq(finish_card_payment(:'op', true, 'TST2', 450), 'done', 'خصم مكرر من شركة الدفع بيتسجل');
 select t.eq((select paid_amount from requests where id = :'rid'), 900.00, 'الزيادة ظاهرة للإدارة عشان ترجع');
--- nurse takes no cash
+-- the nurse accepts and is confirmed
 select t.login(:'admin');
 select id as oid from offers where request_id = :'rid' and nurse_id = '10000000-0000-0000-0000-000000000001' \gset
 select t.login(:'mona');
@@ -68,8 +70,6 @@ select t.login(:'admin');
 select t.lives(format('select confirm_move(%L)', :'oid'), 'التأكيد بعد الفيزا');
 select id as vid from visits where request_id = :'rid' \gset
 select t.login(:'mona');
-select t.throws(format('select nurse_record_cash(%L, 100)', :'vid'), 'فيزا', 'الممرضة ماتسجلش كاش والفيزا شغالة');
-select t.eq((select cash_allowed from my_visits(true) where visit_id = :'vid'), false, 'تطبيقها عارف إن مفيش كاش');
 select t.throws(format('select start_card_refund(%L, 10)', :'rid'), 'management', 'الممرضة ماترجعش فلوس');
 -- refunds
 select t.login(:'admin');
@@ -103,8 +103,21 @@ select t.book('01055550003', 3, 22) as tok \gset
 select id as rid from requests where track_token = :'tok' \gset
 select t.login(:'admin');
 select set_request_price(:'rid', 450, null);
-select t.lives(format('select finish_card_payment((start_card_payment(%L)->>%L)::uuid, true, %L, 450)', :'tok', 'id', 'TST3'), 'دفعة تانية');
+select t.lives(format('select finish_card_payment((start_card_payment(%L, 450)->>%L)::uuid, true, %L, 450)', :'tok', 'id', 'TST3'), 'دفعة تانية');
 select t.throws(format('select finish_card_payment((start_card_payment(%L, 1)->>%L)::uuid, true, %L, 1)', :'tok2', 'id', 'TST3'), 'card_ops_ref', 'رقم عملية طلب تاني مابيتقبلش');
+-- part by card, the rest in cash to the nurse
+select id as rid2 from requests where track_token = :'tok2' \gset
+select t.lives(format('select finish_card_payment((start_card_payment(%L)->>%L)::uuid, true, %L, 100)', :'tok2', 'id', 'TST4'), 'دفعة التأكيد بالفيزا');
+select id as oid2 from offers where request_id = :'rid2' and nurse_id = '10000000-0000-0000-0000-000000000001' \gset
+select t.login(:'mona');
+select respond_offer(:'oid2', true);
+select t.login(:'admin');
+select t.lives(format('select confirm_move(%L)', :'oid2'), 'التأكيد بعد دفعة التأكيد بس');
+update visits set status = 'started' where request_id = :'rid2';
+select t.eq((start_card_payment(:'tok2')->>'amount')::numeric, 350::numeric, 'بعدها المطلوب بالفيزا هو الباقي');
+select t.login(:'mona');
+select t.lives(format('select nurse_record_cash((select id from visits where request_id = %L), 350)', :'rid2'), 'والكاش متاح للي محتاجه والفيزا شغالة');
+select t.eq((select payment_status from requests where id = :'rid2'), 'paid', 'فيزا + كاش = متدفع');
 select t.anon();
 select t.lives(format('select public_cancel(%L, null)', :'tok'), 'العميل يلغي بعد ما دفع بالفيزا');
 select t.eq((select refund_due from requests where id = :'rid'), 450.00, 'قبل ما الممرض يتحرك: كل المدفوع يرجع');
