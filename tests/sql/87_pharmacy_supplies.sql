@@ -16,7 +16,8 @@ select id as gauze from supply_items where name_ar = 'شاش معقم' \gset
 select id as glove from supply_items where name_ar = 'جوانتي كشف' \gset
 select id as diaper from supply_items where name_ar = 'حفاضات كبار' \gset
 insert into pharmacy_prices (pharmacy_id, item_id, price) select p.id, i.id, 25 from partners p, supply_items i where p.code in ('NOORX', 'SHIFAX', 'FARX', 'OFFX') and i.id in (:gauze, :glove);
-update pharmacy_prices set price = 105 where item_id = :glove;
+update partners set supplies_active = false where code in ('NOORX', 'SHIFAX', 'FARX');      -- opened once the trial part is over
+update pharmacy_prices set price = 105 where item_id = :glove and pharmacy_id in (select id from partners where code not like 'TRIAL-%');
 update pharmacy_prices set price = 30 where item_id = :gauze and pharmacy_id = :'ph2';
 
 create function pg_temp.book(p_phone text, p_patient text) returns uuid language plpgsql as $$
@@ -51,7 +52,15 @@ select t.eq((select count(*)::int from supply_list(:'v1')), 0, 'في التجر�
 select pg_temp.book('+201000000001', 'تجربة يوسف') as vt \gset
 select t.login(:'mona'); 
 select t.ok((select count(*) from supply_list(:'vt')) >= 16, 'طلب برقم الإدارة بيظهر في التجربة');
-select t.login(:'owner'); select set_supplies_mode('on');
+update partners set phone = '01000000001' where code like 'TRIAL-%';      -- no accounts yet when the test database is built
+select request_supplies(:'vt', :'list1') as ot \gset
+select t.ok((select p.code like 'TRIAL-%' and o.status = 'waiting_family' and o.total > 0 from supply_orders o join partners p on p.id = o.pharmacy_id where o.id = :'ot'), 'التجربة شغالة بالصيدليات التجريبية من غير أي تجهيز');
+delete from supply_orders where id = :'ot'; delete from net.sent where url like '%supplies';
+select t.login(:'owner');
+select t.throws('select set_supplies_mode(''on'')', 'الصيدليات التجريبية', 'مايشتغلش لعملاء حقيقيين والصيدليات التجريبية مفتوحة');
+update partners set supplies_active = false where code like 'TRIAL-%';
+select set_supplies_mode('on');
+update partners set supplies_active = true where code in ('NOORX', 'SHIFAX', 'FARX');
 
 -- the nurse
 select t.login(:'sara'); set role authenticated;
