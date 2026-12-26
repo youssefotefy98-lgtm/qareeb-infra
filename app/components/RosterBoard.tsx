@@ -1,10 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/LangLink";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText } from "@/lib/format";
 import SessionPanel, { type Session } from "@/components/SessionPanel";
+import { useT } from "@/components/I18n";
+import { localeOf, pageLang } from "@/lib/i18n";
 
 type Row = Session & {
   requests: {
@@ -21,10 +23,11 @@ const SELECT = `id, status, starts_at, ends_at, session_no, nurse_id, open_since
 
 const COLORS = ["#0E7C66", "#2F6FDE", "#B4531B", "#7A3FC2", "#B8255F", "#2A8A3E", "#8A6A00", "#0F6E8C", "#9C3D2E", "#5B5FC7"];
 const cairoDay = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
-const monthLabel = (y: number, m: number) => new Date(Date.UTC(y, m, 15)).toLocaleDateString("ar-EG", { month: "long", year: "numeric" });
+const monthLabel = (y: number, m: number) => new Date(Date.UTC(y, m, 15)).toLocaleDateString(localeOf(pageLang()), { month: "long", year: "numeric" });
 
 /** Monthly roster: every ongoing case by day, who covers it, gaps and open shifts */
 export default function RosterBoard() {
+  const { t } = useT();
   const supabase = supabaseBrowser();
   const now = new Date();
   const [ym, setYm] = useState({ y: now.getFullYear(), m: now.getMonth() });
@@ -79,42 +82,42 @@ export default function RosterBoard() {
   }, [cases.length, ym]);
 
   async function renew(reqId: string, code: number) {
-    if (!confirm(`تعمل باقة جديدة لنفس الحالة (طلب #${code}) تبدأ بعد آخر جلسة، وتتبعت لنفس الممرض؟`)) return;
+    if (!confirm(t("تعمل باقة جديدة لنفس الحالة (طلب #{code}) تبدأ بعد آخر جلسة، وتتبعت لنفس الممرض؟", { code }))) return;
     const { data, error } = await supabase.rpc("renew_package", { p_request: reqId });
-    setMsg(error ? { kind: "danger", text: errorText(error) } : { kind: "success", text: "اتعمل طلب التجديد واتبعت لنفس الممرض. لما يقول متاح والعميل يدفع، أكّد من صفحة الطلبات." });
+    setMsg(error ? { kind: "danger", text: errorText(error) } : { kind: "success", text: t("اتعمل طلب التجديد واتبعت لنفس الممرض. لما يقول متاح والعميل يدفع، أكّد من صفحة الطلبات.") });
     if (!error && data) load();
   }
 
   return (
     <>
       <div className="page-head">
-        <div><h1>الروستر</h1><div className="muted small">كل حالة وكل يوم في الشهر: مين رايح، وفين الفراغات. دوس على أي خانة تغيّر الممرض أو تعرضها على الممرضين.</div></div>
+        <div><h1>{t("الروستر")}</h1><div className="muted small">{t("كل حالة وكل يوم في الشهر: مين رايح، وفين الفراغات. دوس على أي خانة تغيّر الممرض أو تعرضها على الممرضين.")}</div></div>
         <div className="row" style={{ flexWrap: "nowrap" }}>
-          <button className="btn btn-sm" onClick={() => setYm(({ y, m }) => (m === 0 ? { y: y - 1, m: 11 } : { y, m: m - 1 }))}>‹ اللي فات</button>
+          <button className="btn btn-sm" onClick={() => setYm(({ y, m }) => (m === 0 ? { y: y - 1, m: 11 } : { y, m: m - 1 }))}>{t("‹ اللي فات")}</button>
           <b style={{ minWidth: 120, textAlign: "center" }}>{monthLabel(ym.y, ym.m)}</b>
-          <button className="btn btn-sm" onClick={() => setYm(({ y, m }) => (m === 11 ? { y: y + 1, m: 0 } : { y, m: m + 1 }))}>الجاي ›</button>
+          <button className="btn btn-sm" onClick={() => setYm(({ y, m }) => (m === 11 ? { y: y + 1, m: 0 } : { y, m: m + 1 }))}>{t("الجاي ›")}</button>
         </div>
       </div>
       {msg && <div className={"alert alert-" + msg.kind} style={{ marginBottom: 10 }}>{msg.text}</div>}
       <div className="row" style={{ gap: 8, marginBottom: 10, flexWrap: "wrap" }}>
-        {openCount > 0 && <span className="chip chip-danger">⚠️ {openCount} جلسة من غير ممرض</span>}
-        {claimCount > 0 && <span className="chip chip-warning">🙋 {claimCount} ممرض عايز ياخد شيفت</span>}
-        <label className="row small" style={{ gap: 6 }}><input type="checkbox" checked={onlyPackages} onChange={(e) => setOnlyPackages(e.target.checked)} /> الحالات المستمرة بس (باقات وشيفتات)</label>
+        {openCount > 0 && <span className="chip chip-danger">{t("⚠️ {openCount} جلسة من غير ممرض", { openCount })}</span>}
+        {claimCount > 0 && <span className="chip chip-warning">{t("🙋 {claimCount} ممرض عايز ياخد شيفت", { claimCount })}</span>}
+        <label className="row small" style={{ gap: 6 }}><input type="checkbox" checked={onlyPackages} onChange={(e) => setOnlyPackages(e.target.checked)} />{" "}{t("الحالات المستمرة بس (باقات وشيفتات)")}</label>
       </div>
       {load_.length > 0 && (
         <div className="row" style={{ gap: 10, flexWrap: "wrap", marginBottom: 10 }}>
-          {load_.map(([id, x]) => <span key={id} className="small"><span className="rs-dot" style={{ background: nurseColor[id] }} /> {x.name} · {x.n} جلسة</span>)}
+          {load_.map(([id, x]) => <span key={id} className="small"><span className="rs-dot" style={{ background: nurseColor[id] }} />{" "}{t("{name} · {n} جلسة", { name: x.name, n: x.n })}</span>)}
         </div>
       )}
       <div className="card rs-wrap">
-        {cases.length === 0 ? <div className="card-pad muted">مفيش حالات في الشهر ده.</div> : (
+        {cases.length === 0 ? <div className="card-pad muted">{t("مفيش حالات في الشهر ده.")}</div> : (
           <table className="rs">
             <thead>
               <tr>
-                <th className="rs-case">الحالة</th>
+                <th className="rs-case">{t("الحالة")}</th>
                 {Array.from({ length: days }, (_, i) => {
                   const d = `${ym.y}-${pad(ym.m + 1)}-${pad(i + 1)}`;
-                  const wd = new Date(Date.UTC(ym.y, ym.m, i + 1)).toLocaleDateString("ar-EG", { weekday: "narrow", timeZone: "UTC" });
+                  const wd = new Date(Date.UTC(ym.y, ym.m, i + 1)).toLocaleDateString(localeOf(pageLang()), { weekday: "narrow", timeZone: "UTC" });
                   return <th key={d} className={d === today ? "rs-today" : ""}><div>{i + 1}</div><div className="rs-wd">{wd}</div></th>;
                 })}
               </tr>
@@ -124,9 +127,9 @@ export default function RosterBoard() {
                 <tr key={req.id}>
                   <th className="rs-case">
                     <Link href={`/admin/requests`} className="rs-name">{req.patients?.full_name}</Link>
-                    <div className="small muted">#{req.code} · {req.packages?.name_ar || req.services?.name_ar}</div>
-                    <div className="small muted">{req.customers?.full_name} · {req.patients?.district || ""}</div>
-                    {req.package_id && req.status !== "cancelled" && <button className="btn btn-sm btn-ghost" style={{ padding: "2px 8px", minHeight: 26 }} onClick={() => renew(req.id, req.code)}>↻ جدّد</button>}
+                    <div className="small muted">#{req.code} · {t(req.packages?.name_ar) || t(req.services?.name_ar)}</div>
+                    <div className="small muted">{req.customers?.full_name} · {t(req.patients?.district) || ""}</div>
+                    {req.package_id && req.status !== "cancelled" && <button className="btn btn-sm btn-ghost" style={{ padding: "2px 8px", minHeight: 26 }} onClick={() => renew(req.id, req.code)}>{t("↻ جدّد")}</button>}
                   </th>
                   {Array.from({ length: days }, (_, i) => {
                     const d = `${ym.y}-${pad(ym.m + 1)}-${pad(i + 1)}`;
@@ -138,10 +141,10 @@ export default function RosterBoard() {
                           const gap = !v.nurse_id && ["scheduled", "confirmed"].includes(v.status);
                           return (
                             <button key={v.id} type="button" onClick={() => setOpen(v)}
-                              title={`${v.nurses?.full_name || (v.open_since ? "معروضة على الممرضين" : "مفيش ممرض")} · ${new Date(v.starts_at).toLocaleTimeString("ar-EG", { timeZone: "Africa/Cairo", hour: "numeric", minute: "2-digit" })}`}
+                              title={`${v.nurses?.full_name || (v.open_since ? t("معروضة على الممرضين") : t("مفيش ممرض"))} · ${new Date(v.starts_at).toLocaleTimeString(localeOf(pageLang()), { timeZone: "Africa/Cairo", hour: "numeric", minute: "2-digit" })}`}
                               className={"rs-cell" + (gap ? (v.open_since ? " open" : " gap") : "") + (v.status === "completed" ? " done" : "")}
                               style={v.nurse_id ? { background: nurseColor[v.nurse_id] } : undefined}>
-                              {v.nurse_id ? (v.nurses?.full_name || "?").slice(0, 2) : v.open_since ? "؟" : "!"}
+                              {v.nurse_id ? (v.nurses?.full_name || "?").slice(0, 2) : v.open_since ? t("؟") : "!"}
                               {v.status === "completed" && <span className="rs-tick">✓</span>}
                               {claims > 0 && <span className="rs-badge">{claims}</span>}
                             </button>
@@ -156,7 +159,7 @@ export default function RosterBoard() {
           </table>
         )}
       </div>
-      <div className="small muted" style={{ marginTop: 8 }}>الألوان = الممرضين · <b>؟</b> معروضة على الممرضين · <b>!</b> من غير ممرض · ✓ خلصت</div>
+      <div className="small muted" style={{ marginTop: 8 }}>{t("الألوان = الممرضين ·")}{" "}<b>{t("؟")}</b>{" "}{t("معروضة على الممرضين ·")}{" "}<b>!</b>{" "}{t("من غير ممرض · ✓ خلصت")}</div>
       {open && <SessionPanel s={open} title={`${open.requests.patients?.full_name} · #${open.requests.code}`} sessions={Number(open.requests.sessions)}
         onClose={() => setOpen(null)} onDone={() => { load(); }} />}
     </>

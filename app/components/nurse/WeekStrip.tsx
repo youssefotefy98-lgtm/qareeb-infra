@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/LangLink";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { type Avail, WEEKDAYS, addDays, cairoToday, isOff, weekCol } from "@/lib/availability";
+import { useT } from "@/components/I18n";
 
 // "إتاحتك الأسبوع ده" on the nurse home: 7 days at a glance, tap to edit.
 export default function WeekStrip() {
+  const { t, all } = useT();
   const supabase = supabaseBrowser();
   const [map, setMap] = useState<Record<string, Avail> | null>(null);
   const today = cairoToday();
@@ -22,15 +24,15 @@ export default function WeekStrip() {
   return (
     <Link href="/nurse/availability" className="m-card week-strip" style={{ color: "inherit" }}>
       <div className="row-between">
-        <b>إتاحتك الأسبوع ده</b>
-        <span className="small" style={{ color: count ? "var(--brand-deep)" : "var(--danger)" }}>{count ? `${count} أيام · عدّل ←` : "مسجّلتش، سجّل دلوقتي ←"}</span>
+        <b>{t("إتاحتك الأسبوع ده")}</b>
+        <span className="small" style={{ color: count ? "var(--brand-deep)" : "var(--danger)" }}>{count ? t("{count} أيام · عدّل ←", { count }) : t("مسجّلتش، سجّل دلوقتي ←")}</span>
       </div>
       <div className="ws-days">
         {days.map((d) => {
           const a = map[d];
           return (
             <div key={d} className={"ws-day" + (!isOff(a) ? " on" : "")}>
-              <span>{d === today ? "النهارده" : WEEKDAYS[weekCol(d)]}</span>
+              <span>{d === today ? t("النهارده") : all(WEEKDAYS)[weekCol(d)]}</span>
               <b>{Number(d.slice(8))}</b>
               <div className="marks">
                 {a?.quick && <i className="mk q">⚡</i>}

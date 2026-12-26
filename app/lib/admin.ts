@@ -1,5 +1,6 @@
 /** Shared wording and helpers for the management screens */
 import { dateTime, money, timeOnly, waLink } from "@/lib/format";
+import { inArabic, localeOf, pageLang, tr } from "@/lib/i18n";
 
 export type QueueItem = {
   kind: string; level: 1 | 2 | 3; request_id: string | null; code: number | null; title: string | null;
@@ -19,7 +20,7 @@ export const STAGES: { key: StageKey; label: string; hint: string }[] = [
   { key: "active", label: "شغال دلوقتي", hint: "في الطريق أو عند المريض" },
 ];
 
-const chatText = (i: QueueItem) => [i.phone || "ماسابش رقمه", i.detail && `"${i.detail}"`].filter(Boolean).join(" · ");
+const chatText = (i: QueueItem) => [i.phone || tr("ماسابش رقمه"), i.detail && `"${i.detail}"`].filter(Boolean).join(" · ");
 
 /** What each to-do means, and the word on its button */
 export const QUEUE_KIND: Record<string, { label: string; action: string; detail?: (i: QueueItem) => string }> = {
@@ -37,7 +38,7 @@ export const QUEUE_KIND: Record<string, { label: string; action: string; detail?
   confirm: { label: "أكّد على الممرض يتحرك", action: "أكّد" },
   price: { label: "محتاج سعر نهائي", action: "حدد السعر" },
   pick_nurse: { label: "محتاج ممرض", action: "اختار ممرض" },
-  no_reply: { label: "الممرضين ماردوش", action: "تابع", detail: (i) => (Number(i.detail) === 1 ? "اتبعت لممرض واحد" : `اتبعت لـ ${i.detail} ممرضين`) },
+  no_reply: { label: "الممرضين ماردوش", action: "تابع", detail: (i) => (Number(i.detail) === 1 ? tr("اتبعت لممرض واحد") : tr("اتبعت لـ {n} ممرضين", { n: i.detail })) },
   deposit: { label: "العميل لسه مادفعش العربون", action: "فكّره", detail: (i) => money(i.detail) },
   refund: { label: "فلوس لازم ترجع للعميل", action: "سجّل الاسترداد", detail: (i) => money(i.detail) },
   balance: { label: "باقي فلوس بعد الزيارة", action: "حصّل", detail: (i) => money(i.detail) },
@@ -49,7 +50,7 @@ export const QUEUE_KIND: Record<string, { label: string; action: string; detail?
   supply_silent: { label: "الصيدلية ماردتش", action: "تابع" },
   supply_late: { label: "المستلزمات اتأخرت", action: "تابع" },
   complaint: { label: "شكوى مفتوحة", action: "افتح الطلب" },
-  license: { label: "ترخيص ممرض منتهي أو قرب ينتهي", action: "افتح ورقه", detail: (i) => `بينتهي ${i.detail}` },
+  license: { label: "ترخيص ممرض منتهي أو قرب ينتهي", action: "افتح ورقه", detail: (i) => tr("بينتهي {date}", { date: i.detail }) },
   docs: { label: "ورق ممرض مستني مراجعة", action: "راجع الورق" },
   interview: { label: "إنترفيو النهارده", action: "التفاصيل" },
   interview_result: { label: "سجّل نتيجة الإنترفيو", action: "سجّلها" },
@@ -58,7 +59,7 @@ export const QUEUE_KIND: Record<string, { label: string; action: string; detail?
 export const fromChat = (i: QueueItem) => i.kind.startsWith("bot_");
 
 export function queueHref(i: QueueItem) {
-  if (fromChat(i)) return waLink(i.phone, "أهلاً بيك 👋 معاك فريق قريب، وصلنا إنك محتاج تكلمنا. نقدر نساعدك في إيه؟") || "";
+  if (fromChat(i)) return waLink(i.phone, inArabic("أهلاً بيك 👋 معاك فريق {brand}، وصلنا إنك محتاج تكلمنا. نقدر نساعدك في إيه؟")) || "";
   if (i.request_id) return `/admin/requests?r=${i.request_id}`;
   if (i.kind.startsWith("supply_")) return "/admin/supplies";
   if (i.kind === "docs" || i.kind === "license") return `/admin/nurses?docs=${i.ref}`;
@@ -86,35 +87,40 @@ export const EVENT_LABEL: Record<string, string> = {
   reading_alert: "قراءة برّه الحدود", reading_alert_closed: "الإدارة تابعت القراءة", nurse_out: "الممرض اعتذر، والأسرة اتبلغت",
 };
 
-/** "من 14 دقيقة", "بعد ساعتين", "من 3 أيام" */
+/** "من 14 دقيقة", "بعد ساعتين", "من 3 أيام"; "14 minutes ago", "in 2 hours" */
 export function ago(v: string | null | undefined) {
   if (!v) return "";
   const mins = Math.round((Date.now() - new Date(v).getTime()) / 60000);
   const m = Math.abs(mins);
-  if (m < 1) return "دلوقتي";
+  if (m < 1) return tr("دلوقتي");
   const days = Math.floor(m / 1440);
-  const text = m < 60 ? minutes(m) : m < 1440 ? hours(Math.round(m / 60)) : days === 1 ? "يوم" : days === 2 ? "يومين" : days <= 10 ? `${days} أيام` : `${days} يوم`;
+  if (pageLang() === "en") {
+    const [n, unit] = m < 60 ? [m, "minute"] : m < 1440 ? [Math.round(m / 60), "hour"] : [days, "day"];
+    const text = `${n} ${unit}${n === 1 ? "" : "s"}`;
+    return mins >= 0 ? `${text} ago` : `in ${text}`;
+  }
+  const text = m < 60 ? minutes(m) : m < 1440 ? hours(Math.round(m / 60)) : days === 1 ? "يوم" : days === 2 ? "يومين" : days <= 10 ? `${days} أيام` : `${days} يوم`;   // Arabic only
   return (mins >= 0 ? "من " : "بعد ") + text;
 }
-const minutes = (m: number) => (m === 1 ? "دقيقة" : m === 2 ? "دقيقتين" : m <= 10 ? `${m} دقايق` : `${m} دقيقة`);
-const hours = (h: number) => (h === 1 ? "ساعة" : h === 2 ? "ساعتين" : h <= 10 ? `${h} ساعات` : `${h} ساعة`);
+const minutes = (m: number) => (m === 1 ? "دقيقة" : m === 2 ? "دقيقتين" : m <= 10 ? `${m} دقايق` : `${m} دقيقة`);   // Arabic only
+const hours = (h: number) => (h === 1 ? "ساعة" : h === 2 ? "ساعتين" : h <= 10 ? `${h} ساعات` : `${h} ساعة`);   // Arabic only
 
 const cairoDay = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
 /** "النهارده 5:00 م", "بكرة 9:00 ص", otherwise the date */
 export function whenText(v: string | null | undefined) {
   if (!v) return "—";
   const day = cairoDay(new Date(v));
-  if (day === cairoDay(new Date())) return `النهارده ${timeOnly(v)}`;
-  if (day === cairoDay(new Date(Date.now() + 86400000))) return `بكرة ${timeOnly(v)}`;
-  if (day === cairoDay(new Date(Date.now() - 86400000))) return `امبارح ${timeOnly(v)}`;
+  if (day === cairoDay(new Date())) return `${tr("النهارده")} ${timeOnly(v)}`;
+  if (day === cairoDay(new Date(Date.now() + 86400000))) return `${tr("بكرة")} ${timeOnly(v)}`;
+  if (day === cairoDay(new Date(Date.now() - 86400000))) return `${tr("امبارح")} ${timeOnly(v)}`;
   return dateTime(v);
 }
 /** For small cards: "السبت 3:51 م" inside the coming week, "26 ديسمبر" further away */
 export function whenShort(v: string) {
   const near = Math.abs(new Date(v).getTime() - Date.now()) < 6 * 86400000;
   const w = whenText(v);
-  if (/^(النهارده|بكرة|امبارح)/.test(w)) return w;
+  if (["النهارده", "بكرة", "امبارح"].some((d) => w.startsWith(tr(d)))) return w;
   const opt = near ? { weekday: "long" as const } : { day: "numeric" as const, month: "long" as const };
-  return `${new Date(v).toLocaleDateString("ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", ...opt })} ${timeOnly(v)}`;
+  return `${new Date(v).toLocaleDateString(localeOf(pageLang()), { timeZone: "Africa/Cairo", ...opt })} ${timeOnly(v)}`;
 }
 export const todayCairo = (offsetDays = 0) => cairoDay(new Date(Date.now() + offsetDays * 86400000));

@@ -5,12 +5,15 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { money } from "@/lib/format";
 import { dayText } from "@/lib/journey";
 import type { Summary } from "@/components/nurse/NurseHome";
+import { useT } from "@/components/I18n";
+import { localeOf, pageLang } from "@/lib/i18n";
 
 type Row = { visit_id: string; starts_at: string; service: string; request_code: number; amount: number; cash: number };
-const date = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", day: "numeric", month: "long" });
+const date = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString(localeOf(pageLang()), { timeZone: "Africa/Cairo", day: "numeric", month: "long" });
 
 /** This cycle's money, visit by visit, so the total is never a surprise */
 export default function Earnings({ s }: { s: Summary | null }) {
+  const { t: say } = useT();
   const supabase = supabaseBrowser();
   const [rows, setRows] = useState<Row[]>([]);
   useEffect(() => { supabase.rpc("my_earnings").then(({ data }: { data: Row[] | null }) => setRows(data || [])); }, [supabase]);
@@ -18,16 +21,16 @@ export default function Earnings({ s }: { s: Summary | null }) {
   const cash = Math.max(0, rows.reduce((t, r) => t + Number(r.cash), 0));
   return (
     <div className="m-card">
-      <div className="small muted">{cash > gross ? "كاش معاك زيادة عن مستحقك" : "هتقبض عن الدورة دي"}</div>
+      <div className="small muted">{cash > gross ? say("كاش معاك زيادة عن مستحقك") : say("هتقبض عن الدورة دي")}</div>
       <div className="big">{money(Math.abs(gross - cash))}</div>
-      {s && <div className="small muted">الدورة من {date(s.cycle_start)} لحد {date(s.cycle_end)}، والقبض بعد ما تخلص</div>}
-      {cash > 0 && <div className="small" style={{ marginTop: 6 }}>مستحقك {money(gross)}، منهم {money(cash)} كاش استلمته من العملاء</div>}
-      {rows.length === 0 ? <div className="small" style={{ marginTop: 10 }}>لسه مفيش زيارات خلصت في الدورة دي.</div> : (
+      {s && <div className="small muted">{say("الدورة من {cycle_start} لحد {cycle_end}، والقبض بعد ما تخلص", { cycle_start: date(s.cycle_start), cycle_end: date(s.cycle_end) })}</div>}
+      {cash > 0 && <div className="small" style={{ marginTop: 6 }}>{say("مستحقك {gross}، منهم {cash} كاش استلمته من العملاء", { gross: money(gross), cash: money(cash) })}</div>}
+      {rows.length === 0 ? <div className="small" style={{ marginTop: 10 }}>{say("لسه مفيش زيارات خلصت في الدورة دي.")}</div> : (
         <details className="j-more" style={{ marginTop: 10 }}>
-          <summary>تفاصيل الزيارات ({rows.length})</summary>
+          <summary>{say("تفاصيل الزيارات ({length})", { length: rows.length })}</summary>
           {rows.map((r) => (
             <div key={r.visit_id} className="item row-between">
-              <div><b>{r.service}</b><div className="small muted">{dayText(r.starts_at)} · طلب #{r.request_code}{Number(r.cash) > 0 ? ` · كاش معاك ${money(r.cash)}` : ""}</div></div>
+              <div><b>{say(r.service)}</b><div className="small muted">{say("{starts_at} · طلب #{request_code}{x}", { starts_at: dayText(r.starts_at), request_code: r.request_code, x: Number(r.cash) > 0 ? say(" · كاش معاك {cash}", { cash: money(r.cash) }) : "" })}</div></div>
               <b>{money(r.amount)}</b>
             </div>
           ))}

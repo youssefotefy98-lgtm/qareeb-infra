@@ -1,6 +1,7 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/LangLink";
 import { usePathname } from "next/navigation";
+import { useT } from "@/components/I18n";
 
 const icon = (d: string) => (
   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>
@@ -14,11 +15,12 @@ const TABS = [
 ];
 
 export default function NurseTabs() {
+  const { all } = useT();
   const path = usePathname();
   return (
     <div className="tabbar">
       <nav>
-        {TABS.map((t) => (
+        {all(TABS).map((t) => (
           <Link key={t.href} href={t.href} className={path === t.href ? "active" : ""}>
             {icon(t.d)}
             {t.label}

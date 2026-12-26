@@ -34,7 +34,7 @@ const nextConfig: NextConfig = {
   // and then the three apps cannot be installed
   htmlLimitedBots: /.*/,
   // the service list lives on the home page; pages of services we no longer offer lead there too
-  redirects: async () => ["", "/blood-test-at-home", "/mother-newborn", "/vital-signs"].map((s) => ({ source: `/services${s}`, destination: "/#services", permanent: false })),
+  redirects: async () => ["", "/en"].flatMap((l) => ["", "/blood-test-at-home", "/mother-newborn", "/vital-signs"].map((s) => ({ source: `${l}/services${s}`, destination: `${l || "/"}#services`, permanent: false }))),
 };
 
 export default nextConfig;

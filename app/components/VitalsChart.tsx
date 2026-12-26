@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { bpOf, numberOf, type Vitals } from "@/lib/report";
+import { useT } from "@/components/I18n";
+import { localeOf, pageLang } from "@/lib/i18n";
 
 export type Reading = { at: string; vitals: Vitals | null };
 type Series = { name: string; color: string; pick: (v: Vitals | null) => number | null };
@@ -17,12 +19,13 @@ const CHARTS: Chart[] = [
 ];
 const W = 340, H = 150, L = 34, R = 40, T = 12, B = 24;
 // the marks around it keep "19 ديسمبر" in Arabic order inside the left-to-right drawing
-const day = (at: string) => "\u2067" + new Date(at).toLocaleDateString("ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", day: "numeric", month: "short" }) + "\u2069";
-const full = (at: string) => new Date(at).toLocaleString("ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+const day = (at: string) => (pageLang() === "en" ? "\u2066" : "\u2067") + new Date(at).toLocaleDateString(localeOf(pageLang()), { timeZone: "Africa/Cairo", day: "numeric", month: "short" }) + "\u2069";
+const full = (at: string) => new Date(at).toLocaleString(localeOf(pageLang()), { timeZone: "Africa/Cairo", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
 /** Blood pressure and sugar over time. A chart needs two readings; before that the report itself says it all. */
 export default function VitalsChart({ readings, title, sub }: { readings: Reading[]; title: string; sub?: string }) {
-  const charts = CHARTS.map((c) => ({ c, rows: readings.filter((r) => c.series.every((s) => s.pick(r.vitals) !== null)).sort((a, b) => a.at.localeCompare(b.at)) }))
+  const { all } = useT();
+  const charts = all(CHARTS).map((c) => ({ c, rows: readings.filter((r) => c.series.every((s) => s.pick(r.vitals) !== null)).sort((a, b) => a.at.localeCompare(b.at)) }))
     .filter((x) => x.rows.length >= 2);
   if (!charts.length) return null;
   return (
@@ -35,6 +38,7 @@ export default function VitalsChart({ readings, title, sub }: { readings: Readin
 }
 
 function One({ c, rows }: { c: Chart; rows: Reading[] }) {
+  const { t } = useT();
   const [at, setAt] = useState<number | null>(null);
   const cur = Math.min(at ?? rows.length - 1, rows.length - 1);
   const values = rows.flatMap((r) => c.series.map((s) => s.pick(r.vitals)!));
@@ -51,9 +55,9 @@ function One({ c, rows }: { c: Chart; rows: Reading[] }) {
   }
   return (
     <div className="vc-one">
-      <div className="row-between"><b>{c.title}</b><span className="small muted">{full(rows[cur].at)}: <b className="vc-now"><bdi dir="ltr">{c.text(rows[cur].vitals)}</bdi></b></span></div>
+      <div className="row-between"><b>{t(c.title)}</b><span className="small muted">{full(rows[cur].at)}: <b className="vc-now"><bdi dir="ltr">{c.text(rows[cur].vitals)}</bdi></b></span></div>
       <svg viewBox={`0 0 ${W} ${H}`} direction="ltr" role="img" tabIndex={0} onPointerMove={point} onPointerDown={point} onPointerLeave={() => setAt(null)}
-        aria-label={`${c.title}: ${rows.length} قراءات، أول قراءة ${c.text(rows[0].vitals)} وآخر قراءة ${c.text(rows[rows.length - 1].vitals)}. كل القراءات في الجدول تحت الرسم.`}
+        aria-label={t("{title}: {length} قراءات، أول قراءة {vitals} وآخر قراءة {vitals2}. كل القراءات في الجدول تحت الرسم.", { title: t(c.title), length: rows.length, vitals: c.text(rows[0].vitals), vitals2: c.text(rows[rows.length - 1].vitals) })}
         onKeyDown={(e) => { if (e.key === "ArrowLeft") setAt(Math.max(0, cur - 1)); if (e.key === "ArrowRight") setAt(Math.min(rows.length - 1, cur + 1)); }}>
         {ticks.map((v) => <g key={v}><line x1={L} x2={W - R} y1={y(v)} y2={y(v)} className="vc-grid" /><text x={L - 6} y={y(v) + 3.5} textAnchor="end">{v}</text></g>)}
         <text x={L} y={H - 6} textAnchor="start">{day(rows[0].at)}</text>
@@ -67,9 +71,9 @@ function One({ c, rows }: { c: Chart; rows: Reading[] }) {
           </g>
         ))}
       </svg>
-      {c.series.length > 1 && <div className="vc-legend">{c.series.map((s) => <span key={s.name}><i style={{ background: s.color }} />{s.name}</span>)}</div>}
-      {c.note && <div className="small muted">{c.note}</div>}
-      <details className="small"><summary>كل قراءات {c.title} ({rows.length})</summary>
+      {c.series.length > 1 && <div className="vc-legend">{c.series.map((s) => <span key={s.name}><i style={{ background: s.color }} />{t(s.name)}</span>)}</div>}
+      {c.note && <div className="small muted">{t(c.note)}</div>}
+      <details className="small"><summary>{t("كل قراءات {title} ({length})", { title: t(c.title), length: rows.length })}</summary>
         <table className="vc-table"><tbody>{[...rows].reverse().map((r, i) => <tr key={r.at + i}><td>{full(r.at)}</td><td><bdi dir="ltr">{c.text(r.vitals)}</bdi></td></tr>)}</tbody></table>
       </details>
     </div>

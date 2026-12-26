@@ -8,8 +8,11 @@ import InstallApp from "@/components/InstallApp";
 import { appOf } from "@/lib/install";
 import { isPhone, phoneToEmail } from "@/lib/nurse-login";
 import { isSplit, URLS } from "@/lib/hosts";
+import LangSwitch from "@/components/LangSwitch";
+import { useT } from "@/components/I18n";
 
 function LoginForm() {
+  const { t } = useT();
   const router = useRouter();
   const params = useSearchParams();
   const app = appOf(usePathname());
@@ -29,7 +32,7 @@ function LoginForm() {
     const { data, error } = await supabase.auth.signInWithPassword({ email: login, password });
     if (error || !data.user) {
       setBusy(false);
-      setError(error?.message === "Invalid login credentials" ? "الإيميل أو الباسورد غلط" : errorText(error));
+      setError(error?.message === "Invalid login credentials" ? t("الإيميل أو الباسورد غلط") : errorText(error));
       return;
     }
     const { data: profile } = await supabase.from("profiles").select("role").eq("id", data.user.id).single();
@@ -37,7 +40,7 @@ function LoginForm() {
     if (!home) {
       await supabase.auth.signOut();
       setBusy(false);
-      setError("الحساب ده مالوش دخول هنا");
+      setError(t("الحساب ده مالوش دخول هنا"));
       return;
     }
     // each address signs in its own people only: a nurse account never leaves a session on the management address, or the reverse
@@ -58,37 +61,39 @@ function LoginForm() {
     <form className="card login-card stack" onSubmit={submit}>
       <div className="login-logo">
         <img src="/logo-mark.svg" alt="" />
-        <h1>قريب</h1>
-        <span className="muted">{app === "admin" ? "دخول الإدارة" : app === "nurse" ? "دخول الممرضين" : "أهلاً بيك"}</span>
+        <h1>{t("{brand}")}</h1>
+        <span className="muted">{app === "admin" ? t("دخول الإدارة") : app === "nurse" ? t("دخول الممرضين") : t("أهلاً بيك")}</span>
       </div>
-      {other && <div className="alert alert-info">{other === "nurse" ? "ده دخول الإدارة، وحسابك حساب ممرض. " : "ده دخول الممرضين، وحسابك حساب إدارة. "}
-        <a href={`${URLS[other]}/${other}/login`}>{other === "nurse" ? "افتح دخول الممرضين" : "افتح دخول الإدارة"}</a></div>}
+      {other && <div className="alert alert-info">{other === "nurse" ? t("ده دخول الإدارة، وحسابك حساب ممرض. ") : t("ده دخول الممرضين، وحسابك حساب إدارة. ")}
+        <a href={`${URLS[other]}/${other}/login`}>{other === "nurse" ? t("افتح دخول الممرضين") : t("افتح دخول الإدارة")}</a></div>}
       {error && <div className="alert alert-danger">{error}</div>}
       <div className="field">
-        <label htmlFor="email">رقم الموبايل أو الإيميل</label>
+        <label htmlFor="email">{t("رقم الموبايل أو الإيميل")}</label>
         <input id="email" className="input ltr" style={{ display: "block" }} type="text" inputMode="email" autoComplete="username"
           value={email} onChange={(e) => setEmail(e.target.value)} required />
       </div>
       <div className="field">
-        <label htmlFor="password">الباسورد</label>
+        <label htmlFor="password">{t("الباسورد")}</label>
         <input id="password" className="input ltr" style={{ display: "block" }} type="password" autoComplete="current-password"
           value={password} onChange={(e) => setPassword(e.target.value)} required />
       </div>
-      <button className="btn btn-primary btn-block" disabled={busy}>{busy ? "بيدخل..." : "دخول"}</button>
+      <button className="btn btn-primary btn-block" disabled={busy}>{busy ? t("بيدخل...") : t("دخول")}</button>
     </form>
   );
 }
 
 export default function LoginPage() {
+  const { t } = useT();
   const app = appOf(usePathname());
   return (
     <main className="login-wrap">
       <div className="login-col">
+        <LangSwitch />
         <Suspense>
           <LoginForm />
         </Suspense>
-        {app === "nurse" && <InstallApp name="قريب ممرض" why="الطلبات الجديدة توصلك إشعار حتى لو الموبايل مقفول." />}
-        {app === "admin" && <InstallApp name="إدارة قريب" why="تفتح الطلبات والروستر بلمسة من شاشة موبايلك." />}
+        {app === "nurse" && <InstallApp name={t("{brand} ممرض")} why={t("الطلبات الجديدة توصلك إشعار حتى لو الموبايل مقفول.")} />}
+        {app === "admin" && <InstallApp name={t("إدارة {brand}")} why={t("تفتح الطلبات والروستر بلمسة من شاشة موبايلك.")} />}
       </div>
     </main>
   );

@@ -4,12 +4,14 @@ import { useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText } from "@/lib/format";
 import { DOC_KINDS, DOCS_STATUS } from "@/components/nurse/NurseDocs";
+import { useT } from "@/components/I18n";
 
 type Doc = { id: string; kind: string; file_path: string; url?: string };
 type N = { id: string; full_name: string; docs_status: string; docs_note: string | null; license_number: string | null; license_expires_on: string | null };
 
 /** Management reviews a nurse's licence and ID. Approving unlocks requests for that nurse. */
 export default function DocsReview({ nurseId, onClose, onDone }: { nurseId: string; onClose: () => void; onDone: () => void }) {
+  const { t } = useT();
   const supabase = supabaseBrowser();
   const [n, setN] = useState<N | null>(null);
   const [docs, setDocs] = useState<Doc[]>([]);
@@ -44,14 +46,14 @@ export default function DocsReview({ nurseId, onClose, onDone }: { nurseId: stri
     <div className="backdrop" onClick={onClose}>
       <div className="card card-pad modal stack" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 720 }}>
         <div className="row-between">
-          <h2>ورق {n?.full_name}</h2>
-          {n && <span className={"chip " + DOCS_STATUS[n.docs_status]?.chip}>{DOCS_STATUS[n.docs_status]?.label.replace("ورقك", "الورق")}</span>}
+          <h2>{t("ورق {full_name}", { full_name: n?.full_name })}</h2>
+          {n && <span className={"chip " + DOCS_STATUS[n.docs_status]?.chip}>{t(DOCS_STATUS[n.docs_status]?.label.replace("ورقك", "الورق"))}</span>}
         </div>
         <dl className="kv">
-          <dt>رقم الترخيص</dt><dd className="ltr">{n?.license_number || "—"}</dd>
-          <dt>بينتهي</dt><dd>{n?.license_expires_on || "—"} {expired && <b style={{ color: "var(--danger)" }}>منتهي</b>}</dd>
+          <dt>{t("رقم الترخيص")}</dt><dd className="ltr">{n?.license_number || "—"}</dd>
+          <dt>{t("بينتهي")}</dt><dd>{n?.license_expires_on || "—"} {expired && <b style={{ color: "var(--danger)" }}>{t("منتهي")}</b>}</dd>
         </dl>
-        {docs.length === 0 && <div className="alert alert-warning small">مفيش ورق مرفوع. ممكن توافق لو شفت الورق الأصلي بنفسك.</div>}
+        {docs.length === 0 && <div className="alert alert-warning small">{t("مفيش ورق مرفوع. ممكن توافق لو شفت الورق الأصلي بنفسك.")}</div>}
         <div className="docs-grid">
           {DOC_KINDS.map((k) => docs.filter((d) => d.kind === k.key).map((d) => (
             <a key={d.id} href={d.url} target="_blank" rel="noreferrer" className="doc-tile">
@@ -62,23 +64,23 @@ export default function DocsReview({ nurseId, onClose, onDone }: { nurseId: stri
         </div>
         {!docs.some((d) => d.kind === "criminal_record") && (
           <div className="alert alert-warning small row-between" style={{ gap: 8 }}>
-            <span>الفيش والتشبيه مش مرفوع.</span>
+            <span>{t("الفيش والتشبيه مش مرفوع.")}</span>
             <button className="btn btn-sm" disabled={busy} onClick={async () => {
               setBusy(true); setError("");
               const { error } = await supabase.rpc("waive_criminal_record", { p_nurse: nurseId, p_days: 30 });
               setBusy(false);
-              if (error) setError(errorText(error)); else setError("✓ يقدر يشتغل من غير الفيش 30 يوم. وافق على باقي الورق لو تمام.");
-            }}>يشتغل مؤقتاً من غير فيش (30 يوم)</button>
+              if (error) setError(errorText(error)); else setError(t("✓ يقدر يشتغل من غير الفيش 30 يوم. وافق على باقي الورق لو تمام."));
+            }}>{t("يشتغل مؤقتاً من غير فيش (30 يوم)")}</button>
           </div>
         )}
-        <div className="small muted">اتأكد إن الاسم في الكارنيه زي البطاقة، والترخيص ساري، والصورة واضحة.</div>
-        <div className="field"><label>ملاحظة للممرض (مطلوبة لو هترفض)</label>
-          <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="مثلاً: صورة الكارنيه مش واضحة، صوّرها تاني" /></div>
+        <div className="small muted">{t("اتأكد إن الاسم في الكارنيه زي البطاقة، والترخيص ساري، والصورة واضحة.")}</div>
+        <div className="field"><label>{t("ملاحظة للممرض (مطلوبة لو هترفض)")}</label>
+          <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("مثلاً: صورة الكارنيه مش واضحة، صوّرها تاني")} /></div>
         {error && <div className="alert alert-danger small">{error}</div>}
         <div className="row" style={{ justifyContent: "flex-end" }}>
-          <button className="btn btn-ghost" onClick={onClose}>إغلاق</button>
-          <button className="btn btn-danger" disabled={busy} onClick={() => review(false)}>ارفض واطلب تعديل</button>
-          <button className="btn btn-primary" disabled={busy} onClick={() => review(true)}>الورق تمام ✓</button>
+          <button className="btn btn-ghost" onClick={onClose}>{t("إغلاق")}</button>
+          <button className="btn btn-danger" disabled={busy} onClick={() => review(false)}>{t("ارفض واطلب تعديل")}</button>
+          <button className="btn btn-primary" disabled={busy} onClick={() => review(true)}>{t("الورق تمام ✓")}</button>
         </div>
       </div>
     </div>

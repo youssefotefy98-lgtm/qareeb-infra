@@ -4,6 +4,7 @@ import { BRAND, SITE_URL } from "@/lib/site";
 import { GUIDES } from "@/lib/guides";
 import { AREAS } from "@/lib/areas";
 import { cadence } from "@/lib/packages";
+import { inArabic, translateAll } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -37,7 +38,7 @@ export async function GET() {
     "",
     "## دليل العيلة",
     `- [مين بييجي بيتك وإزاي بنختار الممرضين](${SITE_URL}/standards)`,
-    ...GUIDES.map((g) => `- [${g.title}](${SITE_URL}/guides/${g.slug}): ${g.answer}`),
+    ...translateAll(GUIDES, inArabic).map((g) => `- [${g.title}](${SITE_URL}/guides/${g.slug}): ${g.answer}`),
     "",
     "## المناطق",
     ...AREAS.map((a) => `- [تمريض منزلي في ${a.name}](${SITE_URL}/areas/${a.slug})`),

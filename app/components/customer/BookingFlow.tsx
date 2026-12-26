@@ -1,14 +1,17 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/LangLink";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { SAID, cameByLink, sendOrigin } from "@/lib/origin";
 import { cairoLocalToIso, errorText } from "@/lib/format";
-import { DISTRICTS } from "@/lib/districts";
+import { DISTRICTS, districtInArabic } from "@/lib/districts";
 import { PKG_GROUPS, cadence, pct } from "@/lib/packages";
 import type { PublicPkg } from "@/lib/public-data";
+import { useT } from "@/components/I18n";
+import LangSwitch from "@/components/LangSwitch";
+import { localeOf, pageLang } from "@/lib/i18n";
 
 type Zone = { id: number; name_ar: string };
 type Service = { id: number; name_ar: string; kind: "quick" | "shift_12" | "shift_24"; hours: number; description: string | null };
@@ -30,6 +33,7 @@ const egyptian = (v: string) => /^(\+?20|0)?1[0125][0-9]{8}$/.test(v.replace(/\s
 const foreign = (v: string) => /^(\+|00)(?!20)[1-9][0-9]{8,14}$/.test(v.replace(/[\s()-]/g, ""));
 
 export default function BookingFlow() {
+  const { t: say, all, lang } = useT();
   const supabase = supabaseBrowser();
   const router = useRouter();
   const params = useSearchParams();
@@ -45,11 +49,11 @@ export default function BookingFlow() {
   const [locating, setLocating] = useState(false);
   const [locError, setLocError] = useState("");
   function locate() {
-    if (!navigator.geolocation) { setLocError("الموبايل ده مش بيدعم تحديد المكان"); return; }
+    if (!navigator.geolocation) { setLocError(say("الموبايل ده مش بيدعم تحديد المكان")); return; }
     setLocating(true); setLocError("");
     navigator.geolocation.getCurrentPosition(
       (pos) => { setF((s) => ({ ...s, lat: pos.coords.latitude, lng: pos.coords.longitude })); setLocating(false); },
-      () => { setLocError("ماقدرناش نحدد مكانك. اكتب العنوان بالتفصيل وكفاية."); setLocating(false); },
+      () => { setLocError(say("ماقدرناش نحدد مكانك. اكتب العنوان بالتفصيل وكفاية.")); setLocating(false); },
       { enableHighAccuracy: true, timeout: 15000 },
     );
   }
@@ -97,7 +101,7 @@ export default function BookingFlow() {
       p_service: f.serviceId, p_scheduled_at: at, p_urgent: urgent,
       p_diagnosis: f.diagnosis || null, p_allergies: f.allergies || null, p_note: f.note || null,
       p_promo: mode === "package" ? null : f.promo || null, p_partner_code: f.ref || null, p_accept_terms: agree,
-      p_district: f.district || null, p_lat: f.abroad ? null : f.lat, p_lng: f.abroad ? null : f.lng,   // abroad: this phone is not at the patient's
+      p_district: districtInArabic(f.district, say) || null, p_lat: f.abroad ? null : f.lat, p_lng: f.abroad ? null : f.lng,   // abroad: this phone is not at the patient's
       p_package: mode === "package" && pkg ? pkg.id : null,
       ...(f.abroad ? { p_local_name: f.localName, p_local_phone: f.localPhone } : {}),
     });
@@ -112,30 +116,31 @@ export default function BookingFlow() {
       <header className="m-head">
         <div className="row-between">
           <div>
-            <Link href={f.ref ? `/?ref=${encodeURIComponent(f.ref)}` : "/"} style={{ color: "#fff" }}><h1 style={{ fontSize: 24 }}>قريب</h1></Link>
-            <div className="sub">رعاية تمريضية في بيتك بمعايير احترافية</div>
+            <Link href={f.ref ? `/?ref=${encodeURIComponent(f.ref)}` : "/"} style={{ color: "#fff" }}><h1 style={{ fontSize: 24 }}>{say("{brand}")}</h1></Link>
+            <div className="sub">{say("رعاية تمريضية في بيتك بمعايير احترافية")}</div>
           </div>
+          <LangSwitch className="lang-switch on-dark" />
           <img src="/logo-mark.svg" alt="" width={44} height={44} style={{ background: "#fff", borderRadius: 12, padding: 4 }} />
         </div>
 
       </header>
 
       <div className="m-body">
-        <div className="steps" aria-label={`الخطوة ${step} من 5`}>{[1, 2, 3, 4, 5].map((i) => <span key={i} className={i <= step ? "on" : ""} />)}</div>
+        <div className="steps" aria-label={say("الخطوة {step} من 5", { step })}>{[1, 2, 3, 4, 5].map((i) => <span key={i} className={i <= step ? "on" : ""} />)}</div>
         {error && <div className="alert alert-danger">{error}</div>}
 
         {step === 1 && (
           <>
-            <h2 className="m-title">محتاج إيه؟</h2>
+            <h2 className="m-title">{say("محتاج إيه؟")}</h2>
             {packages.length > 0 && (
               <div className="seg" role="tablist">
-                <button type="button" role="tab" aria-selected={mode === "single"} className={mode === "single" ? "on" : ""} onClick={() => { setMode("single"); setPkgSlug(""); }}>مرة واحدة</button>
+                <button type="button" role="tab" aria-selected={mode === "single"} className={mode === "single" ? "on" : ""} onClick={() => { setMode("single"); setPkgSlug(""); }}>{say("مرة واحدة")}</button>
                 <button type="button" role="tab" aria-selected={mode === "package"} className={mode === "package" ? "on" : ""} onClick={() => setMode("package")}>
-                  باقات بخصم <span className="muted">لحد {pct(Math.max(...packages.map((x) => x.discount)))}</span>
+                  {say("باقات بخصم")}{" "}<span className="muted">{say("لحد {x}", { x: pct(Math.max(...packages.map((x) => x.discount))) })}</span>
                 </button>
               </div>
             )}
-            {mode === "single" && GROUPS.map((g) => {
+            {mode === "single" && all(GROUPS).map((g) => {
               const list = services.filter((s) => (g.kind === "shift" ? s.kind !== "quick" : s.kind === g.kind));
               if (!list.length) return null;
               return (
@@ -144,9 +149,9 @@ export default function BookingFlow() {
                   {list.map((s) => (
                     <button key={s.id} type="button" onClick={() => set("serviceId", s.id)}
                       className={"m-card row-between" + (f.serviceId === s.id ? " picked" : "")}
-                      style={{ textAlign: "right", cursor: "pointer", borderColor: f.serviceId === s.id ? "var(--brand)" : undefined, background: f.serviceId === s.id ? "var(--brand-tint)" : undefined }}>
-                      <div><b>{s.name_ar}</b>{s.kind !== "quick" && <span className="small muted"> · {Number(s.hours)} ساعة</span>}
-                        {s.description && <div className="small muted" style={{ fontWeight: 400, marginTop: 2, lineHeight: 1.6 }}>{s.description}</div>}</div>
+                      style={{ textAlign: "start", cursor: "pointer", borderColor: f.serviceId === s.id ? "var(--brand)" : undefined, background: f.serviceId === s.id ? "var(--brand-tint)" : undefined }}>
+                      <div><b>{say(s.name_ar)}</b>{s.kind !== "quick" && <span className="small muted">{" "}{say("· {hours} ساعة", { hours: Number(s.hours) })}</span>}
+                        {s.description && <div className="small muted" style={{ fontWeight: 400, marginTop: 2, lineHeight: 1.6 }}>{say(s.description)}</div>}</div>
                     </button>
                   ))}
                 </div>
@@ -155,10 +160,10 @@ export default function BookingFlow() {
             {mode === "single" && service && packages.some((x) => x.service_id === service.id) && (
               <button type="button" className="alert alert-info small" style={{ textAlign: "start", cursor: "pointer", border: 0 }}
                 onClick={() => { setMode("package"); setPkgSlug(packages.find((x) => x.service_id === service.id)!.slug); }}>
-                💡 محتاج {service.name_ar} كذا يوم؟ فيه باقة بتوفّر لحد {pct(Math.max(...packages.filter((x) => x.service_id === service.id).map((x) => x.discount)))}. اضغط تشوفها.
+                {say("💡 محتاج {name_ar} كذا يوم؟ فيه باقة بتوفّر لحد {x}. اضغط تشوفها.", { name_ar: say(service.name_ar), x: pct(Math.max(...packages.filter((x) => x.service_id === service.id).map((x) => x.discount))) })}
               </button>
             )}
-            {mode === "package" && PKG_GROUPS.map((g) => {
+            {mode === "package" && all(PKG_GROUPS).map((g) => {
               const list = packages.filter((x) => x.grp === g.key);
               if (!list.length) return null;
               return (
@@ -167,10 +172,10 @@ export default function BookingFlow() {
                   {list.map((x) => (
                     <button key={x.slug} type="button" onClick={() => setPkgSlug(x.slug)} className={"m-card pk-pick" + (pkgSlug === x.slug ? " on" : "")}>
                       <div className="row-between" style={{ width: "100%" }}>
-                        <b>{x.name_ar}</b>
+                        <b>{say(x.name_ar)}</b>
                         <span className="pk-save">-{pct(x.discount)}</span>
                       </div>
-                      <div className="small muted" style={{ width: "100%" }}>{cadence(x)} · خصم {pct(x.discount)} عن الجلسات المنفصلة</div>
+                      <div className="small muted" style={{ width: "100%" }}>{say("{x} · خصم {discount} عن الجلسات المنفصلة", { x: cadence(x), discount: pct(x.discount) })}</div>
                     </button>
                   ))}
                 </div>
@@ -181,125 +186,123 @@ export default function BookingFlow() {
 
         {step === 2 && (
           <>
-            <h2 className="m-title">فين وإمتى؟</h2>
-            <div className="field"><label>المحافظة</label>
+            <h2 className="m-title">{say("فين وإمتى؟")}</h2>
+            <div className="field"><label>{say("المحافظة")}</label>
               <div className="grid-3">
                 {zones.map((z) => (
-                  <button key={z.id} type="button" className={"btn" + (f.zoneId === z.id ? " btn-primary" : "")} onClick={() => set("zoneId", z.id)}>{z.name_ar}</button>
+                  <button key={z.id} type="button" className={"btn" + (f.zoneId === z.id ? " btn-primary" : "")} onClick={() => set("zoneId", z.id)}>{say(z.name_ar)}</button>
                 ))}
               </div></div>
-            <div className="field"><label>الحي أو المنطقة</label>
-              <input className="input" list="districts" value={f.district} onChange={(e) => set("district", e.target.value)} placeholder="مثلاً: مدينة نصر، المعادي، الدقي" />
-              <datalist id="districts">{DISTRICTS.map((d) => <option key={d} value={d} />)}</datalist></div>
-            <div className="field"><label>العنوان بالتفصيل</label>
-              <textarea className="textarea" value={f.address} onChange={(e) => set("address", e.target.value)} placeholder="الحي، رقم العمارة، الدور، الشقة، علامة مميزة" /></div>
+            <div className="field"><label>{say("الحي أو المنطقة")}</label>
+              <input className="input" list="districts" value={f.district} onChange={(e) => set("district", e.target.value)} placeholder={say("مثلاً: مدينة نصر، المعادي، الدقي")} />
+              <datalist id="districts">{DISTRICTS.map((d) => <option key={d} value={say(d)} />)}</datalist></div>
+            <div className="field"><label>{say("العنوان بالتفصيل")}</label>
+              <textarea className="textarea" value={f.address} onChange={(e) => set("address", e.target.value)} placeholder={say("الحي، رقم العمارة، الدور، الشقة، علامة مميزة")} /></div>
             {!f.abroad && <button type="button" className={"btn" + (f.lat ? " btn-primary" : "")} disabled={locating} onClick={locate}>
-              {f.lat ? "✓ مكانك اتحدد" : locating ? "بيحدد..." : "📍 حدد مكاني على الخريطة (أدق وأسرع)"}
+              {f.lat ? say("✓ مكانك اتحدد") : locating ? say("بيحدد...") : say("📍 حدد مكاني على الخريطة (أدق وأسرع)")}
             </button>}
             {locError && <div className="small" style={{ color: "var(--danger)" }}>{locError}</div>}
-            <div className="field"><label>{pkg && mode === "package" ? "أول يوم في الباقة" : "الميعاد"}{f.abroad ? " (بتوقيت القاهرة)" : ""}</label>
+            <div className="field"><label>{pkg && mode === "package" ? say("أول يوم في الباقة") : say("الميعاد")}{f.abroad ? say(" (بتوقيت القاهرة)") : ""}</label>
               <div className="grid-2">
-                <button type="button" className={"btn" + (f.when === "asap" ? " btn-primary" : "")} onClick={() => set("when", "asap")}>في أقرب وقت</button>
-                <button type="button" className={"btn" + (f.when === "later" ? " btn-primary" : "")} onClick={() => set("when", "later")}>أحدد ميعاد</button>
+                <button type="button" className={"btn" + (f.when === "asap" ? " btn-primary" : "")} onClick={() => set("when", "asap")}>{say("في أقرب وقت")}</button>
+                <button type="button" className={"btn" + (f.when === "later" ? " btn-primary" : "")} onClick={() => set("when", "later")}>{say("أحدد ميعاد")}</button>
               </div></div>
             {f.when === "later" && (
               <input className="input" type="datetime-local" value={f.at} min={localNowPlus(60)} onChange={(e) => set("at", e.target.value)} />
             )}
             {pkg && mode === "package" && (
-              <div className="small muted">الجلسات الباقية بتتحدد تلقائياً {pkg.every_days > 1 ? "يوم بعد يوم" : "كل يوم"} بنفس الساعة. لو حبيت تغيّر يوم كلمنا.</div>
+              <div className="small muted">{say("الجلسات الباقية بتتحدد تلقائياً {x} بنفس الساعة. لو حبيت تغيّر يوم كلمنا.", { x: pkg.every_days > 1 ? say("يوم بعد يوم") : say("كل يوم") })}</div>
             )}
             {f.when === "asap" && service?.kind === "quick" && !(pkg && mode === "package") && (
-              <div className="alert alert-warning small">الطلب العاجل بيتعامل معاه الأول، وممكن سعره يزيد شوية.</div>
+              <div className="alert alert-warning small">{say("الطلب العاجل بيتعامل معاه الأول، وممكن سعره يزيد شوية.")}</div>
             )}
           </>
         )}
 
         {step === 3 && (
           <>
-            <h2 className="m-title">بيانات المريض</h2>
-            <div className="field"><label>اسم المريض</label>
+            <h2 className="m-title">{say("بيانات المريض")}</h2>
+            <div className="field"><label>{say("اسم المريض")}</label>
               <input className="input" value={f.patientName} onChange={(e) => set("patientName", e.target.value)} /></div>
             <div className="grid-2">
-              <div className="field"><label>السن</label>
+              <div className="field"><label>{say("السن")}</label>
                 <input className="input" type="number" inputMode="numeric" min={0} max={120} value={f.age} onChange={(e) => set("age", e.target.value)} /></div>
-              <div className="field"><label>النوع</label>
+              <div className="field"><label>{say("النوع")}</label>
                 <select className="select" value={f.gender} onChange={(e) => set("gender", e.target.value)}>
-                  <option value="">—</option><option value="male">ذكر</option><option value="female">أنثى</option>
+                  <option value="">—</option><option value="male">{say("ذكر")}</option><option value="female">{say("أنثى")}</option>
                 </select></div>
             </div>
-            <div className="field"><label>حالة المريض باختصار</label>
-              <textarea className="textarea" value={f.diagnosis} onChange={(e) => set("diagnosis", e.target.value)} placeholder="مثلاً: جرح سكر في القدم، بعد عملية قلب، على أكسجين، طريح الفراش" />
-              <div className="small muted">بتساعدنا نختار الممرض المناسب ونحدد السعر صح.</div></div>
-            <div className="field"><label>عنده حساسية من أي دوا؟ (اختياري)</label>
+            <div className="field"><label>{say("حالة المريض باختصار")}</label>
+              <textarea className="textarea" value={f.diagnosis} onChange={(e) => set("diagnosis", e.target.value)} placeholder={say("مثلاً: جرح سكر في القدم، بعد عملية قلب، على أكسجين، طريح الفراش")} />
+              <div className="small muted">{say("بتساعدنا نختار الممرض المناسب ونحدد السعر صح.")}</div></div>
+            <div className="field"><label>{say("عنده حساسية من أي دوا؟ (اختياري)")}</label>
               <input className="input" value={f.allergies} onChange={(e) => set("allergies", e.target.value)} /></div>
           </>
         )}
 
         {step === 4 && (
           <>
-            <h2 className="m-title">نكلمك على إيه؟</h2>
-            <div className="field"><label>اسمك</label>
+            <h2 className="m-title">{say("نكلمك على إيه؟")}</h2>
+            <div className="field"><label>{say("اسمك")}</label>
               <input className="input" autoComplete="name" value={f.name} onChange={(e) => set("name", e.target.value)} /></div>
-            <label className="check" style={{ gap: 10 }}><input type="checkbox" checked={f.abroad} onChange={(e) => set("abroad", e.target.checked)} /><span>أنا برّه مصر وبحجز لحد من أهلي</span></label>
-            <div className="field"><label>{f.abroad ? "رقم الواتساب بتاعك بكود البلد" : "رقم الموبايل (واتساب)"}</label>
+            <label className="check" style={{ gap: 10 }}><input type="checkbox" checked={f.abroad} onChange={(e) => set("abroad", e.target.checked)} /><span>{say("أنا برّه مصر وبحجز لحد من أهلي")}</span></label>
+            <div className="field"><label>{f.abroad ? say("رقم الواتساب بتاعك بكود البلد") : say("رقم الموبايل (واتساب)")}</label>
               <input className="input ltr" style={{ display: "block" }} inputMode="tel" autoComplete="tel" value={f.phone} onChange={(e) => set("phone", e.target.value)} placeholder={f.abroad ? "+966 5xxxxxxxx" : "01xxxxxxxxx"} />
-              {f.abroad && f.phone.trim() !== "" && !/^\s*(\+|00)/.test(f.phone) && <div className="small muted">ابدأ الرقم بعلامة + وكود البلد، زي ‎+966 أو ‎+971.</div>}</div>
+              {f.abroad && f.phone.trim() !== "" && !/^\s*(\+|00)/.test(f.phone) && <div className="small muted">{say("ابدأ الرقم بعلامة + وكود البلد، زي ‎+966 أو ‎+971.")}</div>}</div>
             {f.abroad && <div className="grid-2">
-              <div className="field"><label>اسم حد في مصر</label>
-                <input className="input" value={f.localName} onChange={(e) => set("localName", e.target.value)} placeholder="أخ، جار..." /></div>
-              <div className="field"><label>رقمه في مصر</label>
+              <div className="field"><label>{say("اسم حد في مصر")}</label>
+                <input className="input" value={f.localName} onChange={(e) => set("localName", e.target.value)} placeholder={say("أخ، جار...")} /></div>
+              <div className="field"><label>{say("رقمه في مصر")}</label>
                 <input className="input ltr" style={{ display: "block" }} inputMode="tel" value={f.localPhone} onChange={(e) => set("localPhone", e.target.value)} placeholder="01xxxxxxxxx" /></div>
             </div>}
-            {f.abroad && <div className="small muted">هنكلمه يوم الزيارة لو احتجنا حد جنب المريض.</div>}
-            <div className="field"><label>ملاحظة للممرض (اختياري)</label>
-              <input className="input" value={f.note} onChange={(e) => set("note", e.target.value)} placeholder="مثلاً: الجرس بايظ، كلمني أول ما توصل" /></div>
+            {f.abroad && <div className="small muted">{say("هنكلمه يوم الزيارة لو احتجنا حد جنب المريض.")}</div>}
+            <div className="field"><label>{say("ملاحظة للممرض (اختياري)")}</label>
+              <input className="input" value={f.note} onChange={(e) => set("note", e.target.value)} placeholder={say("مثلاً: الجرس بايظ، كلمني أول ما توصل")} /></div>
             <div className={mode === "package" ? "" : "grid-2"}>
-              {mode !== "package" && <div className="field"><label>كود خصم</label>
+              {mode !== "package" && <div className="field"><label>{say("كود خصم")}</label>
                 <input className="input ltr" style={{ display: "block" }} value={f.promo} onChange={(e) => set("promo", e.target.value.toUpperCase())} /></div>}
-              <div className="field"><label>كود الصيدلية / العيادة</label>
+              <div className="field"><label>{say("كود الصيدلية / العيادة")}</label>
                 <input className="input ltr" style={{ display: "block" }} value={f.ref} onChange={(e) => set("ref", e.target.value.toUpperCase())} /></div>
             </div>
-            {askFrom && <div className="field"><label htmlFor="from">عرفتنا منين؟ (اختياري)</label>
+            {askFrom && <div className="field"><label htmlFor="from">{say("عرفتنا منين؟ (اختياري)")}</label>
               <select id="from" className="select" value={said} onChange={(e) => setSaid(e.target.value)}>
-                <option value="">اختار</option>{SAID.map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                <option value="">{say("اختار")}</option>{all(SAID).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </select></div>}
           </>
         )}
 
         {step === 5 && service && (
           <>
-            <h2 className="m-title">راجع طلبك</h2>
+            <h2 className="m-title">{say("راجع طلبك")}</h2>
             <div className="m-card">
               <dl className="kv">
-                <dt>الخدمة</dt><dd>{mode === "package" && pkg ? pkg.name_ar : service.name_ar}</dd>
-                {mode === "package" && pkg && <><dt>الجلسات</dt><dd>{cadence(pkg)}</dd></>}
-                <dt>المنطقة</dt><dd>{f.district}، {zones.find((z) => z.id === f.zoneId)?.name_ar}{f.lat ? " 📍" : ""}</dd>
-                <dt>العنوان</dt><dd>{f.address}</dd>
-                <dt>الميعاد</dt><dd>{f.when === "asap" ? "في أقرب وقت" : new Date(cairoLocalToIso(f.at)).toLocaleString("ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" })}</dd>
-                <dt>المريض</dt><dd>{f.patientName}{f.age ? `، ${f.age} سنة` : ""}</dd>
-                <dt>الموبايل</dt><dd className="ltr">{f.phone}</dd>
-                {f.abroad && <><dt>في مصر</dt><dd>{f.localName}، <bdi className="ltr">{f.localPhone}</bdi></dd></>}
+                <dt>{say("الخدمة")}</dt><dd>{say(mode === "package" && pkg ? pkg.name_ar : service.name_ar)}</dd>
+                {mode === "package" && pkg && <><dt>{say("الجلسات")}</dt><dd>{cadence(pkg)}</dd></>}
+                <dt>{say("المنطقة")}</dt><dd>{say("{district}، {name_ar}{x}", { district: f.district, name_ar: say(zones.find((z) => z.id === f.zoneId)?.name_ar || ""), x: f.lat ? " 📍" : "" })}</dd>
+                <dt>{say("العنوان")}</dt><dd>{f.address}</dd>
+                <dt>{say("الميعاد")}</dt><dd>{f.when === "asap" ? say("في أقرب وقت") : new Date(cairoLocalToIso(f.at)).toLocaleString(localeOf(pageLang()), { timeZone: "Africa/Cairo", weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" })}</dd>
+                <dt>{say("المريض")}</dt><dd>{f.patientName}{f.age ? say("، {age} سنة", { age: f.age }) : ""}</dd>
+                <dt>{say("الموبايل")}</dt><dd className="ltr">{f.phone}</dd>
+                {f.abroad && <><dt>{say("في مصر")}</dt><dd>{say("{localName}،", { localName: f.localName })}{" "}<bdi className="ltr">{f.localPhone}</bdi></dd></>}
               </dl>
               <div className="alert alert-info small" style={{ marginTop: 10 }}>
-                <b>السعر على حسب حالة المريض.</b> بعد ما تبعت الطلب، مختص هيراجع الحالة ويبعتلك السعر النهائي على واتساب خلال دقايق، وقبل أي دفع.
-                {mode === "package" && pkg ? ` والباقة عليها خصم ${pct(pkg.discount)} عن الجلسات المنفصلة، وبتدفع أسبوع بأسبوع.` : " والحجز بيتأكد بعربون بسيط بعد ما توافق على السعر."}
-                {f.promo && mode !== "package" ? " وكود الخصم هيتحسب في السعر النهائي." : ""}
+                <b>{say("السعر على حسب حالة المريض.")}</b>{" "}{say("بعد ما تبعت الطلب، مختص هيراجع الحالة ويبعتلك السعر النهائي على واتساب خلال دقايق، وقبل أي دفع.{x}{x2}", { x: mode === "package" && pkg ? say(" والباقة عليها خصم {discount} عن الجلسات المنفصلة، وبتدفع أسبوع بأسبوع.", { discount: pct(pkg.discount) }) : say(" والحجز بيتأكد بعربون بسيط بعد ما توافق على السعر."), x2: f.promo && mode !== "package" ? say(" وكود الخصم هيتحسب في السعر النهائي.") : "" })}
               </div>
             </div>
             <label className="check" style={{ alignItems: "flex-start", gap: 10 }}>
               <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} style={{ marginTop: 5 }} />
-              <span className="small">موافق على <a href="/terms" target="_blank">شروط الخدمة</a> و<a href="/privacy" target="_blank">سياسة الخصوصية</a>، وإن أي دوا أو محلول هيكون بروشتة طبيب.</span>
+              <span className="small">{say("موافق على")}{" "}<a href="/terms" target="_blank">{say("شروط الخدمة")}</a>{" "}{say("و")}<a href="/privacy" target="_blank">{say("سياسة الخصوصية")}</a>{say("، وإن أي دوا أو محلول هيكون بروشتة طبيب.")}</span>
             </label>
           </>
         )}
 
         <div className="grid-2" style={{ marginTop: 4 }}>
-          {step > 1 ? <button type="button" className="btn" onClick={() => setStep(step - 1)}>رجوع</button> : <span />}
+          {step > 1 ? <button type="button" className="btn" onClick={() => setStep(step - 1)}>{say("رجوع")}</button> : <span />}
           {step < 5
-            ? <button type="button" className="btn btn-primary" disabled={!canNext} onClick={() => setStep(step + 1)}>التالي</button>
-            : <button type="button" className="btn btn-primary" disabled={busy || !agree} onClick={submit}>{busy ? "بيسجل..." : "ابعت الطلب"}</button>}
+            ? <button type="button" className="btn btn-primary" disabled={!canNext} onClick={() => setStep(step + 1)}>{say("التالي")}</button>
+            : <button type="button" className="btn btn-primary" disabled={busy || !agree} onClick={submit}>{busy ? say("بيسجل...") : say("ابعت الطلب")}</button>}
         </div>
-        <div className="small muted" style={{ textAlign: "center", marginTop: 8 }}>بعد ما تبعت الطلب، هنراجع الحالة ونبعتلك السعر النهائي، ولينك تتابع منه.</div>
+        <div className="small muted" style={{ textAlign: "center", marginTop: 8 }}>{say("بعد ما تبعت الطلب، هنراجع الحالة ونبعتلك السعر النهائي، ولينك تتابع منه.")}</div>
       </div>
     </div>
   );

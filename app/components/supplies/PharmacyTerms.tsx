@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/LangLink";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { money } from "@/lib/format";
 import { DISTRICTS } from "@/lib/districts";
+import { useT } from "@/components/I18n";
 
 export type Item = { id: number; name_ar: string; unit: string; active: boolean };
 export type Pharmacy = {
@@ -16,28 +17,29 @@ type Run = (fn: () => PromiseLike<{ error: unknown }>, ok: string) => Promise<bo
 
 /** The agreement with each pharmacy: where it delivers, the discount and how it is shared, and its prices */
 export default function PharmacyTerms({ items, pharmacies, busy, run }: { items: Item[]; pharmacies: Pharmacy[]; busy: boolean; run: Run }) {
+  const { t, all } = useT();
   const [open, setOpen] = useState<string | null>(null);
   const supabase = supabaseBrowser();
   const active = items.filter((i) => i.active);
-  const settle = (p: Pharmacy) => confirm(`${p.name} دفعت لقريب ${money(p.owed)}؟`) && run(() => supabase.rpc("settle_pharmacy", { p_pharmacy: p.id, p_amount: p.owed }), `اتسجل إن ${p.name} حاسبت.`);
+  const settle = (p: Pharmacy) => confirm(t("{name} دفعت ل{brand} {owed}؟", { name: p.name, owed: money(p.owed) })) && run(() => supabase.rpc("settle_pharmacy", { p_pharmacy: p.id, p_amount: p.owed }), t("اتسجل إن {name} حاسبت.", { name: p.name }));
   return (
     <div className="stack">
-      <div className="small muted">الصيدلية الجديدة بتتضاف من <Link href="/admin/partners">الشركاء والعمولات</Link>، وبعدها اتفاق المستلزمات بيتكتب هنا.</div>
-      {pharmacies.length === 0 && <div className="card empty">لسه مفيش صيدليات.</div>}
+      <div className="small muted">{t("الصيدلية الجديدة بتتضاف من")}{" "}<Link href="/admin/partners">{t("الشركاء والعمولات")}</Link>{t("، وبعدها اتفاق المستلزمات بيتكتب هنا.")}</div>
+      {pharmacies.length === 0 && <div className="card empty">{t("لسه مفيش صيدليات.")}</div>}
       {pharmacies.map((p) => {
         const priced = active.filter((i) => p.prices[i.id]?.available).length;
         return (
           <article key={p.id} className="card card-pad stack" style={{ gap: 10 }}>
             <div className="row-between">
-              <div><b>{p.name}</b><div className="small muted">{p.districts.length ? p.districts.join("، ") : "المناطق لسه ماتحددتش"}</div></div>
-              <span className={"chip " + (p.supplies_active && p.active ? "chip-success" : "")}>{!p.active ? "الشريك موقوف" : p.supplies_active ? "بتستقبل طلبات" : "مش بتستقبل طلبات"}</span>
+              <div><b>{p.name}</b><div className="small muted">{p.districts.length ? all(p.districts).join(t("، ")) : t("المناطق لسه ماتحددتش")}</div></div>
+              <span className={"chip " + (p.supplies_active && p.active ? "chip-success" : "")}>{!p.active ? t("الشريك موقوف") : p.supplies_active ? t("بتستقبل طلبات") : t("مش بتستقبل طلبات")}</span>
             </div>
             <div className="small">
-              أسعار {priced} من {active.length} صنف · خصمها {pct(p.supply_discount)}%: للعميل {pct(p.customer_discount)}% ولقريب {pct(p.supply_discount - p.customer_discount)}% · وصّلت {p.delivered}، واعتذرت {p.declined}{p.accept_minutes !== null ? ` · بتقبل في ${p.accept_minutes} دقيقة` : ""}
+              {t("أسعار {priced} من {length} صنف · خصمها {supply_discount}%: للعميل {customer_discount}% ول{brand} {x}% · وصّلت {delivered}، واعتذرت {declined}{x2}", { priced, length: active.length, supply_discount: pct(p.supply_discount), customer_discount: pct(p.customer_discount), x: pct(p.supply_discount - p.customer_discount), delivered: p.delivered, declined: p.declined, x2: p.accept_minutes !== null ? t(" · بتقبل في {accept_minutes} دقيقة", { accept_minutes: p.accept_minutes }) : "" })}
             </div>
             <div className="row">
-              <button className="btn btn-sm" onClick={() => setOpen(open === p.id ? null : p.id)}>{open === p.id ? "قفل" : "الاتفاق والأسعار"}</button>
-              {Number(p.owed) > 0 && <button className="btn btn-sm" disabled={busy} onClick={() => settle(p)}>عليها {money(p.owed)}، سجّل إنها دفعت</button>}
+              <button className="btn btn-sm" onClick={() => setOpen(open === p.id ? null : p.id)}>{open === p.id ? t("قفل") : t("الاتفاق والأسعار")}</button>
+              {Number(p.owed) > 0 && <button className="btn btn-sm" disabled={busy} onClick={() => settle(p)}>{t("عليها {owed}، سجّل إنها دفعت", { owed: money(p.owed) })}</button>}
             </div>
             {open === p.id && <Terms p={p} items={active} busy={busy} run={run} />}
           </article>
@@ -50,6 +52,7 @@ export default function PharmacyTerms({ items, pharmacies, busy, run }: { items:
 const pct = (x: number) => Math.round(Number(x) * 1000) / 10;
 
 function Terms({ p, items, busy, run }: { p: Pharmacy; items: Item[]; busy: boolean; run: Run }) {
+  const { t } = useT();
   const supabase = supabaseBrowser();
   const [f, setF] = useState({
     districts: p.districts.join("، "), supply: String(pct(p.supply_discount)), customer: String(pct(p.customer_discount)), fee: String(Number(p.delivery_fee)),
@@ -63,10 +66,10 @@ function Terms({ p, items, busy, run }: { p: Pharmacy; items: Item[]; busy: bool
   const point = f.place.match(/^\s*(-?\d{1,2}(?:\.\d+)?)\s*[,،]\s*(-?\d{1,3}(?:\.\d+)?)\s*$/);
 
   async function save() {
-    if (Number(f.customer) > Number(f.supply)) { setError("خصم العميل مايزيدش عن خصم الصيدلية"); return; }
-    if (f.active && !f.phone.trim()) { setError("اكتب رقم واتساب الصيدلية، الطلبات بتوصلها عليه"); return; }
-    if (f.active && !districts.length && !point) { setError("اكتب المناطق اللي بتوصّلها، أو مكانها على الخريطة"); return; }
-    if (f.place.trim() && !point) { setError("المكان بيتكتب كده: 30.02, 31.47 (انسخه من خرايط جوجل)"); return; }
+    if (Number(f.customer) > Number(f.supply)) { setError(t("خصم العميل مايزيدش عن خصم الصيدلية")); return; }
+    if (f.active && !f.phone.trim()) { setError(t("اكتب رقم واتساب الصيدلية، الطلبات بتوصلها عليه")); return; }
+    if (f.active && !districts.length && !point) { setError(t("اكتب المناطق اللي بتوصّلها، أو مكانها على الخريطة")); return; }
+    if (f.place.trim() && !point) { setError(t("المكان بيتكتب كده: 30.02, 31.47 (انسخه من خرايط جوجل)")); return; }
     setError("");
     await run(async () => {
       // an emptied price stays saved but unavailable, so earlier orders keep making sense
@@ -76,38 +79,38 @@ function Terms({ p, items, busy, run }: { p: Pharmacy; items: Item[]; busy: bool
       return supabase.from("partners").update({
         districts, supply_discount: Number(f.supply) / 100, customer_discount: Number(f.customer) / 100, delivery_fee: Number(f.fee), delivery_minutes: Number(f.minutes),
         phone: f.phone.trim() || null, supplies_active: f.active, lat: point ? Number(point[1]) : null, lng: point ? Number(point[2]) : null }).eq("id", p.id);
-    }, `اتحفظ اتفاق ${p.name}. الطلبات اللي اتبعتت قبل كده سعرها زي ما هو.`);
+    }, t("اتحفظ اتفاق {name}. الطلبات اللي اتبعتت قبل كده سعرها زي ما هو.", { name: p.name }));
   }
   const field = (label: string, key: "phone" | "supply" | "customer" | "fee" | "minutes" | "place", props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
     <div className="field"><label htmlFor={p.id + key}>{label}</label><input id={p.id + key} className="input" value={f[key]} onChange={(e) => setF({ ...f, [key]: e.target.value })} {...props} /></div>
   );
   return (
     <div className="stack" style={{ borderTop: "1px solid var(--border)", paddingTop: 12 }} onChange={() => setError("")}>
-      <div className="field"><label htmlFor={p.id + "d"}>المناطق اللي بتوصّلها (افصل بفاصلة)</label>
-        <input id={p.id + "d"} className="input" value={f.districts} onChange={(e) => setF({ ...f, districts: e.target.value })} placeholder="التجمع الخامس، الرحاب" />
-        {unknown.length > 0 && <span className="small muted">{unknown.join("، ")}: اتأكد إن الاسم مكتوب زي ما العملاء بيكتبوه.</span>}</div>
+      <div className="field"><label htmlFor={p.id + "d"}>{t("المناطق اللي بتوصّلها (افصل بفاصلة)")}</label>
+        <input id={p.id + "d"} className="input" value={f.districts} onChange={(e) => setF({ ...f, districts: e.target.value })} placeholder={t("التجمع الخامس، الرحاب")} />
+        {unknown.length > 0 && <span className="small muted">{t("{x}: اتأكد إن الاسم مكتوب زي ما العملاء بيكتبوه.", { x: unknown.join("، ") })}</span>}</div>
       <div className="grid-3">
-        {field("خصم الصيدلية لينا %", "supply", { type: "number", min: 0, max: 50, step: 0.5 })}
-        {field("منه للعميل %", "customer", { type: "number", min: 0, max: 50, step: 0.5 })}
-        <div className="field"><label>والباقي لقريب</label><div style={{ paddingTop: 8 }}><b>{Math.max(0, Math.round((Number(f.supply) - Number(f.customer)) * 10) / 10)}%</b></div></div>
-        {field("التوصيل (جنيه)", "fee", { type: "number", min: 0 })}
-        {field("بتوصّل خلال (دقيقة)", "minutes", { type: "number", min: 10, max: 1440 })}
-        {field("واتساب الصيدلية", "phone", { inputMode: "tel" })}
+        {field(t("خصم الصيدلية لينا %"), "supply", { type: "number", min: 0, max: 50, step: 0.5 })}
+        {field(t("منه للعميل %"), "customer", { type: "number", min: 0, max: 50, step: 0.5 })}
+        <div className="field"><label>{t("والباقي ل{brand}")}</label><div style={{ paddingTop: 8 }}><b>{Math.max(0, Math.round((Number(f.supply) - Number(f.customer)) * 10) / 10)}%</b></div></div>
+        {field(t("التوصيل (جنيه)"), "fee", { type: "number", min: 0 })}
+        {field(t("بتوصّل خلال (دقيقة)"), "minutes", { type: "number", min: 10, max: 1440 })}
+        {field(t("واتساب الصيدلية"), "phone", { inputMode: "tel" })}
       </div>
-      {field("مكانها على الخريطة (اختياري)", "place", { placeholder: "30.02, 31.47", dir: "ltr" })}
-      <h3 className="section-title" style={{ margin: 0 }}>أسعارها قبل الخصم</h3>
+      {field(t("مكانها على الخريطة (اختياري)"), "place", { placeholder: "30.02, 31.47", dir: "ltr" })}
+      <h3 className="section-title" style={{ margin: 0 }}>{t("أسعارها قبل الخصم")}</h3>
       <div className="grid-2">
         {items.map((i) => (
           <div key={i.id} className="row-between">
-            <label htmlFor={p.id + i.id} style={{ flex: 1 }}>{i.name_ar} <span className="small muted">({i.unit})</span></label>
+            <label htmlFor={p.id + i.id} style={{ flex: 1 }}>{t(i.name_ar)} <span className="small muted">({t(`{qty} ${i.unit}`, { qty: 1 })})</span></label>
             <input id={p.id + i.id} className="input" style={{ width: 84 }} type="number" min={0} step={0.5} value={prices[i.id].price} onChange={(e) => setPrices({ ...prices, [i.id]: { ...prices[i.id], price: e.target.value } })} placeholder="—" />
-            <label className="small" style={{ display: "flex", gap: 4, alignItems: "center" }}><input type="checkbox" checked={prices[i.id].available} onChange={(e) => setPrices({ ...prices, [i.id]: { ...prices[i.id], available: e.target.checked } })} />موجود</label>
+            <label className="small" style={{ display: "flex", gap: 4, alignItems: "center" }}><input type="checkbox" checked={prices[i.id].available} onChange={(e) => setPrices({ ...prices, [i.id]: { ...prices[i.id], available: e.target.checked } })} />{t("موجود")}</label>
           </div>
         ))}
       </div>
-      <label className="row"><input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} />الصيدلية بتستقبل طلبات مستلزمات</label>
+      <label className="row"><input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} />{t("الصيدلية بتستقبل طلبات مستلزمات")}</label>
       {error && <div className="alert alert-danger" role="alert">{error}</div>}
-      <button className="btn btn-primary" disabled={busy} onClick={save}>احفظ الاتفاق والأسعار</button>
+      <button className="btn btn-primary" disabled={busy} onClick={save}>{t("احفظ الاتفاق والأسعار")}</button>
     </div>
   );
 }

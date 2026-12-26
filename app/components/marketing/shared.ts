@@ -1,6 +1,6 @@
 import { SITE_URL } from "@/lib/site";
 
-export type Say = (text: string, bad?: boolean) => void;
+export type Notify = (text: string, bad?: boolean) => void;
 /** Runs a database call and tells the person how it went */
 export type Act = (work: PromiseLike<{ error: unknown }>, done: string) => Promise<boolean>;
 
@@ -10,6 +10,6 @@ export const CHANNEL: Record<string, string> = {
 };
 export const goLink = (code: string) => `${SITE_URL}/go/${code}`;
 
-export async function copy(text: string, say: Say, done: string) {
-  try { await navigator.clipboard.writeText(text); say(done); } catch { say("النسخ ماشتغلش، علّم على الكلام وانسخه بإيدك", true); }
+export async function copy(text: string, notify: Notify, done: string) {
+  try { await navigator.clipboard.writeText(text); notify(done); } catch { notify("النسخ ماشتغلش، علّم على الكلام وانسخه بإيدك", true); }
 }
