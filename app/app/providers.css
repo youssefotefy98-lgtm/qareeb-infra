@@ -1,0 +1,24 @@
+/* Choosing a provider, and the nurse's "free now" switch */
+.pv { display: flex; gap: 12px; align-items: flex-start; text-align: start; width: 100%; }
+.pv-av { width: 60px; height: 60px; border-radius: 50%; object-fit: cover; background: var(--brand-tint); color: var(--brand-deep); display: grid; place-items: center; font-size: 24px; font-weight: 700; flex-shrink: 0; }
+.pv-main { display: grid; gap: 3px; min-width: 0; flex: 1; }
+.pv-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+.pv-top b { font-size: 16px; white-space: nowrap; }
+.pv-role { font-size: 13.5px; color: var(--ink-muted); }
+.pv-star { color: #B87503; }
+.pv-facts { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+.pv-facts > span { font-size: 12.5px; background: var(--surface); border-radius: 8px; padding: 3px 8px; }
+.pv-review { font-size: 13px; color: var(--ink-muted); line-height: 1.6; margin-top: 3px; }
+.pv-pick { font: inherit; color: inherit; cursor: pointer; text-align: start; width: 100%; border-width: 2px; }
+.pv-pick.on { border-color: var(--brand); background: var(--brand-tint); }
+.pv-pick.on .pv-facts > span { background: var(--surface-raised); }
+.pv-pick:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+
+.on-card { border-width: 2px; }
+.on-card.live { border-color: var(--success); background: var(--success-tint); }
+.on-hours { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.on-hours .btn { min-height: 48px; }
+.pf-steps { list-style: none; margin: 0; padding: 0; }
+.pf-steps li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 14.5px; }
+.pf-steps li:last-child { border-bottom: 0; }
+.pf-steps .ok { color: var(--success); font-weight: 700; }

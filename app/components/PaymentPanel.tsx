@@ -29,10 +29,11 @@ export function payChip(r: PayState): { cls: string; text: string } | null {
   if (r.status === "cancelled") return null;
   // nothing is owed before management sets the final price
   if (r.price_confirmed_at === null) return null;
+  if (Number(r.paid_amount) > Number(r.total)) return { cls: "chip-danger", text: tr("دفع زيادة") };
   if (r.payment_status === "paid") return { cls: "chip-success", text: tr("متدفع") };
-  if (r.payment_status === "waived") return { cls: "chip", text: tr("معفي من العربون") };
-  if (r.payment_status === "deposit_paid") return { cls: "chip-success", text: tr("العربون وصل") };
-  if (Number(r.deposit_due) > 0 && r.status !== "completed") return { cls: "chip-danger", text: tr("لسه العربون") };
+  if (r.payment_status === "waived") return { cls: "chip", text: tr("من غير دفع مقدم") };
+  if (r.payment_status === "deposit_paid") return { cls: "chip-success", text: tr("دفعة التأكيد وصلت") };
+  if (Number(r.deposit_due) > 0 && r.status !== "completed") return { cls: "chip-danger", text: tr("لسه مادفعش") };
   if (r.status === "completed" && Number(r.total) > Number(r.paid_amount)) return { cls: "chip-danger", text: tr("باقي فلوس") };
   return null;
 }
@@ -53,7 +54,7 @@ export default function PaymentPanel({ r, onChanged }: { r: PayState; onChanged:
   const [manual, setManual] = useState({ amount: "", method: "instapay", byNurse: false });
   const [waiveNote, setWaiveNote] = useState("");
   const owedBack = Math.max(Number(r.refund_due || 0) - Number(r.refunded_amount || 0), 0);
-  const [refund, setRefund] = useState({ amount: owedBack ? String(owedBack) : "", method: "instapay", note: "" });
+  const [refund, setRefund] = useState({ amount: owedBack ? String(owedBack) : "", method: (r.payments || []).some((p) => p.method === "card" && p.source === "customer") ? "card" : "instapay", note: "" });
 
   const left = Math.max(Number(r.total || 0) - Number(r.paid_amount || 0), 0);
   const pays = [...(r.payments || [])].sort((a, b) => b.created_at.localeCompare(a.created_at));
@@ -65,6 +66,15 @@ export default function PaymentPanel({ r, onChanged }: { r: PayState; onChanged:
     if (error) setMsg({ kind: "danger", text: errorText(error) });
     else { setMsg({ kind: "success", text: ok }); onChanged(); }
   }
+  // the money goes back through the payment company, and is recorded only when they say it went
+  const byCard = Math.max(0, pays.filter((p) => p.method === "card" && p.status === "confirmed" && p.source === (p.kind === "refund" ? "admin" : "customer") && !!p.reference)
+    .reduce((s, p) => s + (p.kind === "refund" ? -1 : 1) * Number(p.amount), 0));
+  const viaCard = byCard > 0 && refund.method === "card";
+  async function cardRefund(): Promise<{ error: unknown }> {
+    const res = await fetch("/api/admin/card", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ request: r.id, amount: Number(refund.amount) }) }).catch(() => null);
+    const j = await res?.json().catch(() => ({})) || {};
+    return { error: res?.ok ? null : j.error || t("مفيش رد من السيرفر. ماترجّعش المبلغ بطريقة تانية قبل ما تتأكد") };
+  }
   async function showReceipt(p: PaymentRow) {
     if (!p.receipt_path) return;
     const { data, error } = await supabase.storage.from("payment-receipts").createSignedUrl(p.receipt_path, 600);
@@ -75,10 +85,10 @@ export default function PaymentPanel({ r, onChanged }: { r: PayState; onChanged:
   return (
     <>
       <h3 className="section-title">{t("الدفع")}</h3>
-      <div className="price-row"><span>{Number(r.deposit_due) > 0 && Number(r.deposit_due) >= Number(r.total) ? t("مطلوب مقدماً قبل الحركة (كامل)") : t("العربون المطلوب قبل الحركة")}</span><span>{Number(r.deposit_due) > 0 ? money(r.deposit_due) : t("مفيش")}</span></div>
+      <div className="price-row"><span>{Number(r.deposit_due) > 0 && Number(r.deposit_due) >= Number(r.total) ? t("مطلوب مقدماً قبل الحركة (كامل)") : t("دفعة التأكيد قبل الحركة")}</span><span>{Number(r.deposit_due) > 0 ? money(r.deposit_due) : t("مفيش")}</span></div>
       <div className="price-row" style={{ color: "var(--success)" }}><span>{t("اتدفع")}</span><span>{money(r.paid_amount)}</span></div>
       <div className="price-row"><span>{t("الباقي على العميل")}</span><span>{money(left)}</span></div>
-      {r.payment_status === "waived" && <div className="small muted">{t("معفي من العربون{x}", { x: r.deposit_waived_note ? `: ${r.deposit_waived_note}` : "" })}</div>}
+      {r.payment_status === "waived" && <div className="small muted">{t("من غير دفع مقدم{x}", { x: r.deposit_waived_note ? `: ${r.deposit_waived_note}` : "" })}</div>}
       {msg && <div className={"alert alert-" + msg.kind} style={{ marginTop: 8 }}>{msg.text}</div>}
 
       {pays.length > 0 && (
@@ -158,7 +168,7 @@ export default function PaymentPanel({ r, onChanged }: { r: PayState; onChanged:
             {owedBack > 0 ? t("💸 مستحق للعميل {owedBack}، سجّل الاسترداد بعد ما ترجّعه", { owedBack: money(owedBack) }) : t("استرداد للعميل (شكوى أو تعويض)")}
           </summary>
           <div className="stack" style={{ marginTop: 10 }}>
-            <div className="small muted">{t("رجّع الفلوس خلال 7 أيام بنفس طريقة الدفع، وبعدين سجّلها هنا. العميل هيوصله واتساب.")}</div>
+            <div className="small muted">{viaCard ? t("المبلغ بيرجع على كارت العميل على طول (لحد {byCard})، وبيوصله واتساب.", { byCard: money(byCard) }) : t("رجّع الفلوس خلال 7 أيام بنفس طريقة الدفع، وبعدين سجّلها هنا. العميل هيوصله واتساب.")}</div>
             <div className="grid-2">
               <div className="field"><label>{t("المبلغ")}</label>
                 <input className="input" type="number" min={1} max={Number(r.paid_amount)} value={refund.amount} onChange={(e) => setRefund({ ...refund, amount: e.target.value })} /></div>
@@ -168,20 +178,22 @@ export default function PaymentPanel({ r, onChanged }: { r: PayState; onChanged:
                 </select></div>
             </div>
             <input className="input" value={refund.note} onChange={(e) => setRefund({ ...refund, note: e.target.value })} placeholder={t("ملاحظة (مثلاً: رقم العملية)")} />
-            <button className="btn btn-sm" disabled={busy || !Number(refund.amount)} onClick={() => run(
-              () => supabase.rpc("record_refund", { p_request: r.id, p_amount: Number(refund.amount), p_method: refund.method, p_note: refund.note || null }),
-              t("اتسجل الاسترداد ووصل العميل رسالة."))}>{t("سجّل الاسترداد")}</button>
+            {viaCard
+              ? <button className="btn btn-sm btn-danger" disabled={busy || !Number(refund.amount)} onClick={() => run(cardRefund, t("الفلوس رجعت على كارت العميل ووصله رسالة."))}>{busy ? t("بيرجّع...") : t("رجّع على الفيزا")}</button>
+              : <button className="btn btn-sm" disabled={busy || !Number(refund.amount)} onClick={() => run(
+                () => supabase.rpc("record_refund", { p_request: r.id, p_amount: Number(refund.amount), p_method: refund.method, p_note: refund.note || null }),
+                t("اتسجل الاسترداد ووصل العميل رسالة."))}>{t("سجّل الاسترداد")}</button>}
           </div>
         </details>
       )}
 
       {depositMissing(r) && ["new", "offered", "nurse_accepted"].includes(r.status) && (
         <details style={{ marginTop: 8 }}>
-          <summary className="small" style={{ cursor: "pointer", color: "var(--ink-muted)", fontWeight: 600 }}>{t("إعفاء من العربون (عميل نعرفه)")}</summary>
+          <summary className="small" style={{ cursor: "pointer", color: "var(--ink-muted)", fontWeight: 600 }}>{t("أكّد من غير دفع مقدم (عميل نعرفه)")}</summary>
           <div className="row" style={{ gap: 6, marginTop: 8 }}>
             <input className="input" value={waiveNote} onChange={(e) => setWaiveNote(e.target.value)} placeholder={t("السبب، بيتسجل في سجل النشاط")} />
             <button className="btn btn-sm" disabled={busy || !waiveNote.trim()} onClick={() => run(
-              () => supabase.rpc("waive_deposit", { p_request: r.id, p_note: waiveNote }), t("اتعفى من العربون. تقدر تأكد الحركة."))}>{t("اعفي")}</button>
+              () => supabase.rpc("waive_deposit", { p_request: r.id, p_note: waiveNote }), t("تمام، من غير دفع مقدم. تقدر تأكد الحركة."))}>{t("اسمح")}</button>
           </div>
         </details>
       )}

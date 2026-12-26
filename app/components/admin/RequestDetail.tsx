@@ -102,7 +102,7 @@ export default function RequestDetail({ r, onClose, onChanged: changed, onDelete
   const applyDiscount = () => run(() => supabase.rpc("apply_discount", { p_request: r.id, p_amount: Number(discount || 0), p_reason: discountReason }),
     Number(discount || 0) > 0 ? say("اتعمل الخصم واتحسب السعر من جديد.") : say("اتشال الخصم."));
   const setPrice = () => run(() => supabase.rpc("set_request_price", { p_request: r.id, p_total: Number(finalPrice || 0), p_note: priceNote || null }),
-    say("السعر النهائي اتسجل واتبعت للعميل على واتساب مع العربون المطلوب."));
+    say("السعر النهائي اتسجل واتبعت للعميل على واتساب مع المبلغ المطلوب."));
   const closeUrgent = () => urgent && run(() => supabase.rpc("close_patient_urgent", { p_visit: urgent.id }), say("اتسجل إنك تابعت الحالة، واتشالت من القايمة."));
   const closeReading = () => reading && run(() => supabase.rpc("close_reading_alert", { p_visit: reading.id }), say("اتسجل إنك تابعت القراءة، واتشالت من القايمة."));
   const renew = () => {
@@ -234,7 +234,7 @@ export default function RequestDetail({ r, onClose, onChanged: changed, onDelete
                 <button className="btn btn-sm" disabled={busy} style={{ alignSelf: "flex-start" }}
                   onClick={() => confirm(say("{full_name} اعتذر بعد ما وافق؟ الطلب هيرجع يدوّر على ممرض تاني.", { full_name: o.nurses?.full_name })) && recordReply(false, o.id)}>{say("اعتذر بعد ما وافق")}</button>
               )}
-              {r.status === "nurse_accepted" && depositMissing(r) && <div className="small muted">{say("الحركة بتتأكد بعد ما العربون يوصل.")}</div>}
+              {r.status === "nurse_accepted" && depositMissing(r) && <div className="small muted">{say("الحركة بتتأكد بعد ما الدفعة المطلوبة توصل.")}</div>}
               {waitingFor.length > 0 && (
                 <section>
                   <h3 className="section-title">{say("مستنيين ردهم")}</h3>
@@ -254,6 +254,9 @@ export default function RequestDetail({ r, onClose, onChanged: changed, onDelete
                   <h3 className="section-title">{say("اعتذروا ({length})", { length: declined.length })}</h3>
                   {declined.map((x) => <div key={x.id} className="price-row"><span>{x.nurses?.full_name}</span><span className="muted small">{x.decline_reason ? DECLINE_LABEL[x.decline_reason] || say("سبب تاني") : say("من غير سبب")}</span></div>)}
                 </section>
+              )}
+              {r.chosen && canPrice && (
+                <div className="alert alert-info small">{say("⭐ العميل اختار")}{" "}<b>{r.chosen.full_name}</b>{" "}{r.chosen_only ? say("بنفسه، ومش عايز حد غيره. لو هتبعت لحد تاني كلّمه الأول.") : say("بنفسه. لو اعتذر، بنسأل أقرب المتاحين.")}</div>
               )}
               {canOffer && (
                 <section className="stack" style={{ gap: 8 }}>

@@ -8,7 +8,11 @@ import { SAID, cameByLink, sendOrigin } from "@/lib/origin";
 import { cairoLocalToIso, errorText } from "@/lib/format";
 import { DISTRICTS, districtInArabic } from "@/lib/districts";
 import { PKG_GROUPS, cadence, pct } from "@/lib/packages";
+import RefundPolicy from "@/components/customer/RefundPolicy";
 import type { PublicPkg } from "@/lib/public-data";
+import type { Provider } from "@/lib/providers";
+import ProviderPicker from "@/components/customer/ProviderPicker";
+import ProviderCard from "@/components/customer/ProviderCard";
 import { useT } from "@/components/I18n";
 import LangSwitch from "@/components/LangSwitch";
 import { localeOf, pageLang } from "@/lib/i18n";
@@ -50,6 +54,8 @@ export default function BookingFlow() {
   const [said, setSaid] = useState("");
   const [askFrom, setAskFrom] = useState(false);
   useEffect(() => setAskFrom(!cameByLink()), []);
+  const [pay, setPay] = useState<{ card: boolean } | null>(null);
+  useEffect(() => { supabase.rpc("public_contact").then(({ data }: { data: { card: boolean } | null }) => setPay(data)); }, [supabase]);
   const [locating, setLocating] = useState(false);
   const [locError, setLocError] = useState("");
   function locate() {
@@ -93,20 +99,42 @@ export default function BookingFlow() {
   const shift = isShift(service?.kind);
   const urgent = f.when === "asap" && service?.kind === "quick" && !pkg;
 
+  // who is really free at this time: asked again every time the family reaches the step
+  const [providers, setProviders] = useState<Provider[] | null>(null);
+  const [providerId, setProviderId] = useState<string | null | undefined>(undefined);
+  const [onlyThis, setOnlyThis] = useState(false);
+  const chosen = providers?.find((p) => p.id === providerId);
+  const visitAt = () => (f.when === "asap" ? new Date(Date.now() + 60 * 60000).toISOString() : cairoLocalToIso(f.at));
+  useEffect(() => {
+    if (step !== 4) return;
+    let live = true;
+    setProviders(null);
+    supabase.rpc("public_providers", { p_service: f.serviceId, p_zone: f.zoneId, p_at: visitAt(), p_package: mode === "package" && pkg ? pkg.id : null, p_district: f.district || null,
+      p_lat: f.abroad ? null : f.lat, p_lng: f.abroad ? null : f.lng }).then(({ data }: { data: Provider[] | null }) => {
+      if (!live) return;
+      const list = data || [];
+      setProviders(list);
+      // someone picked before the time or the place changed may not be free any more; with nobody to pick, we look for them
+      setProviderId((id) => (!list.length ? null : id && !list.some((p) => p.id === id) ? undefined : id));
+    });
+    return () => { live = false; };
+  }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const canNext = useMemo(() => {
     if (step === 1) return mode === "package" ? !!pkg : !!f.serviceId;
     if (step === 2) return !!f.zoneId && f.district.trim().length >= 2 && f.address.trim().length >= 8 && (f.when === "asap" || !!f.at);
     if (step === 3) return f.patientName.trim().length >= 2 && !typedProblem("age", f.age) && healthReady(health, shift);
-    if (step === 4) return f.name.trim().length >= 2 && (f.abroad ? foreign(f.phone) && f.localName.trim().length >= 2 && egyptian(f.localPhone) : egyptian(f.phone));
+    if (step === 4) return !!providers && (!providers.length || providerId !== undefined);
+    if (step === 5) return f.name.trim().length >= 2 && (f.abroad ? foreign(f.phone) && f.localName.trim().length >= 2 && egyptian(f.localPhone) : egyptian(f.phone));
     return true;
-  }, [step, f, health, shift]);
+  }, [step, f, health, shift, providers, providerId]);
   // the patient step has two tabs: the arrows go through both
   const next = () => { if (step === 3 && tab === "case") setTab("wishes"); else setStep(step + 1); window.scrollTo(0, 0); };
   const back = () => { if (step === 3 && tab === "wishes") setTab("case"); else setStep(step - 1); window.scrollTo(0, 0); };
 
   async function submit() {
     setBusy(true); setError("");
-    const at = f.when === "asap" ? new Date(Date.now() + 60 * 60000).toISOString() : cairoLocalToIso(f.at);
+    const at = visitAt();
     const { data, error } = await supabase.rpc("public_book", {
       p_customer_name: f.name, p_phone: f.phone, p_patient_name: f.patientName,
       p_age: numberFrom(f.age), p_gender: f.gender || null, p_address: f.address, p_zone: f.zoneId,
@@ -116,8 +144,14 @@ export default function BookingFlow() {
       p_district: districtInArabic(f.district, say) || null, p_lat: f.abroad ? null : f.lat, p_lng: f.abroad ? null : f.lng,   // abroad: this phone is not at the patient's
       p_package: mode === "package" && pkg ? pkg.id : null,
       ...(f.abroad ? { p_local_name: f.localName, p_local_phone: f.localPhone } : {}),
+      ...(chosen ? { p_provider: chosen.id, p_provider_only: onlyThis } : {}),
     });
-    if (error) { setBusy(false); setError(errorText(error)); return; }
+    if (error) {
+      setBusy(false);
+      setError(errorText(error));
+      if (/مابقاش متاح/.test(error.message || "")) { setProviderId(undefined); setStep(4); }   // taken a moment ago: pick someone else
+      return;
+    }
     // the request is in: if the file does not follow, the tracking page asks for it again
     await supabase.rpc("public_case_save", { p_token: data.token, p_data: toCase(health, wishes, shift) });
     let failed = false;
@@ -140,7 +174,7 @@ export default function BookingFlow() {
       </header>
 
       <div className="m-body">
-        <div className="steps" aria-label={say("الخطوة {step} من 5", { step })}>{[1, 2, 3, 4, 5].map((i) => <span key={i} className={i <= step ? "on" : ""} />)}</div>
+        <div className="steps" aria-label={say("الخطوة {step} من 6", { step })}>{[1, 2, 3, 4, 5, 6].map((i) => <span key={i} className={i <= step ? "on" : ""} />)}</div>
         {error && <div className="alert alert-danger">{error}</div>}
 
         {step === 1 && (
@@ -267,6 +301,21 @@ export default function BookingFlow() {
 
         {step === 4 && (
           <>
+            <h2 className="m-title">{say("اختار مين ييجي لك")}</h2>
+            {!providers ? <div className="m-card empty" aria-live="polite">{say("بنشوف مين متاح في ميعادك...")}</div> : providers.length ? (
+              <>
+                <div className="small muted">{say("دول المتاحين في ميعادك، وكلهم راجعنا ورقهم.")}</div>
+                <ProviderPicker list={providers} wish={wishes.gender} value={providerId} onPick={setProviderId} only={onlyThis} onOnly={setOnlyThis} sessions={mode === "package" && pkg ? pkg.sessions : 1} />
+              </>
+            ) : (
+              <div className="m-card"><b>{say("محدش مأكد إنه متاح في الميعاد ده")}</b>
+                <p className="small muted" style={{ margin: "6px 0 0" }}>{say("كمّل الطلب وإحنا هنكلم المناسبين ونبلغك، أو ارجع وغيّر الميعاد.")}</p></div>
+            )}
+          </>
+        )}
+
+        {step === 5 && (
+          <>
             <h2 className="m-title">{say("نكلمك على إيه؟")}</h2>
             <div className="field"><label>{say("اسمك")}</label>
               <input className="input" autoComplete="name" value={f.name} onChange={(e) => set("name", e.target.value)} /></div>
@@ -296,7 +345,7 @@ export default function BookingFlow() {
           </>
         )}
 
-        {step === 5 && service && (
+        {step === 6 && service && (
           <>
             <h2 className="m-title">{say("راجع طلبك")}</h2>
             <div className="m-card">
@@ -306,14 +355,16 @@ export default function BookingFlow() {
                 <dt>{say("المنطقة")}</dt><dd>{say("{district}، {name_ar}{x}", { district: f.district, name_ar: say(zones.find((z) => z.id === f.zoneId)?.name_ar || ""), x: f.lat ? " 📍" : "" })}</dd>
                 <dt>{say("العنوان")}</dt><dd>{f.address}</dd>
                 <dt>{say("الميعاد")}</dt><dd>{f.when === "asap" ? say("في أقرب وقت") : new Date(cairoLocalToIso(f.at)).toLocaleString(localeOf(pageLang()), { timeZone: "Africa/Cairo", weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" })}</dd>
+                <dt>{say("مقدم الخدمة")}</dt><dd>{chosen ? <ProviderCard p={chosen} /> : say("أنسب المتاحين")}</dd>
                 <dt>{say("المريض")}</dt><dd>{f.patientName}{f.age ? say("، {age} سنة", { age: f.age }) : ""}</dd>
                 <dt>{say("الموبايل")}</dt><dd className="ltr">{f.phone}</dd>
                 {f.abroad && <><dt>{say("في مصر")}</dt><dd>{say("{localName}،", { localName: f.localName })}{" "}<bdi className="ltr">{f.localPhone}</bdi></dd></>}
               </dl>
               <div className="alert alert-info small" style={{ marginTop: 10 }}>
-                <b>{say("السعر على حسب حالة المريض.")}</b>{" "}{say("بعد ما تبعت الطلب، مختص هيراجع الحالة ويبعتلك السعر النهائي على واتساب خلال دقايق، وقبل أي دفع.{x}{x2}", { x: mode === "package" && pkg ? say(" والباقة عليها خصم {discount} عن الجلسات المنفصلة، وبتدفع أسبوع بأسبوع.", { discount: pct(pkg.discount) }) : say(" والحجز بيتأكد بعربون بسيط بعد ما توافق على السعر."), x2: f.promo && mode !== "package" ? say(" وكود الخصم هيتحسب في السعر النهائي.") : "" })}
+                <b>{say("السعر على حسب حالة المريض.")}</b>{" "}{say("بعد ما تبعت الطلب، مختص هيراجع الحالة ويبعتلك السعر النهائي على واتساب خلال دقايق، وقبل أي دفع.{x}{x2}", { x: mode === "package" && pkg ? say(" والباقة عليها خصم {discount} عن الجلسات المنفصلة، وبتدفع أسبوع بأسبوع.", { discount: pct(pkg.discount) }) : pay?.card ? say(" والدفع بالفيزا من لينك المتابعة، بعد ما توافق على السعر.") : "", x2: f.promo && mode !== "package" ? say(" وكود الخصم هيتحسب في السعر النهائي.") : "" })}
               </div>
             </div>
+            <RefundPolicy fee={null} isPackage={mode === "package" && !!pkg} open />
             <label className="check" style={{ alignItems: "flex-start", gap: 10 }}>
               <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} style={{ marginTop: 5 }} />
               <span className="small">{say("موافق على")}{" "}<a href="/terms" target="_blank">{say("شروط الخدمة")}</a>{" "}{say("و")}<a href="/privacy" target="_blank">{say("سياسة الخصوصية")}</a>{say("، وإن أي دوا أو محلول هيكون بروشتة طبيب.")}</span>
@@ -323,7 +374,7 @@ export default function BookingFlow() {
 
         <div className="grid-2" style={{ marginTop: 4 }}>
           {step > 1 ? <button type="button" className="btn" onClick={back}>{say("رجوع")}</button> : <span />}
-          {step < 5
+          {step < 6
             ? <button type="button" className="btn btn-primary" disabled={!canNext} onClick={next}>{say("التالي")}</button>
             : <button type="button" className="btn btn-primary" disabled={busy || !agree} onClick={submit}>{busy ? say("بيسجل...") : say("ابعت الطلب")}</button>}
         </div>

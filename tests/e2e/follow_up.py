@@ -3,7 +3,7 @@ Same local setup as flows.py. Screenshots: $E2E_OUT/follow-up."""
 import os, re, subprocess, sys, time
 from playwright.sync_api import sync_playwright, expect
 sys.path.insert(0, os.path.dirname(__file__))
-from crawl import cookie_for, BASE
+from crawl import cookie_for, choose_for_me, BASE
 
 OUT = os.environ.get("E2E_OUT", "/tmp/qareeb-e2e") + "/follow-up"; os.makedirs(OUT, exist_ok=True)
 q = lambda sql: subprocess.check_output(["psql", "-X", "-tAq", "-h", "/tmp/pg", "-p", "5544", "-U", "postgres", "-d", "qareeb_e2e", "-c", sql]).decode().strip()
@@ -42,7 +42,7 @@ with sync_playwright() as p:
     fam.get_by_role("button", name="القاهرة", exact=True).click(); fam.get_by_placeholder(re.compile("مدينة نصر")).fill("الدقي"); fam.get_by_placeholder(re.compile("رقم العمارة")).fill("شارع مصدق عمارة 9")
     assert fam.get_by_role("button", name=re.compile("حدد مكاني")).count() == 0      # their location is not the patient's
     nxt.click()
-    fam.locator("input.input:visible").first.fill("الحاجة سعاد"); fam.get_by_role("button", name="لا", exact=True).click(); nxt.click(); nxt.click()
+    fam.locator("input.input:visible").first.fill("الحاجة سعاد"); fam.get_by_role("button", name="لا", exact=True).click(); nxt.click(); nxt.click(); choose_for_me(fam)
     expect(fam.get_by_label("أنا برّه مصر")).to_be_checked()
     ins = fam.locator("input.input:visible"); ins.nth(0).fill("سمير"); ins.nth(1).fill("0501234567")
     expect(fam.get_by_text("ابدأ الرقم بعلامة", exact=False)).to_be_visible(); expect(nxt).to_be_disabled()
@@ -56,7 +56,7 @@ with sync_playwright() as p:
 
     # ---- readings over the package ----
     q(f"delete from offers where request_id='{req}'; update requests set price_confirmed_at=now(), status='in_progress', total=1400, unit_price=200, payment_status='waived' where id='{req}'")
-    R = [("130/80", 160), ("14/9", 190), ("145/90", 210), ("138/85", 175), ("135/85", 150)]
+    R = [("130/80", 160), ("140/90", 190), ("145/90", 210), ("138/85", 175), ("135/85", 150)]
     for i, (bp, sugar) in enumerate(R):
         v = q(f"insert into visits (request_id,nurse_id,starts_at,ends_at,status,session_no) values ('{req}','{nurse}',now()-interval '{6 - i} days',now()-interval '{6 - i} days'+interval '1 hour','completed',{i + 1}) returning id")
         q(f"insert into shift_reports (visit_id,nurse_id,vitals,medications,notes,condition,photo_paths) values ('{v}','{nurse}','{{\"bp\":\"{bp}\",\"sugar\":{sugar}}}','[]','الحالة كويسة','stable','{{}}')")
@@ -66,7 +66,7 @@ with sync_playwright() as p:
     shot(fam, "4-family-chart", vc)
     box = vc.locator("svg").first.bounding_box(); fam.mouse.move(box["x"] + box["width"] * .1, box["y"] + 40)
     expect(vc.locator(".vc-now").first).to_have_text("130/80")
-    vc.locator("summary").first.click(); expect(vc.get_by_text("140/90")).to_be_visible()                 # 14/9 is 140/90
+    vc.locator("summary").first.click(); expect(vc.get_by_text("140/90")).to_be_visible()
     print("PASS the family sees the chart, touches a point, and reads the table")
 
     # ---- management: limits, alert ----

@@ -3,7 +3,8 @@ import SiteShell, { Crumbs, CtaBand, Faq } from "@/components/customer/SiteShell
 import ChatButton from "@/components/customer/ChatButton";
 import Guarantee from "@/components/customer/Guarantee";
 import Icon from "@/components/customer/Icon";
-import { ABROAD_FAQ, ABROAD_PAY, ABROAD_PLANS, ABROAD_STEPS } from "@/lib/marketing";
+import { ABROAD_CARD_ANSWER, ABROAD_CARD_QUESTION, ABROAD_FAQ, ABROAD_PAY, ABROAD_PAY_CARD, ABROAD_PLANS, ABROAD_STEPS } from "@/lib/marketing";
+import { publicCardOn } from "@/lib/public-data";
 import { BRAND, SITE_URL } from "@/lib/site";
 import { CITIES, crumbsLd, faqLd, pageMeta, provider } from "@/lib/seo";
 import { getT } from "@/lib/i18n-server";
@@ -14,11 +15,15 @@ const ASK = "أنا مسافر برّه مصر وعايز رعاية لأهلي 
 
 export const generateMetadata = () => pageMeta({ title: TITLE, path: PATH, description: "مسافر وأهلك في القاهرة أو الجيزة؟ احجز ممرض أو مساعد تمريض برقمك الدولي، وتابع الزيارة واقرا تقريرها ورسم الضغط والسكر من مكانك." });
 
+export const dynamic = "force-dynamic";
+
 export default async function Abroad() {
   const { t, all } = await getT();
+  const card = await publicCardOn();
+  const faq = card ? ABROAD_FAQ.map((x) => (x.q === ABROAD_CARD_QUESTION ? { ...x, a: ABROAD_CARD_ANSWER } : x)) : ABROAD_FAQ;
   const jsonLd = [
     { "@context": "https://schema.org", "@type": "Service", name: TITLE, url: SITE_URL + PATH, serviceType: "Home nursing for parents of Egyptians abroad", provider, areaServed: CITIES },
-    faqLd(ABROAD_FAQ), crumbsLd([{ name: t("أهلك في مصر"), path: PATH }]),
+    faqLd(faq), crumbsLd([{ name: t("أهلك في مصر"), path: PATH }]),
   ];
   return (
     <SiteShell chatText={t(ASK)} jsonLd={jsonLd} bookHref={BOOK}>
@@ -36,11 +41,11 @@ export default async function Abroad() {
         <p className="muted small" style={{ marginTop: 14 }}>{t("محتاج زيارة واحدة بس، زي حقنة أو غيار جرح؟")}{" "}<Link href={BOOK}>{t("احجزها من هنا")}</Link>{t(". والسعر بيتحدد على حسب الحالة، وبيوصلك قبل أي دفع.")}</p>
       </section>
       <section className="lp-wrap st-sec"><h2>{t("هتدفع إزاي وإنت برّه")}</h2>
-        <ul className="st-std" style={{ marginTop: 26 }}>{all(ABROAD_PAY).map((x) => <li key={x.t}><span className="st-ic"><Icon name={x.icon} /></span><div><h3>{x.t}</h3><p className="muted">{x.d}</p></div></li>)}</ul>
-        <p className="muted small" style={{ marginTop: 14 }}>{t("بنراجع الحالة ونبعتلك السعر وبيانات التحويل على واتساب الأول، فمش هتدفع حاجة قبل ما تعرف السعر.")}</p>
+        <ul className="st-std" style={{ marginTop: 26 }}>{all(card ? ABROAD_PAY_CARD : ABROAD_PAY).map((x) => <li key={x.t}><span className="st-ic"><Icon name={x.icon} /></span><div><h3>{x.t}</h3><p className="muted">{x.d}</p></div></li>)}</ul>
+        <p className="muted small" style={{ marginTop: 14 }}>{t("بنراجع الحالة ونبعتلك السعر وطريقة الدفع على واتساب الأول، فمش هتدفع حاجة قبل ما تعرف السعر.")}</p>
       </section>
       <section className="lp-wrap st-sec"><Guarantee /></section>
-      <section className="lp-wrap st-sec st-split"><div><h2>{t("أسئلة المسافرين")}</h2></div><Faq list={ABROAD_FAQ} /></section>
+      <section className="lp-wrap st-sec st-split"><div><h2>{t("أسئلة المسافرين")}</h2></div><Faq list={faq} /></section>
       <CtaBand title={t("{brand} جنب أهلك وإنت بعيد")} text={t("احكيلنا الحالة، ومختص يراجعها ويرد عليك على واتساب.")} bookHref={BOOK} chatText={t(ASK)} />
     </SiteShell>
   );

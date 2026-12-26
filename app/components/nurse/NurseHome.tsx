@@ -13,6 +13,7 @@ import NurseDocs from "@/components/nurse/NurseDocs";
 import NurseLocation from "@/components/nurse/NurseLocation";
 import PushCard from "@/components/nurse/PushCard";
 import PulseCard from "@/components/nurse/PulseCard";
+import PresenceCard, { ConfirmSchedule, usePresence } from "@/components/nurse/PresenceCard";
 import WeekStrip from "@/components/nurse/WeekStrip";
 import InstallApp from "@/components/InstallApp";
 import { useT } from "@/components/I18n";
@@ -35,12 +36,15 @@ export default function NurseHome() {
   const [msg, setMsg] = useState<{ kind: "danger" | "success"; text: string } | null>(null);
   const [, tick] = useState(0);
 
+  const { p: presence, reload: reloadPresence } = usePresence();
+
   const load = useCallback(async () => {
+    reloadPresence();
     const [s, o, v] = await Promise.all([supabase.rpc("my_summary"), supabase.rpc("my_offers"), supabase.rpc("my_visits")]);
     if (s.data?.[0]) setSummary(s.data[0]);
     setOffers((o.data as Offer[]) || []);
     setVisits((v.data as NextVisit[]) || []);
-  }, [supabase]);
+  }, [supabase, reloadPresence]);
 
   useEffect(() => {
     load();
@@ -108,10 +112,13 @@ export default function NurseHome() {
         )}
 
         {open.length > 0 && <h2 className="m-title">{open.length === 1 ? say("طلب جديد ليك") : say("{length} طلبات جديدة ليك", { length: open.length })}</h2>}
-        {open.map((o) => <OfferCard key={o.offer_id} o={o} female={female} busy={busy === o.offer_id} onReply={(yes, why) => respond(o, yes, why)} />)}
+        {open.map((o) => <OfferCard key={o.offer_id} o={o} chosen={presence?.chosen_offers.includes(o.offer_id)} female={female} busy={busy === o.offer_id} onReply={(yes, why) => respond(o, yes, why)} />)}
 
         {waiting.length > 0 && <h2 className="m-title">{say("{x} عليها، ومستنية التأكيد", { x: g(say("وافقتي"), say("وافقت")) })}</h2>}
         {waiting.map((o) => <WaitingCard key={o.offer_id} o={o} female={female} busy={busy === o.offer_id} onWithdraw={() => respond(o, false, "other")} />)}
+
+        {presence && <PresenceCard p={presence} female={female} onDone={reloadPresence} />}
+        {presence && <ConfirmSchedule p={presence} female={female} onDone={reloadPresence} />}
 
         {/* what stops requests from arriving comes before "no requests" */}
         <ContractBanner />

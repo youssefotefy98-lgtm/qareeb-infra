@@ -35,6 +35,11 @@ export async function publicCatalog(): Promise<{ services: PublicService[]; what
   return { services: services || [], whatsapp: contact?.whatsapp || null };
 }
 
+/** Do clients pay by card now, or still by transfer? */
+export async function publicCardOn(): Promise<boolean> {
+  return !!(await get<{ card?: boolean }>("rpc/public_contact", { method: "POST", body: "{}" }))?.card;
+}
+
 /** Reviews management published, and the real counters (shown only once they are worth showing) */
 export async function publicProof(): Promise<{ reviews: Review[]; stats: Stats | null }> {
   const [reviews, stats] = await Promise.all([

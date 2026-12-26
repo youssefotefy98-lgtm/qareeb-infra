@@ -38,14 +38,17 @@ if (price.total != null) {
   }
   lines.push(line);
   if (r.price_confirmed === false) lines.push('🔍 ده سعر مبدئي من الجدول. راجع الحالة وحدد السعر النهائي من لوحة الإدارة (الطلب ← السعر النهائي)، والعميل هيوصله تلقائياً.');
-  else if (needDeposit) lines.push('💳 ' + (Number(r.sessions) > 1 ? (deposit >= Number(price.total) ? 'الباقة مقدماً' : 'أول أسبوع مقدماً') : deposit >= Number(price.total) ? 'مطلوب مقدماً' : 'العربون') + ': ' + deposit + ' ج (ماتأكدش الحركة قبل ما يوصل)');
+  else if (needDeposit) lines.push('💳 ' + (Number(r.sessions) > 1 ? (deposit >= Number(price.total) ? 'الباقة مقدماً' : 'أول أسبوع مقدماً') : deposit >= Number(price.total) ? 'مطلوب مقدماً' : 'دفعة تأكيد الحجز') + ': ' + deposit + ' ج (ماتأكدش الحركة قبل ما يوصل)');
 } else {
   lines.push('السعر: لسه متحسبش (راجع جدول الأسعار)');
 }
 lines.push('');
 const auto = r.auto_offers || [];
 const s = r.suggestions || [];
-if (auto.length) {
+if (r.chosen) {
+  lines.push('⭐ العميل اختار بنفسه: ' + r.chosen + (r.chosen_only ? ' (ومش عايز حد غيره)' : ''));
+  lines.push('اتبعتله الطلب، ولو اعتذر ' + (r.chosen_only ? 'العميل هيختار حد تاني.' : 'بنسأل أقرب المتاحين لوحدنا.'));
+} else if (auto.length) {
   lines.push('📲 اتبعت تلقائياً على التطبيق لـ: ' + auto.join('، '));
   lines.push('أول واحد يقول متاح هيوصلك، وانت تأكّد عليه يتحرك.');
 } else if (s.length) {
@@ -76,15 +79,16 @@ if (cfg.notifyCustomers && ['website', 'partner', 'admin', 'phone'].includes(r.s
     L.push('', 'هنراجع حالة المريض ونبعتلك السعر النهائي هنا خلال دقايق، وبعدها تأكد الحجز.');
   } else if (needDeposit) {
     L.push('');
-    L.push('💳 عشان الحجز يتأكد والممرض يتحرك، حوّل ' + (Number(r.sessions) > 1 ? (deposit >= Number(price.total) ? 'قيمة الباقة ' : 'أول أسبوع ') : deposit >= Number(price.total) ? 'المبلغ ' : 'العربون ') + deposit + ' ج' + (deposit < Number(price.total) ? ' (أو المبلغ كامل ' + price.total + ' ج)' : '') + ' على:');
-    if (pay.instapay) L.push('إنستاباي: ' + pay.instapay);
-    if (pay.wallet) L.push('محفظة: ' + pay.wallet);
-    if (!pay.instapay && !pay.wallet) L.push('(بيانات التحويل هتوصلك من فريق رفيق هوم كير في رسالة حالاً)');
-    else {
+    L.push('💳 عشان الحجز يتأكد والممرض يتحرك، ' + (pay.card ? 'ادفع ' : 'حوّل ') + (Number(r.sessions) > 1 ? (deposit >= Number(price.total) ? 'قيمة الباقة ' : 'أول أسبوع ') : deposit >= Number(price.total) ? 'المبلغ ' : 'دفعة تأكيد الحجز ') + deposit + ' ج' + (deposit < Number(price.total) ? ' (أو المبلغ كامل ' + price.total + ' ج)' : '') + (pay.card ? ' بالفيزا من لينك المتابعة.' : ' على:'));
+    if (pay.card) { /* the tracking link at the end opens the payment page */ }
+    else if (pay.instapay) L.push('إنستاباي: ' + pay.instapay);
+    if (!pay.card && pay.wallet) L.push('محفظة: ' + pay.wallet);
+    if (!pay.card && !pay.instapay && !pay.wallet) L.push('(بيانات التحويل هتوصلك من فريق رفيق هوم كير في رسالة حالاً)');
+    else if (!pay.card) {
       if (pay.account_name) L.push('باسم: ' + pay.account_name);
       L.push('واكتب في ملاحظة التحويل: طلب #' + r.code);
     }
-    L.push('وبعدها ابعت صورة التحويل هنا.');
+    if (!pay.card) L.push('وبعدها ابعت صورة التحويل هنا.');
   } else {
     L.push('بنكلم أقرب ممرض متاح، وهنبلغك أول ما يتأكد.');
   }

@@ -5,8 +5,8 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText } from "@/lib/format";
 import { useT } from "@/components/I18n";
 
-type Doc = { id: string; kind: string; file_path: string; uploaded_at: string };
-type Me = { id: string; category: string; criminal_waived_until: string | null; docs_status: string; docs_note: string | null; license_number: string | null; license_expires_on: string | null };
+type Doc = { id: string; kind: string; file_path: string; uploaded_at: string; verified: boolean };
+type Me = { id: string; category: string; criminal_waived_until: string | null; docs_status: string; docs_note: string | null; license_number: string | null; license_expires_on: string | null; experience_years: number | null };
 
 // `nurseOnly`: not asked from nursing aides, who have no syndicate card or practice license
 export const DOC_KINDS: { key: string; label: string; required: boolean; nurseOnly?: boolean }[] = [
@@ -14,6 +14,7 @@ export const DOC_KINDS: { key: string; label: string; required: boolean; nurseOn
   { key: "national_id", label: "البطاقة (الوش والضهر)", required: true },
   { key: "license", label: "ترخيص مزاولة المهنة", required: false, nurseOnly: true },
   { key: "criminal_record", label: "الفيش والتشبيه", required: true },
+  { key: "experience", label: "شهادة الخبرة", required: false },
   { key: "photo", label: "صورة شخصية", required: false },
 ];
 export const DOCS_STATUS: Record<string, { label: string; chip: string }> = {
@@ -31,17 +32,19 @@ export default function NurseDocs({ compact = false }: { compact?: boolean }) {
   const [docs, setDocs] = useState<Doc[]>([]);
   const [lic, setLic] = useState("");
   const [exp, setExp] = useState("");
+  const [years, setYears] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ kind: "danger" | "success"; text: string } | null>(null);
 
   const load = useCallback(async () => {
     const { data: { user } } = await supabase.auth.getUser();
-    const { data: n } = await supabase.from("nurses").select("id, category, criminal_waived_until, docs_status, docs_note, license_number, license_expires_on").eq("profile_id", user?.id).single();
+    const { data: n } = await supabase.from("nurses").select("id, category, criminal_waived_until, docs_status, docs_note, license_number, license_expires_on, experience_years").eq("profile_id", user?.id).single();
     setMe(n as Me | null);
     if (n) {
       setLic((n as Me).license_number || "");
       setExp((n as Me).license_expires_on || "");
-      const { data } = await supabase.from("nurse_documents").select("id, kind, file_path, uploaded_at").eq("nurse_id", (n as Me).id).order("uploaded_at");
+      setYears(String((n as Me).experience_years ?? ""));
+      const { data } = await supabase.from("nurse_documents").select("id, kind, file_path, uploaded_at, verified").eq("nurse_id", (n as Me).id).order("uploaded_at");
       setDocs((data as Doc[]) || []);
     }
   }, [supabase]);
@@ -117,6 +120,12 @@ export default function NurseDocs({ compact = false }: { compact?: boolean }) {
     await load(); setBusy(null);
   }
 
+  async function saveYears() {
+    if (years === "" || Number(years) === me?.experience_years) return;
+    const { error } = await supabase.rpc("set_my_experience", { p_years: Number(years) });
+    if (error) setMsg({ kind: "danger", text: errorText(error) }); else load();
+  }
+
   async function submit() {
     setBusy("submit"); setMsg(null);
     const { error } = await supabase.rpc("submit_my_docs", { p_license_number: lic, p_license_expires_on: exp || null });
@@ -131,16 +140,17 @@ export default function NurseDocs({ compact = false }: { compact?: boolean }) {
       {me.docs_status === "rejected" && me.docs_note && <div className="alert alert-danger small">{t("ملاحظة الإدارة: {docs_note}", { docs_note: me.docs_note })}</div>}
       {msg && <div className={"alert alert-" + msg.kind + " small"}>{msg.text}</div>}
       {kinds.map((k) => (
-        <div key={k.key} className="row-between" style={{ borderBottom: "1px solid var(--border)", paddingBottom: 8 }}>
+        <div key={k.key} id={k.key} className="row-between" style={{ borderBottom: "1px solid var(--border)", paddingBottom: 8 }}>
           <div>
             <div>{k.label} {k.required && <span className="small" style={{ color: "var(--danger)" }}>*</span>}</div>
+            {k.key === "experience" && !has(k.key) && <div className="small muted">{t("من مستشفى أو مركز اشتغلت فيه. بعد المراجعة، سنين خبرتك بتظهر للعميل وهو بيختار.")}</div>}
             {docs.filter((d) => d.kind === k.key).map((d) => (
               <div key={d.id} className="small muted">
-                {t("✓ اترفعت")}{" "}{!locked && <button className="btn btn-ghost btn-sm" disabled={busy === d.id} onClick={() => remove(d)}>{t("امسح")}</button>}
+                ✓ {k.key === "experience" ? (d.verified ? t("اتراجعت") : t("اترفعت، والإدارة هتراجعها")) : t("اترفعت")} {(!locked || (k.key === "experience" && !d.verified)) && <button className="btn btn-ghost btn-sm" disabled={busy === d.id} onClick={() => remove(d)}>{t("امسح")}</button>}
               </div>
             ))}
           </div>
-          {(!locked || (k.key === "criminal_record" && !has(k.key)) || (renewing && k.key === "license")) && (
+          {(!locked || (k.key === "criminal_record" && !has(k.key)) || (renewing && k.key === "license") || (k.key === "experience" && !docs.some((d) => d.kind === k.key && d.verified))) && (
             <label className={"btn btn-sm" + (has(k.key) ? "" : " btn-primary")} style={{ cursor: "pointer" }}>
               {busy === k.key ? t("بيرفع...") : has(k.key) ? t("ضيف") : t("ارفع")}
               <input type="file" accept="image/*,application/pdf" multiple hidden onChange={(e) => upload(k.key, e.target.files)} />
@@ -150,6 +160,10 @@ export default function NurseDocs({ compact = false }: { compact?: boolean }) {
       ))}
       {me.criminal_waived_until && me.criminal_waived_until >= today && !has("criminal_record") && (
         <div className="alert alert-warning small">{t("الإدارة أجّلت الفيش لحد {criminal_waived_until}. ارفعه أول ما يطلع.", { criminal_waived_until: me.criminal_waived_until })}</div>
+      )}
+      {has("experience") && !docs.some((d) => d.kind === "experience" && d.verified) && (
+        <div className="field"><label htmlFor="years">{t("سنين الخبرة اللي في الشهادة")}</label>
+          <input id="years" className="input" type="number" inputMode="numeric" min={0} max={60} value={years} onChange={(e) => setYears(e.target.value)} onBlur={saveYears} /></div>
       )}
       {!aide && <div className="grid-2">
         <div className="field"><label>{t("رقم ترخيص المزاولة")}</label>

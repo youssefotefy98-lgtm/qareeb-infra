@@ -14,7 +14,7 @@ os.makedirs(OUT + "/shots", exist_ok=True); os.makedirs(OUT + "/flow", exist_ok=
 import re, time, subprocess, sys
 from playwright.sync_api import sync_playwright, expect
 sys.path.insert(0, __import__("os").path.dirname(__file__))
-from crawl import cookie_for, BASE
+from crawl import cookie_for, choose_for_me, BASE
 
 q = lambda sql: subprocess.check_output(["psql", "-X", "-tA", "-h", "/tmp/pg", "-p", "5544", "-U", "postgres", "-d", "qareeb_e2e", "-c", sql]).decode().strip()
 STAMP = str(int(time.time()))[-5:]
@@ -53,6 +53,7 @@ with sync_playwright() as p:
             fam.get_by_placeholder("مثلاً: جرح سكر في القدم").fill("جرح سكر في القدم اليمين")
             fam.get_by_role("button", name="لا", exact=True).click()                     # no past surgeries
             fam.get_by_role("button", name="التالي").click(); fam.get_by_role("button", name="التالي").click()   # past the wishes tab
+            choose_for_me(fam)
             field(fam, "اسمك").fill("أم اختبار")
             fam.get_by_placeholder("01xxxxxxxxx").fill("0109" + STAMP + "12")
             fam.get_by_role("button", name="التالي").click()
@@ -112,7 +113,7 @@ with sync_playwright() as p:
             shot(pg, "4a-nurse-new-offer")
             card.get_by_role("button", name=re.compile("أقدر أروح")).click()
             pg.wait_for_timeout(1500)
-            expect(pg.locator(".m-card", has_text=f"طلب #{code}").get_by_text("العميل يدفع العربون")).to_be_visible()   # the waiting steps of this request
+            expect(pg.locator(".m-card", has_text=f"طلب #{code}").get_by_text("العميل يأكّد الحجز")).to_be_visible()   # the waiting steps
             shot(pg, "4-nurse-accepted")
             assert q(f"select count(*) from offers o join requests r on r.id=o.request_id join patients p on p.id=r.patient_id where p.full_name='{PATIENT}' and o.status='accepted'") == "1"
         step("الممرضة توافق على العرض من تطبيقها", nurse_accept)

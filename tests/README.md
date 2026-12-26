@@ -28,8 +28,10 @@ that touches `supabase/` or `tests/` (`.github/workflows/tests.yml`).
 | 87_pharmacy_supplies | supplies from a partner pharmacy: who may ask, the price and discount, approval, what the pharmacy sees and when, the next pharmacy, timers, settling |
 | 89_review_fixes | one nurse for two patients, expired licences, a nurse who backs out, visits that stay on the list, late transfers, nurse pay counted once, empty readings |
 | 91_shift_times | real start and end, shifts counted from the start, closing early with a reason, carrying on to the next day, corrections |
-| 92_shift_confirm | the question the day before, reminders, when management is told, replacing a nurse on the way, points, pauses and the deduction |
+| 92_choose_provider | who the family can choose, what it may see about her, choosing at booking and again after a no, free now, the repeating week, weekly confirmation, the experience certificate |
 | 92_patient_case | medical history, reports and wishes; what the nurse sees and when; the ID photo, who opens it, and that deleting takes the files |
+| 92_card_payments | cards off and on, amounts, repeats, refused cards, refunds, and that a nurse never receives the client's amounts |
+| 92_shift_confirm | the question the day before, reminders, when management is told, replacing a nurse on the way, points, pauses and the deduction |
 | 93_sane_numbers | impossible readings, ages, dates and amounts are refused everywhere; high but possible readings are saved; old rows are left alone |
 | n8n/messages.test.mjs | no empty texts, no "undefined/null", valid WhatsApp numbers, no leaked address or phone |
 

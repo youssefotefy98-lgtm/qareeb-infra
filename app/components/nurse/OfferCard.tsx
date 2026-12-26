@@ -26,7 +26,7 @@ const REASONS = [
 ];
 
 /** A new request: everything needed to say yes or no, without the name or the address */
-export function OfferCard({ o, female, busy, onReply }: { o: Offer; female: boolean; busy: boolean; onReply: (yes: boolean, reason?: string) => void }) {
+export function OfferCard({ o, chosen, female, busy, onReply }: { o: Offer; chosen?: boolean; female: boolean; busy: boolean; onReply: (yes: boolean, reason?: string) => void }) {
   const { t, all } = useT();
   const [sure, setSure] = useState(false);
   const many = Number(o.sessions) > 1, quick = o.service_kind === "quick";
@@ -43,6 +43,7 @@ export function OfferCard({ o, female, busy, onReply }: { o: Offer; female: bool
           {o.urgent && <span className="chip chip-danger">{t("عاجل")}</span>}
         </span>
       </div>
+      {chosen && <div className="alert alert-success" style={{ margin: "10px 0" }}><b>{t("⭐ العميل اختارك بالاسم")}</b><div className="small">{female ? t("شاف ملفك من ضمن المتاحين واختارك إنتي.") : t("شاف ملفك من ضمن المتاحين واختارك إنت.")}</div></div>}
       <h2 style={{ fontSize: 20, marginTop: 4 }}>{t(o.package) || t(o.service)}</h2>
       <div className="j-when">{t("{x}{scheduled_at} الساعة {scheduled_at2}", { x: many ? t("أول يوم: ") : "", scheduled_at: dayText(o.scheduled_at), scheduled_at2: clock(o.scheduled_at) })}{until && <span className="small muted" style={{ fontWeight: 400 }}> · {until}</span>}</div>
       <div className="j-facts">
@@ -95,7 +96,7 @@ export function WaitingCard({ o, female, busy, onWithdraw }: { o: Offer; female:
   const steps = [
     { t: female ? t("وافقتي على الطلب") : t("وافقت على الطلب") },
     { t: t("الإدارة تحدد السعر النهائي"), now: t("بتراجع حالة المريض دلوقتي") },
-    { t: t("العميل يدفع العربون"), now: t("مستنيين التحويل يوصل") },
+    { t: t("العميل يأكّد الحجز"), now: t("مستنيين تأكيد العميل") },
     { t: t("الإدارة تأكد عليك"), now: t("كله جاهز، فاضل التأكيد") },
     { t: t("العنوان يظهرلك وتتحرك") },
   ];

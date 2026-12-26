@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText } from "@/lib/format";
+import { ConfirmSchedule, usePresence } from "@/components/nurse/PresenceCard";
 import {
   type Avail, type Slot, SLOTS, WEEKDAYS, addDays, availText, cairoToday, dayTitle, isOff,
   lastDayOfNextMonth, monthDays, monthTitle, weekCol,
@@ -16,6 +17,7 @@ const noChoice: Choice = { slots: [], shift_12: false, shift_24: false };
 export default function NurseAvailability() {
   const { t: say, all } = useT();
   const supabase = supabaseBrowser();
+  const { p: presence, reload: reloadPresence } = usePresence();
   const today = useMemo(() => cairoToday(), []);
   const lastDay = useMemo(() => lastDayOfNextMonth(today), [today]);
   const [ty, tm] = today.split("-").map(Number);
@@ -85,13 +87,18 @@ export default function NurseAvailability() {
     if (error) { setToast({ kind: "danger", text: errorText(error) }); return; }
     setToast({ kind: "success", text: off ? say("اتشال {length} يوم من إتاحتك", { length: dates.length }) : say("اتحفظ ✓ {length} يوم", { length: dates.length }) });
     setSelected([]); setMulti(false); setSheet(null); setChoice(noChoice);
-    load();
+    load(); reloadPresence();
   }
 
-  function applyWeekly() {
-    const dates: string[] = [];
-    for (let d = today; d <= lastDay; d = addDays(d, 1)) if (weekdays.includes(weekCol(d))) dates.push(d);
-    apply(dates, choice);
+  // kept as a repeating schedule: the months after this one fill by themselves
+  async function saveWeekly(days: number[], c: Choice) {
+    setBusy(true);
+    const { data, error } = await supabase.rpc("save_my_weekly", { p_days: days, p_slots: c.slots, p_shift_12: c.shift_12, p_shift_24: c.shift_24 });
+    setBusy(false);
+    if (error) { setToast({ kind: "danger", text: errorText(error) }); return; }
+    setToast({ kind: "success", text: data ? say("اتحفظ ✓ {data} يوم، وهيتكرر لوحده", { data }) : say("التكرار وقف. الأيام المتسجلة فضلت زي ما هي") });
+    setSheet(null); setChoice(noChoice);
+    load(); reloadPresence();
   }
 
   const toggleSlot = (s: Slot) => setChoice((c) => ({ ...c, slots: c.slots.includes(s) ? c.slots.filter((x) => x !== s) : [...c.slots, s] }));
@@ -101,7 +108,7 @@ export default function NurseAvailability() {
     <>
       <header className="m-head">
         <h1>{say("إتاحتي")}</h1>
-        <div className="sub">{say("اختار الأيام اللي تقدر تشتغل فيها، والإدارة هترشحك للطلبات فيها")}</div>
+        <div className="sub">{say("اختار الأيام اللي تقدر تشتغل فيها. العميل بيختار من المتاحين والمؤكدين بس")}</div>
         <div className="m-stats" style={{ gridTemplateColumns: "1fr 1fr" }}>
           <div><b>{thisMonthCount}</b><span>{say("يوم متاح في {x}", { x: monthTitle(y, m).split(" ")[0] })}</span></div>
           <div><b>{upcoming[0] ? dayTitle(upcoming[0].day, today) : "—"}</b><span>{say("أقرب يوم متاح")}</span></div>
@@ -110,8 +117,9 @@ export default function NurseAvailability() {
 
       <div className="m-body">
         {!nextWeekFilled && (
-          <div className="alert alert-warning small">{say("مفيش إتاحة الأسبوع ده. لو مش مسجّل، مش هتوصلك طلبات.")}</div>
+          <div className="alert alert-warning small">{say("مفيش إتاحة الأسبوع ده. لو مش مسجّل، مش هتوصلك طلبات ومش هتظهر للعملاء.")}</div>
         )}
+        {presence && nextWeekFilled && <ConfirmSchedule p={presence} female={presence.card.gender === "female"} onDone={reloadPresence} />}
 
         <div className="m-card" style={{ padding: 12 }}>
           <div className="seg" role="tablist">
@@ -156,7 +164,7 @@ export default function NurseAvailability() {
           <>
             <div className="small muted" style={{ textAlign: "center" }}>{say("اضغط على أي يوم عشان تحدد إتاحتك فيه")}</div>
             <div className="grid-2">
-              <button className="btn" style={{ minHeight: 52 }} onClick={() => { setSelected([]); setMulti(true); }}>{say("☑️ اختار كذا يوم مرة واحدة")}</button>
+              <button className="btn" style={{ minHeight: 52 }} onClick={() => { setSelected([]); setMulti(true); }}>{say("☑️ اختار كذا يوم")}</button>
               <button className="btn" style={{ minHeight: 52 }} onClick={() => { setChoice(noChoice); setWeekdays([]); setSheet("weekly"); }}>{say("🔁 جدول أسبوعي ثابت")}</button>
             </div>
           </>
@@ -167,6 +175,18 @@ export default function NurseAvailability() {
               <button className="btn btn-sm btn-ghost" onClick={() => { setSelected([]); setMulti(false); }}>{say("إلغاء")}</button>
               <button className="btn btn-primary" disabled={!selected.length} onClick={() => openDaySheet()}>{say("حدد الإتاحة")}</button>
             </div>
+          </div>
+        )}
+
+        {!!presence?.weekly.length && (
+          <div className="m-card">
+            <div className="row-between"><b>{say("🔁 جدولك الثابت")}</b><button className="btn btn-sm" disabled={busy} onClick={() => saveWeekly(presence.weekly.map((w) => w.weekday), noChoice)}>{say("وقّف التكرار")}</button></div>
+            {presence.weekly.map((w) => (
+              <div key={w.weekday} className="sched-row" style={{ cursor: "default" }}>
+                <b>{say("كل {day}", { day: say(WEEKDAYS[w.weekday]) })}</b><span className="small">{availText({ day: "", quick: w.quick_slots.length > 0, quick_slots: w.quick_slots, shift_12: w.shift_12, shift_24: w.shift_24 })}</span>
+              </div>
+            ))}
+            <div className="small muted" style={{ marginTop: 6 }}>{say("الشهور الجاية بتتملي لوحدها. ولو يوم مش هينفع، اضغط عليه في التقويم وشيله.")}</div>
           </div>
         )}
 
@@ -217,7 +237,7 @@ export default function NurseAvailability() {
             )}
             {sheet === "weekly" && (
               <>
-                <div className="small muted">{say("اختار أيام الأسبوع، وهيتطبق لحد آخر {x}", { x: monthTitle(months[1].y, months[1].m).split(" ")[0] })}</div>
+                <div className="small muted">{say("اختار أيام الأسبوع مرة واحدة، والجدول هيتكرر كل أسبوع لوحده")}</div>
                 <div className="wd-pick">
                   {all(WEEKDAYS).map((w, i) => (
                     <button key={w} type="button" aria-pressed={weekdays.includes(i)} className={weekdays.includes(i) ? "on" : ""}
@@ -255,7 +275,7 @@ export default function NurseAvailability() {
                 ? <button className="btn" disabled={busy} onClick={() => apply(selected, noChoice)}>{say("مش متاح")}</button>
                 : <button className="btn" onClick={() => setSheet(null)}>{say("رجوع")}</button>}
               <button className="btn btn-primary" disabled={busy || (sheet === "weekly" && (weekdays.length === 0 || choiceEmpty)) || (sheet === "day" && choiceEmpty)}
-                onClick={() => (sheet === "weekly" ? applyWeekly() : apply(selected, choice))}>
+                onClick={() => (sheet === "weekly" ? saveWeekly(weekdays, choice) : apply(selected, choice))}>
                 {busy ? say("بيحفظ...") : say("احفظ")}
               </button>
             </div>

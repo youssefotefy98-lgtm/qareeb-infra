@@ -17,7 +17,7 @@ export type Visit = {
   starts_at: string; ends_at: string; patient_name: string; age: number | null; gender: string | null;
   diagnosis: string | null; allergies: string | null; address: string; lat: number | null; lng: number | null;
   zone: string | null; amount: number; note: string | null; late_minutes: number | null;
-  customer_left: number; cash_collected: number; session_no: number | null; sessions: number;
+  cash_collected: number; session_no: number | null; sessions: number;
   district: string | null; distance_km: number | null; leave_at: string | null; eta_at: string | null; door_code: string | null;
   late_notices: number; problem_kind: string | null; problem_at: string | null;
   started_at: string | null; ended_at: string | null; due_at: string | null; early_minutes: number; can_continue: boolean;
@@ -124,7 +124,7 @@ export default function VisitCard({ v, female, busy, msg, adminPhone, action, on
           <button className="btn" onClick={() => { setKind(""); setSheet("problem"); }}>{say("عندي مشكلة")}</button>
         </div>
       )}
-      {phase >= 2 && <CashCollect visitId={v.visit_id} left={Number(v.customer_left || 0)} collected={Number(v.cash_collected || 0)} onDone={reload} />}
+      {phase >= 2 && <CashCollect visitId={v.visit_id} collected={Number(v.cash_collected || 0)} onDone={reload} />}
       {phase >= 1 && <EmergencyButton visitId={v.visit_id} adminPhone={adminPhone} />}
 
       <PatientCase visitId={v.visit_id} />

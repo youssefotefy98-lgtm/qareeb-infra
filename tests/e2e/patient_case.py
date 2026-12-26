@@ -3,7 +3,7 @@ page, what the nurse reads before and after confirming, and management checking 
 import os, re, subprocess, sys, time
 from playwright.sync_api import sync_playwright, expect
 sys.path.insert(0, os.path.dirname(__file__))
-from crawl import cookie_for, BASE, BAD_TEXT
+from crawl import cookie_for, choose_for_me, BASE, BAD_TEXT
 
 OUT = os.environ.get("E2E_OUT", "/tmp/qareeb-e2e") + "/case"; os.makedirs(OUT, exist_ok=True)
 q = lambda sql: subprocess.check_output(["psql", "-X", "-tAq", "-h", "/tmp/pg", "-p", "5544", "-U", "postgres", "-d", "qareeb_e2e", "-c", sql]).decode().strip()
@@ -45,7 +45,7 @@ with sync_playwright() as p:
     fam.locator(".case-file input").set_input_files({"name": "تقرير خروج.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 test"})
     expect(nxt).to_be_enabled(); shot(fam, "1-booking-case"); nxt.click()
     expect(fam.get_by_role("tab", name="مواصفات مقدم الخدمة")).to_have_attribute("aria-selected", "true")
-    press(fam, "ممرض"); press(fam, "صبور"); press(fam, "يقدر يشيل المريض ويحركه"); shot(fam, "2-booking-wishes"); nxt.click()
+    press(fam, "ممرض"); press(fam, "صبور"); press(fam, "يقدر يشيل المريض ويحركه"); shot(fam, "2-booking-wishes"); nxt.click(); choose_for_me(fam)
     field("اسمك").fill("سلوى"); fam.get_by_placeholder("01xxxxxxxxx").fill("0106" + STAMP + "77"); nxt.click()
     fam.locator("label.check input").check(); press(fam, "ابعت الطلب"); fam.wait_for_url("**/t/**", timeout=20000)
     tok = fam.url.split("/t/")[1].split("?")[0]; req = q(f"select id from requests where track_token='{tok}'")

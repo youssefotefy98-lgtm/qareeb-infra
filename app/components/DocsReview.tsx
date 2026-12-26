@@ -6,8 +6,8 @@ import { errorText } from "@/lib/format";
 import { DOC_KINDS, DOCS_STATUS } from "@/components/nurse/NurseDocs";
 import { useT } from "@/components/I18n";
 
-type Doc = { id: string; kind: string; file_path: string; url?: string };
-type N = { id: string; full_name: string; docs_status: string; docs_note: string | null; license_number: string | null; license_expires_on: string | null };
+type Doc = { id: string; kind: string; file_path: string; verified: boolean; url?: string };
+type N = { id: string; full_name: string; docs_status: string; docs_note: string | null; license_number: string | null; license_expires_on: string | null; experience_years: number | null };
 
 /** Management reviews a nurse's licence and ID. Approving unlocks requests for that nurse. */
 export default function DocsReview({ nurseId, onClose, onDone }: { nurseId: string; onClose: () => void; onDone: () => void }) {
@@ -16,14 +16,15 @@ export default function DocsReview({ nurseId, onClose, onDone }: { nurseId: stri
   const [n, setN] = useState<N | null>(null);
   const [docs, setDocs] = useState<Doc[]>([]);
   const [note, setNote] = useState("");
+  const [years, setYears] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
     (async () => {
-      const { data } = await supabase.from("nurses").select("id, full_name, docs_status, docs_note, license_number, license_expires_on").eq("id", nurseId).single();
-      setN(data as N); setNote((data as N)?.docs_note || "");
-      const { data: d } = await supabase.from("nurse_documents").select("id, kind, file_path").eq("nurse_id", nurseId).order("uploaded_at");
+      const { data } = await supabase.from("nurses").select("id, full_name, docs_status, docs_note, license_number, license_expires_on, experience_years").eq("id", nurseId).single();
+      setN(data as N); setNote((data as N)?.docs_note || ""); setYears(String((data as N)?.experience_years ?? ""));
+      const { data: d } = await supabase.from("nurse_documents").select("id, kind, file_path, verified").eq("nurse_id", nurseId).order("uploaded_at");
       const list = (d as Doc[]) || [];
       if (list.length) {
         const { data: signed } = await supabase.storage.from("nurse-docs").createSignedUrls(list.map((x) => x.file_path), 600);
@@ -39,6 +40,15 @@ export default function DocsReview({ nurseId, onClose, onDone }: { nurseId: stri
     setBusy(false);
     if (error) setError(errorText(error)); else { onDone(); onClose(); }
   }
+
+  async function reviewExperience(ok: boolean) {
+    setBusy(true); setError("");
+    const { error } = await supabase.rpc("review_experience", { p_nurse: nurseId, p_ok: ok, p_years: ok && years !== "" ? Number(years) : null, p_note: note || null });
+    setBusy(false);
+    if (error) setError(errorText(error)); else { onDone(); onClose(); }
+  }
+  // with the first papers it is reviewed together with them
+  const newExperience = n?.docs_status === "approved" && docs.some((d) => d.kind === "experience" && !d.verified);
 
   const expired = n?.license_expires_on && n.license_expires_on < new Date().toISOString().slice(0, 10);
 
@@ -62,6 +72,19 @@ export default function DocsReview({ nurseId, onClose, onDone }: { nurseId: stri
             </a>
           )))}
         </div>
+        {newExperience && (
+          <div className="alert alert-info stack" style={{ gap: 8 }}>
+            <b>{t("شهادة خبرة جديدة مستنية مراجعتك")}</b>
+            <div className="small">{t("سنين الخبرة هتظهر للعملاء وهما بيختاروا، فاكتب اللي في الشهادة بالظبط.")}</div>
+            <div className="row" style={{ alignItems: "flex-end" }}>
+              <div className="field" style={{ width: 120 }}><label htmlFor="exp-years">{t("سنين الخبرة")}</label>
+                <input id="exp-years" className="input" type="number" min={0} max={60} value={years} onChange={(e) => setYears(e.target.value)} /></div>
+              <button className="btn btn-primary" disabled={busy || years === ""} onClick={() => reviewExperience(true)}>{t("الشهادة تمام ✓")}</button>
+              <button className="btn" disabled={busy || !note.trim()} onClick={() => reviewExperience(false)}>{t("ارفض الشهادة")}</button>
+            </div>
+            <div className="small muted">{t("للرفض اكتب السبب في الملاحظة تحت.")}</div>
+          </div>
+        )}
         {!docs.some((d) => d.kind === "criminal_record") && (
           <div className="alert alert-warning small row-between" style={{ gap: 8 }}>
             <span>{t("الفيش والتشبيه مش مرفوع.")}</span>

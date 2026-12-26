@@ -126,6 +126,7 @@ async function whatsappReceipt(phone: string, base64: string, mime: string): Pro
   }
   const left = Number(r.total) - Number(r.paid);
   if (left <= 0) return `طلب #${r.code} متدفع بالكامل، شكراً ليك 💚`;
+  if ((t as { payment?: { card?: boolean } } | null)?.payment?.card) return `الدفع لطلب #${r.code} بالفيزا من لينك المتابعة: ${SITE_URL}/t/${r.token}`;
   const saved = await saveReceipt(db, r.code, Buffer.from(base64, "base64"), mime);
   if (!saved.path) return saved.error || "الصورة ماترفعتش، جرّب تاني";
   // amount is a best guess (the deposit, or what is left); management corrects it when reviewing

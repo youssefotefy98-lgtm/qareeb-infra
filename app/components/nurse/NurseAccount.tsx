@@ -4,6 +4,7 @@ import "@/app/journey.css";
 import { useEffect, useState } from "react";
 import { dateTime } from "@/lib/format";
 import NurseDocs from "@/components/nurse/NurseDocs";
+import ProfileCard from "@/components/nurse/ProfileCard";
 import NurseLocation from "@/components/nurse/NurseLocation";
 import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
@@ -51,6 +52,7 @@ export default function NurseAccount() {
     <>
       <header className="m-head"><LangSwitch className="lang-switch on-dark" /><h1>{s?.full_name || t("حسابي")}</h1><div className="sub">{t("{x}{x2} نقطة", { x: s?.rating ? `⭐ ${s.rating} · ` : "", x2: s?.points ?? 0 })}</div></header>
       <div className="m-body">
+        <ProfileCard />
         <NurseDocs />
         <div id="home"><NurseLocation /></div>
         <Earnings s={s} />

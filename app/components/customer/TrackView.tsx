@@ -6,10 +6,14 @@ import { useSearchParams } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { dateTime, errorText, money, waLink } from "@/lib/format";
 import PaymentCard, { type Payment } from "./PaymentCard";
+import RefundPolicy from "./RefundPolicy";
 import CancelBox, { type Quote } from "./CancelBox";
 import SuppliesCard from "./SuppliesCard";
 import CaseCard from "./CaseCard";
 import FamilyReports, { type FamilyReport } from "./FamilyReports";
+import ChosenProvider from "./ChosenProvider";
+import type { SeenProvider } from "@/lib/providers";
+import { visitsText, yearsText } from "@/lib/providers";
 import InstallApp from "@/components/InstallApp";
 import { clock, dayText, endText, shiftNow } from "@/lib/journey";
 import { useT } from "@/components/I18n";
@@ -28,6 +32,7 @@ type Track = {
   price_confirmed?: boolean; price_note?: string | null;
   started_at?: string | null; ended_at?: string | null; due_at?: string | null;
   reports?: FamilyReport[]; nurse_out?: boolean;
+  provider?: SeenProvider | null; can_choose?: boolean;
 };
 
 export default function TrackView({ token }: { token: string }) {
@@ -40,8 +45,9 @@ export default function TrackView({ token }: { token: string }) {
   const [msg, setMsg] = useState<{ kind: "danger" | "success"; text: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const [wa, setWa] = useState<string | null>(null);
+  const [fee, setFee] = useState<number | null>(null);
   const [google, setGoogle] = useState<string | null>(null);
-  useEffect(() => { supabase.rpc("public_contact").then(({ data }: { data: { whatsapp: string | null; review_url?: string | null } | null }) => { setWa(data?.whatsapp || null); setGoogle(data?.review_url || null); }); }, [supabase]);
+  useEffect(() => { supabase.rpc("public_contact").then(({ data }: { data: { whatsapp: string | null; review_url?: string | null; trip_fee?: number } | null }) => { setFee(data?.trip_fee ?? null); setWa(data?.whatsapp || null); setGoogle(data?.review_url || null); }); }, [supabase]);
 
   const load = useCallback(async () => {
     const { data } = await supabase.rpc("public_track", { p_token: token });
@@ -66,7 +72,7 @@ export default function TrackView({ token }: { token: string }) {
   // the price depends on the case: until management sets it, nothing is due and no amount is shown
   const reviewing = t.price_confirmed === false && t.status !== "cancelled";
   const cancelled = t.status === "cancelled";
-  // the deposit is what the customer must do now, so it goes first
+  // the first payment is what the customer must do now, so it goes first
   const depositFirst = !cancelled && !reviewing && !!t.payment?.required && Number(t.payment.deposit_left) > 0 && t.payment.status !== "waived";
 
   const hm = (x?: string) => { if (!x) return null; const [h, m] = x.split(":"); return `${Number(h) % 12 || 12}:${m} ${Number(h) < 12 ? say("ص") : say("م")}`; };
@@ -77,7 +83,9 @@ export default function TrackView({ token }: { token: string }) {
   const booked = !!t.nurse;
   const f = (a: string, b: string) => (female ? a : b);
   const when = t.visit_at || t.scheduled_at;
-  const upfront = Number(t.sessions) > 1 ? say("دفع أول أسبوع") : say("العربون");
+  const upfront = Number(t.sessions) > 1 ? say("دفع أول أسبوع") : Number(t.payment?.deposit_left) >= Number(t.payment?.left) ? say("الدفع") : say("دفعة تأكيد الحجز");
+
+  const pv = t.provider && t.provider.state !== "confirmed" ? t.provider : null, pvName = pv?.name.split(" ")[0], pvf = pv?.gender === "female";
 
   // one sentence for "where are we now", one for "what happens next"
   const [title, sub] =
@@ -92,6 +100,8 @@ export default function TrackView({ token }: { token: string }) {
     : reviewing ? [say("بنراجع حالة المريض"), say("السعر النهائي هيوصلك على واتساب")]
     : depositFirst && pendingPay ? [say("بنراجع التحويل"), say("هنأكدلك أول ما الفلوس توصل")]
     : depositFirst ? [say("فاضل {upfront} ونأكد الحجز", { upfront }), say("المطلوب {deposit_left}", { deposit_left: money(t.payment.deposit_left) })]
+    : pv?.state === "accepted" ? [`${pvName} ${pvf ? say("وافقت تيجي لك") : say("وافق ييجي لك")}`, say("بنأكد الحجز وهنبلغك")]
+    : pv?.state === "asked" ? [say("مستنيين رد {pvName}", { pvName }), pv.until ? say(pvf ? "هترد قبل {until}" : "هيرد قبل {until}", { until: clock(pv.until) }) : say("هنبلغك أول ما يوصلنا الرد")]
     : t.nurse_found ? [say("لقينا ممرض مناسب"), say("بنأكد معاه وهيوصلك اسمه")]
     : [say("بندوّر على أقرب ممرض"), say("هنبلغك أول ما يتحدد")];
   const phase = done ? 4 : inside || vs === "arrived" ? 3 : vs === "on_the_way" ? 2 : 1;
@@ -145,10 +155,15 @@ export default function TrackView({ token }: { token: string }) {
             <div className="row-between"><b>{s.over ? say("وقت الشيفت خلص") : say("فاضل {left}", { left: s.left })}</b><span className="small muted">{say("عدّى {done}", { done: s.done })}</span></div>
             <div className="j-bar" role="progressbar" aria-label={say("وقت الشيفت")} aria-valuenow={s.percent} aria-valuemin={0} aria-valuemax={100} style={{ marginBottom: 0 }}><i style={{ width: `${s.percent}%` }} /></div>
           </div>); })()}
+        {params.get("card") === "done" && <div className="alert alert-success">{say("✓ الدفع تم، شكراً ليك.")}</div>}
+        {params.get("card") === "failed" && <div className="alert alert-danger">{say("الدفع ماتمش ومفيش حاجة اتخصمت. جرّب تاني أو استخدم كارت تاني.")}</div>}
+        {params.get("card") === "waiting" && Number(t.payment?.left) > 0 && <div className="alert alert-info">{say("لسه مستنيين رد البنك على الدفع. ماتدفعش تاني، وهنبعتلك على واتساب أول ما يتأكد.")}</div>}
+        {!cancelled && !booked && !done && !t.nurse_out && (pv || t.can_choose) && <ChosenProvider token={token} seen={pv} canChoose={!!t.can_choose} sessions={Number(t.sessions) || 1} onDone={load} />}
         <SuppliesCard token={token} />
         <FamilyReports reports={t.reports || []} sessions={Number(t.sessions) || 1} />
         {!cancelled && !done && <CaseCard token={token} filesFailed={params.get("files") === "failed"} />}
-        {t.payment && depositFirst && <PaymentCard token={token} code={t.code} p={t.payment} requestStatus={t.status} onDone={load} sessions={Number(t.sessions) || 1} />}
+        {t.payment && depositFirst && <PaymentCard token={token} code={t.code} p={t.payment} requestStatus={t.status} onDone={load} sessions={Number(t.sessions) || 1} week={Number(t.unit_price || 0) * Math.ceil(7 / Math.max(Number(t.every_days) || 1, 1))} />}
+        {depositFirst && <RefundPolicy fee={fee} isPackage={Number(t.sessions) > 1} />}
         {cancelled ? (
           <div className="alert alert-danger">
             {t.cancelled_by === "qareeb" ? say("للأسف اضطرينا نلغي الطلب ده، ونعتذر عن ده.") : say("الطلب ده اتلغى.")}
@@ -168,6 +183,7 @@ export default function TrackView({ token }: { token: string }) {
                   <div>
                     <b style={{ fontSize: 16 }}>{t.nurse.name}</b>
                     <div className="small muted">{t.nurse.category === "aide" ? f(say("مساعدة تمريض"), say("مساعد تمريض")) : t.nurse.category === "specialist" ? f(say("أخصائية تمريض"), say("أخصائي تمريض")) : f(say("فنية تمريض"), say("فني تمريض"))}{t.nurse.rating ? say(" · ⭐ {rating} من 5", { rating: t.nurse.rating }) : ""}</div>
+                    {t.provider && (t.provider.years !== null || t.provider.visits > 0) && <div className="small">{[t.provider.years !== null && yearsText(t.provider.years), t.provider.visits > 0 && visitsText(t.provider.visits)].filter(Boolean).join(" · ")}</div>}
                     <div className="small" style={{ color: "var(--success)" }}>{say("✓ {brand} راجع {x}", { x: f(say("ورقها"), say("ورقه")) })}</div>
                   </div>
                 </div>
@@ -211,7 +227,7 @@ export default function TrackView({ token }: { token: string }) {
         </div>
         )}
 
-        {t.payment && !depositFirst && !reviewing && <PaymentCard token={token} code={t.code} p={t.payment} requestStatus={t.status} onDone={load} sessions={Number(t.sessions) || 1} />}
+        {t.payment && !depositFirst && !reviewing && <PaymentCard token={token} code={t.code} p={t.payment} requestStatus={t.status} onDone={load} sessions={Number(t.sessions) || 1} week={Number(t.unit_price || 0) * Math.ceil(7 / Math.max(Number(t.every_days) || 1, 1))} />}
 
         {!cancelled && <InstallApp name={say("{brand}")} why={say("تتابع طلبك وتطلب الزيارة الجاية بلمسة من شاشة موبايلك.")} />}
 
@@ -226,6 +242,8 @@ export default function TrackView({ token }: { token: string }) {
             </ul>
           </div>
         )}
+
+        {!cancelled && !done && !reviewing && !depositFirst && <RefundPolicy fee={fee} isPackage={Number(t.sessions) > 1} />}
 
         {t.can_cancel && <CancelBox token={token} quote={t.cancel_quote} isPackage={Number(t.sessions) > 1} onDone={load} />}
 
