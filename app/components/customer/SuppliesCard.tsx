@@ -5,6 +5,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText, money } from "@/lib/format";
 import SupplyLines from "@/components/supplies/SupplyLines";
 import type { SupplyLine, SupplyStatus } from "@/lib/supplies";
+import { BRAND } from "@/lib/site";
 
 type Order = {
   id: string; code: number; status: SupplyStatus; pharmacy: string | null; minutes: number | null; nurse: string | null; items: SupplyLine[];
@@ -61,7 +62,7 @@ function OrderCard({ o, token, reload }: { o: Order; token: string; reload: () =
         <>
           <button className="btn btn-primary" disabled={busy} onClick={() => run("public_supply_answer", { p_approve: true, p_total: o.total })}>موافق، اطلبوها بـ {money(o.total)}</button>
           <button className="btn" disabled={busy} onClick={() => run("public_supply_answer", { p_approve: false })}>مش محتاجها، أو هجيبها بنفسي</button>
-          <div className="small muted">هتوصل على عنوان المريض خلال حوالي {o.minutes} دقيقة من قبول الصيدلية، وبتدفع للصيدلية عند الاستلام.{o.qareeb_share && " قريب بياخد نسبة من الصيدلية، والممرض مابياخدش حاجة."}</div>
+          <div className="small muted">هتوصل على عنوان المريض خلال حوالي {o.minutes} دقيقة من قبول الصيدلية، وبتدفع للصيدلية عند الاستلام.{o.qareeb_share && ` ${BRAND.ar} بتاخد نسبة من الصيدلية، والممرض مابياخدش حاجة.`}</div>
         </>
       )}
       {o.status === "delivered" && !o.received && !o.problem && !reporting && (
@@ -74,7 +75,7 @@ function OrderCard({ o, token, reload }: { o: Order; token: string; reload: () =
         <div className="stack" style={{ gap: 8 }}>
           <div className="field"><label htmlFor={"p" + o.id}>إيه المشكلة؟</label>
             <textarea id={"p" + o.id} className="textarea" value={problem} onChange={(e) => setProblem(e.target.value)} placeholder="مثلاً: صنف ناقص، أو نوع غلط، أو السعر مختلف" /></div>
-          <button className="btn btn-primary" disabled={busy || !problem.trim()} onClick={() => run("public_supply_received", { p_ok: false, p_note: problem })}>ابعت لقريب</button>
+          <button className="btn btn-primary" disabled={busy || !problem.trim()} onClick={() => run("public_supply_received", { p_ok: false, p_note: problem })}>ابعت ل{BRAND.ar}</button>
         </div>
       )}
       {o.received && !o.problem && <div className="small" style={{ color: "var(--success)" }}>✓ أكّدت إنها وصلت كاملة</div>}

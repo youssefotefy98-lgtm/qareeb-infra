@@ -76,9 +76,9 @@ with sync_playwright() as p:
     assert q("select value::text from settings where key='vital_limits'") == "{}"
     adm.get_by_label("الدكتور اللي اعتمد الحدود").fill("د. تجربة"); adm.get_by_role("button", name="احفظ وشغّل التنبيه").click()
     expect(adm.get_by_text("شغال، اعتمده", exact=False)).to_be_visible()
-    adm.get_by_label("لينك تقييم قريب على جوجل").fill("https://example.com/x"); adm.get_by_role("button", name="حفظ اللينك").click()
+    adm.get_by_label("لينك تقييم وافية على جوجل").fill("https://example.com/x"); adm.get_by_role("button", name="حفظ اللينك").click()
     expect(adm.get_by_text("لينك تقييم من جوجل ويبدأ", exact=False)).to_be_visible()
-    adm.get_by_label("لينك تقييم قريب على جوجل").fill("https://g.page/r/test/review"); adm.get_by_role("button", name="حفظ اللينك").click()
+    adm.get_by_label("لينك تقييم وافية على جوجل").fill("https://g.page/r/test/review"); adm.get_by_role("button", name="حفظ اللينك").click()
     expect(adm.get_by_text("زرار جوجل هيظهر", exact=False)).to_be_visible()
     shot(adm, "5-limits", adm.locator(".card", has_text="تنبيه القراءات الخارجة"))
     print("PASS the alert stays off until a doctor's name is written")

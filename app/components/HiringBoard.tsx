@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { cairoLocalToIso, dateTime, durationText, errorText, waLink } from "@/lib/format";
 import { CATEGORY_SHORT, INTERVIEW_QUESTIONS, ORIENTATION_TOPICS, PASS_SCORE, STEPS, STEP_OF, interviewResult } from "@/lib/hiring";
-import { NURSE_URL, SITE_URL } from "@/lib/site";
+import { BRAND, NURSE_URL, SITE_URL } from "@/lib/site";
 import DocsReview from "@/components/DocsReview";
 import HiringSources from "@/components/HiringSources";
 import { sourceText } from "@/lib/team";
@@ -205,8 +205,8 @@ function ApplicantDetail({ a, next, session, zones, onChanged, onSessions }: { a
   const passOrientation = async (note: string) => {
     if (await run(() => supabase.rpc("decide_orientation", { p_applicant: a.id, p_result: "pass", p_note: note || null }), "عدّى الأورينتيشن.")) await makeAccount();
   };
-  const accountText = account ? `أهلاً ${first} 👋 أهلاً بيك في فريق قريب 💚\nادخل على التطبيق: ${NURSE_URL}/nurse\nرقمك: ${account.phone}\nالباسورد: ${account.password}\n\nفاضل عليك حاجتين من التطبيق: ترفع ورقك والفيش، وتوافق على عقد العمل الحر. أول ما نراجعهم حسابك بيتفعل.` : "";
-  const remind = (text: string, label: string) => <a className="btn" target="_blank" rel="noreferrer" href={waLink(a.phone, `أهلاً ${first} 👋 معاك قريب. ${text}`) || "#"}>{label}</a>;
+  const accountText = account ? `أهلاً ${first} 👋 أهلاً بيك في فريق ${BRAND.ar} 💚\nادخل على التطبيق: ${NURSE_URL}/nurse\nرقمك: ${account.phone}\nالباسورد: ${account.password}\n\nفاضل عليك حاجتين من التطبيق: ترفع ورقك والفيش، وتوافق على عقد العمل الحر. أول ما نراجعهم حسابك بيتفعل.` : "";
+  const remind = (text: string, label: string) => <a className="btn" target="_blank" rel="noreferrer" href={waLink(a.phone, `أهلاً ${first} 👋 معاك ${BRAND.ar}. ${text}`) || "#"}>{label}</a>;
   const waive = (
     <button className="btn btn-sm" disabled={busy} onClick={() => run(() => supabase.rpc("waive_criminal_record", { p_nurse: a.nurse_id, p_days: 30 }), "الفيش اتأجل 30 يوم. هيوصله تذكير قبلها، ولو المدة خلصت الطلبات الجديدة هتقف عنه.")}>
       {n?.criminal_waived_until ? "مدّ تأجيل الفيش 30 يوم من النهارده" : "أجّل الفيش 30 يوم"}</button>

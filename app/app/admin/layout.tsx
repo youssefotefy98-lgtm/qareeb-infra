@@ -3,13 +3,14 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { isSplit } from "@/lib/hosts";
 import AdminShell from "@/components/AdminNav";
 import "./admin.css";
+import { BRAND } from "@/lib/site";
 
-// the admin panel installs as its own app ("إدارة قريب")
+// the admin panel installs as its own app with its own name
 export const metadata = {
   robots: { index: false, follow: false },
   manifest: "/admin.webmanifest",
   icons: { icon: "/icons/admin-any-192.png", apple: "/icons/admin-apple-180.png" },
-  appleWebApp: { capable: true, title: "إدارة قريب", statusBarStyle: "default" as const },
+  appleWebApp: { capable: true, title: `إدارة ${BRAND.ar}`, statusBarStyle: "default" as const },
 };
 export const viewport = { themeColor: "#0A3A32" };
 

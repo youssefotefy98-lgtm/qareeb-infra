@@ -6,6 +6,7 @@ import { errorText, money } from "@/lib/format";
 import PaymentSettings from "@/components/PaymentSettings";
 import CareSettings from "@/components/CareSettings";
 import PackagesAdmin from "@/components/PackagesAdmin";
+import { BRAND } from "@/lib/site";
 
 type Service = { id: number; name_ar: string; kind: string; category: string; hours: number; active: boolean };
 type Rule = { id: number; service_id: number; zone_id: number | null; base_price: number; hour_fee: number; nurse_share: number; urgent_markup: number; valid_from: string };
@@ -95,7 +96,7 @@ export default function PricingBoard() {
       {msg && <div className={"alert alert-" + msg.kind} style={{ marginBottom: 12 }}>{msg.text}</div>}
       <div className="card" style={{ overflowX: "auto", marginBottom: 16 }}>
         <table className="table">
-          <thead><tr><th>الخدمة</th><th>النوع</th><th>السعر للعميل</th><th>نسبة الممرض</th><th>زيادة العاجل</th><th>الممرض / قريب</th><th></th></tr></thead>
+          <thead><tr><th>الخدمة</th><th>النوع</th><th>السعر للعميل</th><th>نسبة الممرض</th><th>زيادة العاجل</th><th>الممرض / {BRAND.ar}</th><th></th></tr></thead>
           <tbody>
             {services.map((s) => {
               const cur = current(s.id);
@@ -149,7 +150,7 @@ export default function PricingBoard() {
           <input className="input ltr" style={{ display: "block" }} inputMode="tel" placeholder="01xxxxxxxxx" value={wa} onChange={(e) => setWa(e.target.value)} />
         </div>
         <button className="btn" onClick={saveWa}>حفظ الرقم</button>
-        <span className="small muted">بيظهر للعملاء على الموقع ولينك المتابعة، وللممرضين في زرار الطوارئ. سيبه فاضي لحد ما يبقى فيه رقم لقريب.</span>
+        <span className="small muted">بيظهر للعملاء على الموقع ولينك المتابعة، وللممرضين في زرار الطوارئ. سيبه فاضي لحد ما يبقى فيه رقم ل{BRAND.ar}.</span>
       </div>
     </>
   );

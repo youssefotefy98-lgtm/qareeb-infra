@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText, money } from "@/lib/format";
+import { BRAND } from "@/lib/site";
 
 type Quote = { paid: number; used: number; fee: number; refund: number; rule: string; done_sessions: number; moving: number };
 
@@ -35,7 +36,7 @@ export default function CancelModal({ requestId, code, onClose, onDone }: { requ
         <div className="field"><label>مين اللي لغى؟</label>
           <div className="grid-2">
             <button className={"btn" + (by === "customer" ? " btn-primary" : "")} onClick={() => setBy("customer")}>العميل</button>
-            <button className={"btn" + (by === "qareeb" ? " btn-primary" : "")} onClick={() => setBy("qareeb")}>قريب (مالقيناش ممرض، تأخير...)</button>
+            <button className={"btn" + (by === "qareeb" ? " btn-primary" : "")} onClick={() => setBy("qareeb")}>{BRAND.ar} (مالقيناش ممرض، تأخير...)</button>
           </div></div>
         <div className="field"><label>السبب</label>
           <input className="input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="بيتسجل وبيظهر في سجل النشاط" /></div>

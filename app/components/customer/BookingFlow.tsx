@@ -9,6 +9,7 @@ import { cairoLocalToIso, errorText } from "@/lib/format";
 import { DISTRICTS } from "@/lib/districts";
 import { PKG_GROUPS, cadence, pct } from "@/lib/packages";
 import type { PublicPkg } from "@/lib/public-data";
+import { BRAND } from "@/lib/site";
 
 type Zone = { id: number; name_ar: string };
 type Service = { id: number; name_ar: string; kind: "quick" | "shift_12" | "shift_24"; hours: number; description: string | null };
@@ -112,10 +113,9 @@ export default function BookingFlow() {
       <header className="m-head">
         <div className="row-between">
           <div>
-            <Link href={f.ref ? `/?ref=${encodeURIComponent(f.ref)}` : "/"} style={{ color: "#fff" }}><h1 style={{ fontSize: 24 }}>قريب</h1></Link>
+            <Link href={f.ref ? `/?ref=${encodeURIComponent(f.ref)}` : "/"} style={{ color: "#fff" }}><h1><img src="/logo-white.svg" alt={BRAND.ar} style={{ height: 46, width: "auto", display: "block", marginBottom: 6 }} /></h1></Link>
             <div className="sub">رعاية تمريضية في بيتك بمعايير احترافية</div>
           </div>
-          <img src="/logo-mark.svg" alt="" width={44} height={44} style={{ background: "#fff", borderRadius: 12, padding: 4 }} />
         </div>
 
       </header>

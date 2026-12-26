@@ -1,5 +1,6 @@
 /** Shared wording and helpers for the management screens */
 import { dateTime, money, timeOnly, waLink } from "@/lib/format";
+import { BRAND } from "@/lib/site";
 
 export type QueueItem = {
   kind: string; level: 1 | 2 | 3; request_id: string | null; code: number | null; title: string | null;
@@ -57,7 +58,7 @@ export const QUEUE_KIND: Record<string, { label: string; action: string; detail?
 export const fromChat = (i: QueueItem) => i.kind.startsWith("bot_");
 
 export function queueHref(i: QueueItem) {
-  if (fromChat(i)) return waLink(i.phone, "أهلاً بيك 👋 معاك فريق قريب، وصلنا إنك محتاج تكلمنا. نقدر نساعدك في إيه؟") || "";
+  if (fromChat(i)) return waLink(i.phone, `أهلاً بيك 👋 معاك فريق ${BRAND.ar}، وصلنا إنك محتاج تكلمنا. نقدر نساعدك في إيه؟`) || "";
   if (i.request_id) return `/admin/requests?r=${i.request_id}`;
   if (i.kind.startsWith("supply_")) return "/admin/supplies";
   if (i.kind === "docs" || i.kind === "license") return `/admin/nurses?docs=${i.ref}`;

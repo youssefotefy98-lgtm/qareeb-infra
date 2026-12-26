@@ -74,7 +74,7 @@ r = await t("شكرا"); ok(r.all === "تحت أمرك.", "thanks gets a short a
 says("بكام غيار الجرح", { reply: "السعر حسب حالة الجرح.", price_of: 3 });
 says("السلام عليكم\nعايز حقنة\nفي الدقي", { reply: "أهلاً بحضرتك.", set: { service_id: 1, zone_id: 5, district: "الدقي" } });
 t = talk("whatsapp"); r = await t("بكام غيار الجرح");
-ok(PRICE.test(r.all) && /قريب/.test(r.all), "first WhatsApp message is answered with a price", r);
+ok(PRICE.test(r.all) && /وافية/.test(r.all), "first WhatsApp message is answered with a price", r);
 t = talk("whatsapp"); const quick = await Promise.all([t("السلام عليكم"), new Promise((f) => setTimeout(f, 80)).then(() => t("عايز حقنة")), new Promise((f) => setTimeout(f, 160)).then(() => t("في الدقي"))]);
 ok(quick.filter((x) => x.messages.length).length === 1, "three quick messages get one answer", quick.map((x) => x.all)); 
 r = await t("1"); ok(/العنوان/.test(r.all), "numbered option", r);

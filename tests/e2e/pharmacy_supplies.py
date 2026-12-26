@@ -81,7 +81,7 @@ with sync_playwright() as p:
     assert "التسعين" not in pha.inner_text("body")
     print("PASS the pharmacy sees the address only between accepting and delivering")
 
-    fam.reload(wait_until="networkidle"); fam.get_by_role("button", name="فيه مشكلة").click(); fam.get_by_label("إيه المشكلة؟").fill("ناقص علبة جوانتي"); fam.get_by_role("button", name="ابعت لقريب").click()
+    fam.reload(wait_until="networkidle"); fam.get_by_role("button", name="فيه مشكلة").click(); fam.get_by_label("إيه المشكلة؟").fill("ناقص علبة جوانتي"); fam.get_by_role("button", name="ابعت لوافية").click()
     expect(fam.get_by_text("وصلتنا المشكلة", exact=False)).to_be_visible()
     adm.goto(BASE + "/admin", wait_until="networkidle")
     for more in adm.get_by_role("button", name=re.compile("اعرض الباقي")).all(): more.click()       # the test data fills the list

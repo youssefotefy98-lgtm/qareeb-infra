@@ -11,6 +11,7 @@ import SuppliesCard from "./SuppliesCard";
 import FamilyReports, { type FamilyReport } from "./FamilyReports";
 import InstallApp from "@/components/InstallApp";
 import { clock, dayText } from "@/lib/journey";
+import { BRAND } from "@/lib/site";
 
 type Track = {
   code: number; status: string; service: string; hours: number; scheduled_at: string; zone: string | null;
@@ -77,7 +78,7 @@ export default function TrackView({ token }: { token: string }) {
   // one sentence for "where are we now", one for "what happens next"
   const [title, sub] =
     cancelled ? ["الطلب اتلغى", ""]
-    : done ? ["الزيارة خلصت", "شكراً لثقتك في قريب"]
+    : done ? ["الزيارة خلصت", `شكراً لثقتك في ${BRAND.ar}`]
     : t.nurse_out ? ["الممرض اعتذر، ونعتذر لك", "بندوّر على بديل دلوقتي وهنبلغك أول ما يتأكد"]
     : inside ? [`${who} مع المريض دلوقتي`, "التقرير هيظهر هنا أول ما الزيارة تخلص"]
     : vs === "arrived" ? [`${who} ${f("وصلت", "وصل")} عند الباب`, "طابق كود الأمان قبل ما تفتح"]
@@ -154,7 +155,7 @@ export default function TrackView({ token }: { token: string }) {
                   <div>
                     <b style={{ fontSize: 16 }}>{t.nurse.name}</b>
                     <div className="small muted">{t.nurse.category === "aide" ? f("مساعدة تمريض", "مساعد تمريض") : t.nurse.category === "specialist" ? f("أخصائية تمريض", "أخصائي تمريض") : f("فنية تمريض", "فني تمريض")}{t.nurse.rating ? ` · ⭐ ${t.nurse.rating} من 5` : ""}</div>
-                    <div className="small" style={{ color: "var(--success)" }}>✓ قريب راجع {f("ورقها", "ورقه")}</div>
+                    <div className="small" style={{ color: "var(--success)" }}>✓ {BRAND.ar} راجعت {f("ورقها", "ورقه")}</div>
                   </div>
                 </div>
                 {t.door_code && (
@@ -184,7 +185,7 @@ export default function TrackView({ token }: { token: string }) {
         {reviewing ? (
           <div className="m-card">
             <b>السعر لسه بيتحدد</b>
-            <p className="small" style={{ margin: "6px 0 0", lineHeight: 1.8 }}>مختص من قريب بيراجع الحالة دلوقتي، والسعر النهائي هيوصلك على واتساب خلال دقايق. مش مطلوب منك أي دفع قبل كده.</p>
+            <p className="small" style={{ margin: "6px 0 0", lineHeight: 1.8 }}>مختص من {BRAND.ar} بيراجع الحالة دلوقتي، والسعر النهائي هيوصلك على واتساب خلال دقايق. مش مطلوب منك أي دفع قبل كده.</p>
           </div>
         ) : (
         <div className="m-card">
@@ -199,7 +200,7 @@ export default function TrackView({ token }: { token: string }) {
 
         {t.payment && !depositFirst && !reviewing && <PaymentCard token={token} code={t.code} p={t.payment} requestStatus={t.status} onDone={load} sessions={Number(t.sessions) || 1} />}
 
-        {!cancelled && <InstallApp name="قريب" why="تتابع طلبك وتطلب الزيارة الجاية بلمسة من شاشة موبايلك." />}
+        {!cancelled && <InstallApp name={BRAND.ar} why="تتابع طلبك وتطلب الزيارة الجاية بلمسة من شاشة موبايلك." />}
 
         {!cancelled && t.status !== "completed" && (
           <div className="m-card">

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText, money } from "@/lib/format";
+import { BRAND } from "@/lib/site";
 
 /** At the patient's home: the customer chose to hand the rest to the nurse in cash */
 export default function CashCollect({ visitId, left, collected, onDone }: { visitId: string; left: number; collected: number; onDone: () => void }) {
@@ -23,9 +24,9 @@ export default function CashCollect({ visitId, left, collected, onDone }: { visi
   return (
     <div className="cash-box">
       {left > 0 ? (
-        <div className="small">💰 المتبقي على العميل <b>{money(left)}</b>. الأفضل يحوّله لقريب من اللينك اللي وصله، ولو أصرّ يدفعلك كاش سجّله هنا.</div>
+        <div className="small">💰 المتبقي على العميل <b>{money(left)}</b>. الأفضل يحوّله ل{BRAND.ar} من اللينك اللي وصله، ولو أصرّ يدفعلك كاش سجّله هنا.</div>
       ) : (
-        <div className="small" style={{ color: "var(--success)" }}>✓ العميل دفع الحساب كامل لقريب، متاخدش منه فلوس.</div>
+        <div className="small" style={{ color: "var(--success)" }}>✓ العميل دفع الحساب كامل ل{BRAND.ar}، متاخدش منه فلوس.</div>
       )}
       {collected > 0 && <div className="small muted">سجلت معاك كاش {money(collected)} على الزيارة دي.</div>}
       {left > 0 && !open && <button className="btn btn-sm" style={{ marginTop: 6 }} onClick={() => setOpen(true)}>استلمت كاش من العميل</button>}

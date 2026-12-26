@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { CATEGORY_LABEL } from "@/lib/format";
 import { type Avail, SLOTS, addDays, availText, cairoToday, isOff, lastDayOfNextMonth, weekCol, WEEKDAYS } from "@/lib/availability";
+import { BRAND } from "@/lib/site";
 
 type Nurse = { id: string; code: number; full_name: string; phone: string; category: string; status: string; zone_ids: number[] };
 type Row = Avail & { nurse_id: string; submitted_at: string };
@@ -14,7 +15,7 @@ const SPAN = 14;
 
 function waLink(phone: string, name: string) {
   const p = phone.replace(/\D/g, "").replace(/^0/, "20");
-  const msg = `أهلاً ${name.split(" ")[0]} 👋\nمن فضلك سجّل الأيام اللي تقدر تشتغل فيها من تطبيق قريب (تاب إتاحتي)، عشان نقدر نبعتلك طلبات.`;
+  const msg = `أهلاً ${name.split(" ")[0]} 👋\nمن فضلك سجّل الأيام اللي تقدر تشتغل فيها من تطبيق ${BRAND.ar} (تاب إتاحتي)، عشان نقدر نبعتلك طلبات.`;
   return `https://wa.me/${p}?text=${encodeURIComponent(msg)}`;
 }
 

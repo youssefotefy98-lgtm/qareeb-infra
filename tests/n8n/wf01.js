@@ -15,7 +15,7 @@ const needDeposit = pay.required !== false && deposit > 0;
 const wa = (phone) => { let d = String(phone || '').replace(/[^0-9]/g, ''); if (d.startsWith('0020')) d = d.slice(2); if (d.startsWith('0')) d = '2' + d; return d.length >= 11 || (String(phone || '').trim().startsWith('+') && d.length >= 9) ? d : ''; };
 
 const lines = [];
-lines.push((r.urgent ? '🚨 طلب عاجل' : '🆕 طلب جديد') + ' في قريب #' + r.code);
+lines.push((r.urgent ? '🚨 طلب عاجل' : '🆕 طلب جديد') + ' في وافية #' + r.code);
 lines.push('');
 lines.push('الخدمة: ' + (r.service || '-') + (r.hours ? ' (' + Number(r.hours) + ' ساعة)' : ''));
 if (Number(r.sessions) > 1) lines.push('📦 ' + (r.package || 'باقة') + ': ' + r.sessions + ' جلسة' + (Number(r.every_days) > 1 ? ' يوم بعد يوم' : ' كل يوم') + '، ' + r.unit_price + ' ج للجلسة');
@@ -79,7 +79,7 @@ if (cfg.notifyCustomers && ['website', 'partner', 'admin', 'phone'].includes(r.s
     L.push('💳 عشان الحجز يتأكد والممرض يتحرك، حوّل ' + (Number(r.sessions) > 1 ? (deposit >= Number(price.total) ? 'قيمة الباقة ' : 'أول أسبوع ') : deposit >= Number(price.total) ? 'المبلغ ' : 'العربون ') + deposit + ' ج' + (deposit < Number(price.total) ? ' (أو المبلغ كامل ' + price.total + ' ج)' : '') + ' على:');
     if (pay.instapay) L.push('إنستاباي: ' + pay.instapay);
     if (pay.wallet) L.push('محفظة: ' + pay.wallet);
-    if (!pay.instapay && !pay.wallet) L.push('(بيانات التحويل هتوصلك من فريق قريب في رسالة حالاً)');
+    if (!pay.instapay && !pay.wallet) L.push('(بيانات التحويل هتوصلك من فريق وافية في رسالة حالاً)');
     else {
       if (pay.account_name) L.push('باسم: ' + pay.account_name);
       L.push('واكتب في ملاحظة التحويل: طلب #' + r.code);
@@ -89,7 +89,7 @@ if (cfg.notifyCustomers && ['website', 'partner', 'admin', 'phone'].includes(r.s
     L.push('بنكلم أقرب ممرض متاح، وهنبلغك أول ما يتأكد.');
   }
   if (track) L.push('', 'تابع طلبك من هنا: ' + track);
-  L.push('— قريب');
+  L.push('— وافية');
   out.push({ json: { number: wa(c.phone), instance: cfg.evolutionInstance, text: L.join('\n'), code: r.code, to: 'customer' } });
 }
 return out;

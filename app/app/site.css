@@ -14,7 +14,8 @@
 
 .st-head { position: sticky; top: 0; z-index: 45; background: rgba(255,255,255,.96); border-bottom: 1px solid var(--border); }
 .st-nav { display: flex; align-items: center; gap: 24px; min-height: 68px; }
-.st-brand { display: flex; align-items: center; gap: 8px; color: var(--brand-deep); font-size: 23px; }
+.st-brand { display: flex; align-items: center; flex: none; }
+.st-brand img { height: 46px; width: auto; display: block; }
 .st-links { display: flex; gap: 22px; margin-inline: auto; }
 .st-links a { color: var(--ink); font-weight: 550; font-size: 15px; padding: 10px 0; }
 .st-links a:hover { color: var(--brand); }
@@ -111,7 +112,7 @@
 .st-foot nav { display: flex; flex-direction: column; }
 .st-foot nav b { color: var(--ink); margin-bottom: 4px; }
 .st-foot nav a { color: var(--ink-muted); padding: 4px 0; }
-.st-foot-brand { font-size: 22px; color: var(--brand-deep); }
+.st-foot-brand { height: 84px; width: auto; display: block; margin-bottom: 12px; }
 .st-foot .small { margin-top: 10px; }
 .st-copy { margin-top: 28px !important; }
 .st-bar { display: none; }

@@ -2,6 +2,7 @@ import ReportBody from "@/components/ReportBody";
 import VitalsChart from "@/components/VitalsChart";
 import { CONDITION, CONDITION_CHIP, type Vitals } from "@/lib/report";
 import { clock, dayText } from "@/lib/journey";
+import { BRAND } from "@/lib/site";
 
 export type FamilyReport = {
   session_no: number | null; at: string; nurse: string | null; condition: string; vitals: Vitals | null; medications: string[]; notes: string | null;
@@ -18,7 +19,7 @@ export default function FamilyReports({ reports, sessions }: { reports: FamilyRe
     <section className="m-card" aria-label="تقرير الزيارة">
       <div className="row-between"><b style={{ fontSize: 17 }}>تقرير الزيارة</b>{chip(last)}</div>
       <div className="small muted">{when(last)}</div>
-      {last.condition === "urgent" && <div className="alert alert-danger" style={{ marginTop: 10 }}>فريق قريب عنده خبر بالحالة. لو فيه خطر على المريض، كلّم الإسعاف <a href="tel:123"><b>123</b></a> على طول.</div>}
+      {last.condition === "urgent" && <div className="alert alert-danger" style={{ marginTop: 10 }}>فريق {BRAND.ar} عنده خبر بالحالة. لو فيه خطر على المريض، كلّم الإسعاف <a href="tel:123"><b>123</b></a> على طول.</div>}
       {last.condition === "needs_follow_up" && <div className="alert alert-warning" style={{ marginTop: 10 }}>الحالة محتاجة متابعة. الأفضل تعرض التقرير على الطبيب المعالج.</div>}
       <ReportBody vitals={last.vitals} medications={last.medications} notes={last.notes} />
       <div className="small muted" style={{ marginTop: 12 }}>ده تقرير تمريض، مش تشخيص. وأي حد معاه لينك الصفحة هيشوفه، فابعته للي تثق فيهم بس.</div>

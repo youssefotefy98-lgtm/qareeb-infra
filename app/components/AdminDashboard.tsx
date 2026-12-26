@@ -7,6 +7,7 @@ import { errorText, money, timeOnly } from "@/lib/format";
 import { QUEUE_KIND, STAGES, VISIT_LABEL, ago, fromChat, queueHref, type QueueItem } from "@/lib/admin";
 import { useQueue } from "@/components/admin/QueueContext";
 import Icon from "@/components/admin/icons";
+import { BRAND } from "@/lib/site";
 
 type Stats = Record<string, number | null>;
 const LEVELS: { level: 1 | 2 | 3; title: string }[] = [
@@ -118,7 +119,7 @@ export default function AdminDashboard() {
           <section className="a-panel">
             <div className="a-panel-head"><h2>الفلوس الشهر ده</h2><Link href="/admin/reports" className="small">التقارير</Link></div>
             <div className="a-money">
-              <div><span>صافي قريب</span><b>{money(n("month_company"))}</b><small>من إيراد {money(n("month_revenue"))}، و{n("month_completed")} طلب خلص</small></div>
+              <div><span>صافي {BRAND.ar}</span><b>{money(n("month_company"))}</b><small>من إيراد {money(n("month_revenue"))}، و{n("month_completed")} طلب خلص</small></div>
               <dl>
                 <dt>لسه عند العملاء</dt><dd>{money(n("unpaid_invoices"))}</dd>
                 <dt>مستحقات الممرضين</dt><dd>{money(n("payouts_open"))}</dd>

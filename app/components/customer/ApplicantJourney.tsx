@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { durationText, errorText } from "@/lib/format";
 import { STEP_OF } from "@/lib/hiring";
-import { NURSE_URL } from "@/lib/site";
+import { BRAND, NURSE_URL } from "@/lib/site";
 import StepTrack from "@/components/StepTrack";
 
 type Orientation = { id: string; starts_at: string; minutes: number; mode: string; place: string };
@@ -85,7 +85,7 @@ export default function ApplicantJourney({ token }: { token: string }) {
   const interviewPicker = (
     <>
       <b>اختار ميعاد الإنترفيو</b>
-      <div className="small muted">أونلاين على جوجل ميت مع {info.interviewer || "فريق قريب"}، حوالي {info.minutes} دقيقة.</div>
+      <div className="small muted">أونلاين على جوجل ميت مع {info.interviewer || `فريق ${BRAND.ar}`}، حوالي {info.minutes} دقيقة.</div>
       {slots.length === 0 ? <div className="alert alert-warning small">مفيش مواعيد فاضية دلوقتي. هنكلمك على واتساب أول ما يبقى فيه.</div> : (
         <>
           <div className="row" style={{ gap: 6, overflowX: "auto", flexWrap: "nowrap", paddingBottom: 4 }}>

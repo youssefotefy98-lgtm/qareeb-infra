@@ -5,6 +5,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText, money } from "@/lib/format";
 import SupplyLines from "@/components/supplies/SupplyLines";
 import type { SupplyLine, SupplyStatus } from "@/lib/supplies";
+import { BRAND } from "@/lib/site";
 
 type Order = {
   code: number; status: SupplyStatus; pharmacy: string; district: string | null; minutes: number; items: SupplyLine[];
@@ -46,8 +47,8 @@ export default function PharmacyOrder({ token }: { token: string }) {
   const shell = (title: string, sub: string, body?: React.ReactNode) => (
     <div className="m-shell" style={{ paddingBottom: 24 }}>
       <header className="m-head">
-        <div className="row-between"><div className="sub">{o ? `صيدلية ${o.pharmacy} · طلب #${o.code}` : "قريب"}</div>
-          <img src="/logo-mark.svg" alt="قريب" width={40} height={40} style={{ background: "#fff", borderRadius: 12, padding: 4 }} /></div>
+        <div className="row-between"><div className="sub">{o ? `صيدلية ${o.pharmacy} · طلب #${o.code}` : BRAND.ar}</div>
+          <img src="/logo-mark.svg" alt={BRAND.ar} width={40} height={40} style={{ background: "#fff", borderRadius: 12, padding: 4 }} /></div>
         <h1 style={{ marginTop: 10, fontSize: 23 }} aria-live="polite">{title}</h1><div className="sub" style={{ marginTop: 4 }}>{sub}</div>
       </header>
       <div className="m-body">{error && <div className="alert alert-danger" role="alert">{error}</div>}{body}</div>
@@ -55,7 +56,7 @@ export default function PharmacyOrder({ token }: { token: string }) {
   );
   if (declined) return shell("اتسجل اعتذاركم", "شكراً لردكم. مش مطلوب منكم حاجة في الطلب ده.");
   if (o === undefined) return shell("بيحمّل...", "");
-  if (o === null) return shell("اللينك ده مابقاش شغال", "الطلب اتنقل أو اتقفل. لو فيه استفسار كلموا قريب.");
+  if (o === null) return shell("اللينك ده مابقاش شغال", `الطلب اتنقل أو اتقفل. لو فيه استفسار كلموا ${BRAND.ar}.`);
 
   const live = o.status === "accepted" || o.status === "on_the_way";
   const [title, sub] = ({
@@ -80,7 +81,7 @@ export default function PharmacyOrder({ token }: { token: string }) {
       <div className="m-card">
         <b>المطلوب</b>
         <div style={{ marginTop: 8 }}><SupplyLines items={o.items} list={o.list_total} discount={o.discount} fee={o.delivery_fee} total={o.total} /></div>
-        {Number(o.qareeb_amount) > 0 && <div className="small muted" style={{ marginTop: 8 }}>نسبة قريب على الطلب ده {money(o.qareeb_amount)}، وبتتحاسب معانا بعدين.</div>}
+        {Number(o.qareeb_amount) > 0 && <div className="small muted" style={{ marginTop: 8 }}>نسبة {BRAND.ar} على الطلب ده {money(o.qareeb_amount)}، وبتتحاسب معانا بعدين.</div>}
       </div>
       {o.status === "sent" && !declining && <>
         <button className="btn btn-primary" disabled={busy} onClick={() => step("accept")}>كله موجود، نقبل الطلب</button>

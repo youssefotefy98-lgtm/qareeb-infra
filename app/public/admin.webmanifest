@@ -1,8 +1,8 @@
 {
   "id": "/admin",
-  "name": "إدارة قريب",
-  "short_name": "إدارة قريب",
-  "description": "لوحة إدارة قريب",
+  "name": "إدارة وافية",
+  "short_name": "إدارة وافية",
+  "description": "لوحة إدارة وافية",
   "lang": "ar",
   "dir": "rtl",
   "display": "standalone",

@@ -1,7 +1,7 @@
 {
   "id": "/nurse",
-  "name": "قريب للممرضين",
-  "short_name": "قريب ممرض",
+  "name": "وافية للممرضين",
+  "short_name": "وافية ممرض",
   "description": "طلباتك وزياراتك وإتاحتك ومستحقاتك",
   "lang": "ar",
   "dir": "rtl",
@@ -9,7 +9,7 @@
   "background_color": "#F6F8F7",
   "start_url": "/nurse?source=app",
   "scope": "/nurse",
-  "theme_color": "#064E42",
+  "theme_color": "#064E43",
   "icons": [
     {
       "src": "/icons/nurse-any-192.png",

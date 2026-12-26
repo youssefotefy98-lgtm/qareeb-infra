@@ -5,7 +5,7 @@ import Link from "next/link";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText, money } from "@/lib/format";
 import { ago } from "@/lib/admin";
-import { SITE_URL } from "@/lib/site";
+import { BRAND, SITE_URL } from "@/lib/site";
 import { SUPPLY_STATUS, type SupplyLine, type SupplyStatus } from "@/lib/supplies";
 import PharmacyTerms, { type Item, type Pharmacy } from "@/components/supplies/PharmacyTerms";
 import SupplyLines from "@/components/supplies/SupplyLines";
@@ -78,7 +78,7 @@ export default function SuppliesBoard() {
       <div className="grid-3" style={{ marginBottom: 16 }}>
         <div className="card stat"><span className="muted small">طلبات مفتوحة</span><b>{open.length}</b></div>
         <div className="card stat"><span className="muted small">اتوصّلت</span><b>{delivered.length}</b></div>
-        <div className="card stat"><span className="muted small">مستحق لقريب عند الصيدليات</span><b>{money(owed)}</b></div>
+        <div className="card stat"><span className="muted small">مستحق ل{BRAND.ar} عند الصيدليات</span><b>{money(owed)}</b></div>
       </div>
 
       <div className="a-dtabs" role="tablist" style={{ marginBottom: 14 }}>
@@ -96,7 +96,7 @@ export default function SuppliesBoard() {
           {closed.length > 0 && (
             <div className="card" style={{ overflowX: "auto" }}>
               <table className="table">
-                <thead><tr><th>الطلب</th><th>المريض</th><th>الصيدلية</th><th>العميل دفع</th><th>لقريب</th><th>الحالة</th></tr></thead>
+                <thead><tr><th>الطلب</th><th>المريض</th><th>الصيدلية</th><th>العميل دفع</th><th>ل{BRAND.ar}</th><th>الحالة</th></tr></thead>
                 <tbody>{closed.map((o) => (
                   <tr key={o.id}><td>#{o.code}<div className="small muted">{ago(o.created_at)}</div></td><td>{o.patient}</td><td>{o.pharmacy || "—"}</td>
                     <td>{o.status === "delivered" ? money(o.total) : "—"}</td><td>{o.status === "delivered" ? money(o.qareeb_amount) : "—"}</td>
@@ -127,7 +127,7 @@ function OrderCard({ o, busy, onMove, onCancel, onSolved }: { o: Order; busy: bo
       {o.status === "sent" && o.silent_at && <div className="alert alert-warning">{o.pharmacy} ماردتش {ago(o.approved_at)}. كلّمها أو انقل الطلب.</div>}
       {["accepted", "on_the_way"].includes(o.status) && o.late_at && <div className="alert alert-warning">الطلب اتأخر عن الوقت المتفق عليه.</div>}
       <SupplyLines items={o.items} list={o.list_total} discount={o.discount} fee={o.delivery_fee} total={o.total} />
-      {o.pharmacy && <div className="small muted">{o.pharmacy} · نصيب قريب {money(o.qareeb_amount)}</div>}
+      {o.pharmacy && <div className="small muted">{o.pharmacy} · نصيب {BRAND.ar} {money(o.qareeb_amount)}</div>}
       <div className="row">
         {problem && <button className="btn btn-primary btn-sm" disabled={busy} onClick={onSolved}>المشكلة اتحلت</button>}
         {o.pharmacy_phone && <a className="btn btn-sm" href={`tel:${o.pharmacy_phone}`}>كلّم الصيدلية</a>}

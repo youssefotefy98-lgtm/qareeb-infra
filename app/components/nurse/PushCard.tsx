@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { enablePush, pushState, PushState } from "@/lib/push-client";
 import { errorText } from "@/lib/format";
+import { BRAND } from "@/lib/site";
 
 export default function PushCard({ always = false }: { always?: boolean }) {
   const [state, setState] = useState<PushState | null>(null);
@@ -32,11 +33,11 @@ export default function PushCard({ always = false }: { always?: boolean }) {
       )}
       {state === "ios-needs-install" && (
         <div className="small" style={{ marginTop: 4 }}>
-          على الآيفون: اضغط زرار المشاركة <b>⎋</b> تحت، واختار <b>&quot;إضافة إلى الشاشة الرئيسية&quot;</b>، وافتح قريب من الأيقونة، وبعدين شغّل الإشعارات من هنا.
+          على الآيفون: اضغط زرار المشاركة <b>⎋</b> تحت، واختار <b>&quot;إضافة إلى الشاشة الرئيسية&quot;</b>، وافتح {BRAND.ar} من الأيقونة، وبعدين شغّل الإشعارات من هنا.
         </div>
       )}
       {state === "denied" && (
-        <div className="small" style={{ marginTop: 4 }}>الإشعارات مقفولة للموقع ده. افتح إعدادات المتصفح ← الإشعارات، واسمح لـ قريب، وبعدين ارجع هنا.</div>
+        <div className="small" style={{ marginTop: 4 }}>الإشعارات مقفولة للموقع ده. افتح إعدادات المتصفح ← الإشعارات، واسمح لـ {BRAND.ar}، وبعدين ارجع هنا.</div>
       )}
       {state === "unsupported" && <div className="small" style={{ marginTop: 4 }}>المتصفح ده مش بيدعم الإشعارات. افتح اللينك من Chrome على أندرويد أو Safari على آيفون.</div>}
       {error && <div className="alert alert-danger" style={{ marginTop: 8 }}>{error}</div>}

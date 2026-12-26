@@ -1,10 +1,10 @@
-/* قريب — design tokens (from the Qareeb design system) */
+/* Design tokens. The brand colours are also in scripts/brand.py, which draws the logos and icons. */
 :root {
-  --brand: #087F6B;
+  --brand: #0B7A6B;
   --brand-deep: #064E43;
   --brand-tint: #E7F5F1;
   --on-brand: #FFFFFF;
-  --accent: #FF9466;
+  --accent: #F28A4B;
   --ink: #0E1A18;
   --ink-muted: #4F5F5C;
   --surface: #F6F8F7;
@@ -170,7 +170,8 @@ h3 { font-size: 15px; font-weight: 600; }
 .login-col { width: min(400px, 100%); display: grid; gap: 14px; }
 .login-card { width: 100%; padding: 28px; }
 .login-logo { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-bottom: 22px; }
-.login-logo img { width: 64px; height: 64px; }
+.login-logo h1 { font-size: 0; }
+.login-logo img { height: 104px; width: auto; }
 
 @media (max-width: 1100px) {
   .board { grid-template-columns: 1fr; }

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText } from "@/lib/format";
+import { BRAND } from "@/lib/site";
 
 type Svc = { id: number; name_ar: string; kind: string; deposit_amount: number | null; active: boolean };
 const KEYS = ["payment_required", "deposit_default", "pay_instapay", "pay_wallet", "pay_account_name"] as const;
@@ -65,7 +66,7 @@ export default function PaymentSettings() {
           {required ? "العربون مطلوب ✓" : "العربون مقفول"}
         </button>
       </div>
-      <div className="small muted">العميل بيحوّل لقريب، وانتوا بتأكدوا التحويل من صفحة الطلبات. الحركة مش بتتأكد غير بعد العربون. الباقي بيتطلب على واتساب بعد الزيارة، ولو العميل دفع للممرض كاش بيتخصم من مستحقاته.</div>
+      <div className="small muted">العميل بيحوّل ل{BRAND.ar}، وانتوا بتأكدوا التحويل من صفحة الطلبات. الحركة مش بتتأكد غير بعد العربون. الباقي بيتطلب على واتساب بعد الزيارة، ولو العميل دفع للممرض كاش بيتخصم من مستحقاته.</div>
       <div className="grid-2">
         <div className="field"><label>إنستاباي (العنوان)</label>
           <input className="input ltr" style={{ display: "block" }} placeholder="qareeb@instapay" value={cfg.pay_instapay || ""} onChange={(e) => setCfg({ ...cfg, pay_instapay: e.target.value })} /></div>

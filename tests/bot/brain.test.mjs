@@ -32,7 +32,7 @@ ok(B.dropQuestions("لو محتاج حاجة معينة، قولي وأنا أو
 ok(B.dropQuestions("تمام، زيارة واحدة. ممكن تقولي اسم والدك وسنّه، والشارع لو تحب؟ الممرض هيعمل الغيار بأدوات معقمة.") === "تمام، زيارة واحدة. الممرض هيعمل الغيار بأدوات معقمة.", "question in the middle kept");
 ok(B.dropQuestions("محتاجينه 12 ولا 24 ساعة؟") === "", "lone question kept");
 
-ok(B.dropGreeting("وعليكم السلام، أهلاً بحضرتك في قريب. نقدر نساعدك.") === "نقدر نساعدك.", "second greeting kept");
+ok(B.dropGreeting("وعليكم السلام، أهلاً بحضرتك في وافية. نقدر نساعدك.") === "نقدر نساعدك.", "second greeting kept");
 ok(B.dropGreeting("ألف سلامة عليه. نقدر نساعدك.") === "ألف سلامة عليه. نقدر نساعدك.", "kind word dropped");
 ok(B.parseBrain("كلام") === null, "text accepted as JSON");
 const w = B.parseBrain("ألف سلامة عليه. ده قرار الطبيب المعالج. تم تأكيد الحجز.");

@@ -6,6 +6,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import StepTrack from "@/components/StepTrack";
 import InstallApp from "@/components/InstallApp";
 import PushCard from "@/components/nurse/PushCard";
+import { BRAND } from "@/lib/site";
 
 type Me = { full_name: string; status: string; docs_status: string; docs_note: string | null; contract_accepted_at: string | null; criminal_waived_until: string | null };
 
@@ -62,7 +63,7 @@ export default function NurseJourney({ children }: { children: ReactNode }) {
           <div><b>سجّل إتاحتك من دلوقتي</b><div className="small muted">عشان الطلبات توصلك من أول يوم</div></div>
           <Link href="/nurse/availability" className="btn btn-sm">إتاحتي</Link>
         </div>
-        <InstallApp name="قريب ممرض" why="الطلبات الجديدة توصلك إشعار حتى لو الموبايل مقفول، وتفتح التطبيق بلمسة." />
+        <InstallApp name={`${BRAND.ar} ممرض`} why="الطلبات الجديدة توصلك إشعار حتى لو الموبايل مقفول، وتفتح التطبيق بلمسة." />
         <PushCard />
       </div>
     </>
