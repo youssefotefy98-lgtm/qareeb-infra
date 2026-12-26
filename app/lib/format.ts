@@ -124,6 +124,7 @@ export function errorText(e: unknown) {
   if (/duplicate key/i.test(m)) return /phone/i.test(m) ? tr("رقم الموبايل ده متسجل على حساب تاني") : /email/i.test(m) ? tr("الإيميل ده متسجل قبل كده") : tr("البيانات دي متسجلة قبل كده");
   if (/violates foreign key/i.test(m)) return tr("مش ممكن، فيه بيانات تانية مربوطة بيه");
   if (/violates check constraint|invalid input/i.test(m)) return tr("فيه قيمة مش مقبولة، راجع البيانات");
+  if (/out of range for type|numeric field overflow/i.test(m)) return tr("فيه رقم كبير زيادة عن الطبيعي، راجع الأرقام");
   if (/null value in column/i.test(m)) return tr("فيه خانة مطلوبة فاضية");
   if (/only management/i.test(m)) return tr("الخطوة دي للإدارة بس");
   if (/nurses only/i.test(m)) return tr("الخطوة دي من حساب الممرض بس");

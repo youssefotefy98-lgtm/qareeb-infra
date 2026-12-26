@@ -397,5 +397,14 @@ const common: Dict = {
   "الممرض ده موقوف عن الطلبات الجديدة. ارفع الإيقاف الأول من متابعة الفريق": "This nurse is paused from new requests. Lift the pause first, from Team follow-up",
   "بعذر ولا من غير؟": "With a good reason or without?",
   "المبلغ اتخصم في حساب اتدفع خلاص. رجّعه للممرض بنفسك": "The amount was deducted in a payout that is already paid. Return it to the nurse yourself",
+  "{1} {2} مش ممكن. المسموح من {3} لـ {4}": "{1} {2} isn't possible. The allowed range is {3} to {4}",
+  "الضغط \"{1}\" مش واضح. اكتبه بالشكل ده: 120/80": "Blood pressure \"{1}\" isn't clear. Write it like this: 120/80",
+  "الضغط {1}/{2} مش ممكن. الرقم الكبير بيتكتب الأول، زي 120/80": "Blood pressure {1}/{2} isn't possible. The higher number comes first, like 120/80",
+  "{1} \"{2}\" مش واضح. اكتبه رقم بس": "{1} \"{2}\" isn't clear. Write it as a number only",
+  "تاريخ انتهاء الترخيص {1} بعيد زيادة. راجع السنة": "The licence expiry date {1} is too far away. Check the year",
+  "المكان ده برّه مصر. انسخ الرقمين من خرايط جوجل بنفس الترتيب": "This place is outside Egypt. Copy the two numbers from Google Maps in the same order",
+  "الميعاد {1} بعيد زيادة. راجع السنة": "The time {1} is too far away. Check the year",
+  "المبلغ {1} ج أكبر بكتير من سعر الطلب ({2} ج). راجع الرقم": "EGP {1} is far more than the request price (EGP {2}). Check the number",
+  "القيمة دي لازم تبقى رقم": "This value must be a number",
 };
 export default common;

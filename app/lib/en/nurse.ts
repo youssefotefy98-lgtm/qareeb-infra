@@ -452,5 +452,12 @@ const nurse: Dict = {
   "لما تأكد إنك جاي، الأسرة بتعتمد عليك. لو رجعت من غير عذر مقبول، {brand} من حقها تخصم 20% من مبلغك عن الشيفت ده من مستحقاتك، مع النقط والإيقاف المؤقت حسب السياسة.": "When you confirm that you are coming, the family relies on you. If you go back without an acceptable reason, {brand} has the right to deduct 20% of your pay for that shift from what you are owed, along with the points and temporary pause set out in the policy.",
   "المرض، والحادثة، وحالة الوفاة بإثبات مش بيتحسبوا. قبل أي خصم الإدارة بتراجع السبب، وبيوصلك المبلغ والسبب، ومن حقك تبعت إثبات وتعترض.": "Illness, an accident or a death in the family, with proof, are not counted. Before any deduction, management reviews the reason, you are told the amount and why, and you have the right to send proof and to object.",
   "الخصم بيتطبق على الشيفتات اللي بعد موافقتك على البند ده بس.": "The deduction applies only to shifts after you agree to this term.",
+  "{label}: \"{x}\" مش واضح. {x2} بالشكل ده: {placeholder}.": "{label}: \"{x}\" isn't clear. Write it like this: {placeholder}.",
+  "{key} {x} تاني.": "{key} {x} again.",
+  "راجعي الجهاز واكتبيه": "Check the device and write it",
+  "راجع الجهاز واكتبه": "Check the device and write it",
+  "{p} لو الجهاز كاتب HI أو LO، {x} \"عاجلة\".": "{p} If the device shows HI or LO, {x} \"Urgent\".",
+  "سيبي الخانة فاضية واكتبيها في الملاحظات واختاري": "leave the field empty, write it in the notes and choose",
+  "سيب الخانة فاضية واكتبها في الملاحظات واختار": "leave the field empty, write it in the notes and choose",
 };
 export default nurse;

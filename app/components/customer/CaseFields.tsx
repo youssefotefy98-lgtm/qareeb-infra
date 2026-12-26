@@ -3,6 +3,7 @@
 import { useId } from "react";
 import { CONDITIONS, FILE_TYPES, GENDER_WISH, MAX_REPORTS, MOBILITY, TRAITS, type Health, type Wishes } from "@/lib/case";
 import { useT } from "@/components/I18n";
+import { typedProblem } from "@/lib/numbers";
 
 const toggle = (list: string[], k: string) => (list.includes(k) ? list.filter((x) => x !== k) : [...list, k]);
 
@@ -31,7 +32,8 @@ export function HealthFields({ h, set, shift }: { h: Health; set: (h: Health) =>
         <div className="field" role="group" aria-labelledby={id + "m"}><label id={id + "m"}>{t("طبيعة الحركة")}</label>
           <div className="grid-2">{Object.entries(MOBILITY).map(([k, v]) => <button key={k} type="button" aria-pressed={h.mobility === k} className={"btn" + (h.mobility === k ? " btn-primary" : "")} onClick={() => up({ mobility: k })}>{t(v)}</button>)}</div></div>
         <div className="field"><label htmlFor={id + "w"}>{t("الوزن التقريبي بالكيلو (اختياري)")}</label>
-          <input id={id + "w"} className="input" type="number" inputMode="numeric" min={1} max={350} value={h.weight} onChange={(e) => up({ weight: e.target.value })} placeholder={t("مثلاً: 75")} />
+          <input id={id + "w"} className="input" inputMode="decimal" aria-invalid={!!typedProblem("weight", h.weight)} value={h.weight} onChange={(e) => up({ weight: e.target.value })} placeholder={t("مثلاً: 75")} />
+          {typedProblem("weight", h.weight) && <div className="small" role="alert" style={{ color: "var(--danger)" }}>{typedProblem("weight", h.weight)}</div>}
           <div className="small muted">{t("الحركة والوزن بيعرّفونا لو المريض محتاج حد يقدر يشيله ويحركه.")}</div></div>
       </>}
     </>

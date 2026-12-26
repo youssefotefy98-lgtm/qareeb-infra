@@ -8,6 +8,6 @@ export function readVital(key: string, typed: string): string | number | null {
     const m = t.match(/^(\d{2,3})[/\\-](\d{2,3})$/);
     return m ? `${m[1]}/${m[2]}` : null;
   }
-  const m = t.match(/^(\d{1,3}(?:\.\d{1,2})?)[%٪]?$/);
+  const m = t.match(/^(\d{1,4}(?:\.\d{1,2})?)[%٪]?$/);
   return m ? Number(m[1]) : null;
 }

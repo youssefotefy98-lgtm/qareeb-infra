@@ -1467,5 +1467,6 @@ const admin: Dict = {
   "الممرض أكد إنه جاي": "Nurse confirmed they are coming",
   "تنبيه: الممرض ماأكدش إنه جاي": "Alert: the nurse hasn't confirmed",
   "عذر الممرض اتقبل": "The nurse's reason was accepted",
+  "{label}: الحد لازم يبقى بين {lo} و{hi}.": "{label}: the limit must be between {lo} and {hi}.",
 };
 export default admin;

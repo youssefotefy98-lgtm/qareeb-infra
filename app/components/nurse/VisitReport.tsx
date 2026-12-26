@@ -6,6 +6,7 @@ import { errorText } from "@/lib/format";
 import { CONDITION } from "@/lib/report";
 import { END_REASON, endText, shiftNow } from "@/lib/journey";
 import { readVital } from "@/lib/vitals";
+import { vitalProblem } from "@/lib/numbers";
 import SuppliesPicker, { type SupplyItem } from "./SuppliesPicker";
 import { useT } from "@/components/I18n";
 
@@ -23,6 +24,7 @@ export default function VisitReport({ visitId, shift, isShift, female, onDone, o
   const { t, all } = useT();
   const supabase = supabaseBrowser();
   const [vitals, setVitals] = useState<Record<string, string>>({});
+  const [wrong, setWrong] = useState<Record<string, string>>({});   // shown under the reading as soon as she leaves it
   const [meds, setMeds] = useState("");
   const [notes, setNotes] = useState("");
   const [photos, setPhotos] = useState<File[]>([]);
@@ -55,6 +57,15 @@ export default function VisitReport({ visitId, shift, isShift, female, onDone, o
     try { localStorage.setItem(key, JSON.stringify({ vitals, meds, notes, condition, privateNote, nextTodo, supplies, picked })); } catch { /* storage off */ }
   }, [key, vitals, meds, notes, condition, privateNote, nextTodo, supplies, picked]);
 
+  // what is wrong with a typed reading, or null: it cannot be read, or no person can have it
+  function problemOf(x: (typeof VITALS)[number], typed: string) {
+    if (!typed.trim()) return null;
+    const value = readVital(x.key, typed);
+    const p = value === null ? t("{label}: \"{x}\" مش واضح. {x2} بالشكل ده: {placeholder}.", { label: x.label, x: typed.trim(), x2: g(t("اكتبيه"), t("اكتبه")), placeholder: x.placeholder }) : vitalProblem(x.key, value) && t("{key} {x} تاني.", { key: vitalProblem(x.key, value), x: g(t("راجعي الجهاز واكتبيه"), t("راجع الجهاز واكتبه")) });
+    // the meter shows HI or LO instead of a number exactly when the patient is in danger
+    return p && x.key === "sugar" ? t("{p} لو الجهاز كاتب HI أو LO، {x} \"عاجلة\".", { p, x: g(t("سيبي الخانة فاضية واكتبيها في الملاحظات واختاري"), t("سيب الخانة فاضية واكتبها في الملاحظات واختار")) }) : p;
+  }
+
   async function submit() {
     const early = !!shift && shiftNow(shift.start, shift.due, shift.early).early;   // asked again now: writing takes minutes
     if (early && !endReason) { setError(t("اختار سبب إنهاء الشيفت بدري")); return; }
@@ -62,14 +73,14 @@ export default function VisitReport({ visitId, shift, isShift, female, onDone, o
     if (!notes.trim() && Object.values(vitals).every((v) => !v)) { setError(t("اكتب ملاحظة أو قياس واحد على الأقل")); return; }
     if (!condition) { setError(t("اختار حالة المريض دلوقتي")); return; }
     if (isShift && !nextTodo.trim()) { setError(t("اكتب المطلوب من الممرض اللي بعدك")); return; }
-    // a reading that cannot be read stops here, so it is never saved empty
+    // a reading that cannot be read or cannot be true stops here, so it is never saved
     const v: Record<string, string | number> = {};
     for (const x of all(VITALS)) {
       const typed = vitals[x.key] || "";
       if (!typed.trim()) continue;
-      const value = readVital(x.key, typed);
-      if (value === null) { setError(t("{label}: \"{x}\" مش واضح. {x2} بالشكل ده: {placeholder}", { label: x.label, x: typed.trim(), x2: g(t("اكتبيه"), t("اكتبه")), placeholder: x.placeholder })); return; }
-      v[x.key] = value;
+      const problem = problemOf(x, typed);
+      if (problem) { setError(problem); return; }
+      v[x.key] = readVital(x.key, typed)!;
     }
     setBusy(true); setError("");
     try {
@@ -127,12 +138,14 @@ export default function VisitReport({ visitId, shift, isShift, female, onDone, o
         <div className="grid-3">
           {all(VITALS).map((x) => (
             <div key={x.key} className="field">
-              <label>{x.label}</label>
-              <input className="input ltr" style={{ display: "block" }} inputMode={x.mode} placeholder={x.placeholder}
-                value={vitals[x.key] || ""} onChange={(e) => setVitals({ ...vitals, [x.key]: e.target.value })} />
+              <label htmlFor={"vital-" + x.key}>{x.label}</label>
+              <input id={"vital-" + x.key} className="input ltr" style={{ display: "block", ...(wrong[x.key] ? { borderColor: "var(--danger)" } : {}) }} inputMode={x.mode} placeholder={x.placeholder}
+                aria-invalid={!!wrong[x.key]} value={vitals[x.key] || ""} onBlur={(e) => setWrong({ ...wrong, [x.key]: problemOf(x, e.target.value) || "" })}
+                onChange={(e) => { setVitals({ ...vitals, [x.key]: e.target.value }); setWrong({ ...wrong, [x.key]: "" }); setError(""); }} />
             </div>
           ))}
         </div>
+        {all(VITALS).filter((x) => wrong[x.key]).map((x) => <div key={x.key} className="alert alert-danger small" role="alert">{wrong[x.key]}</div>)}
         <div className="field"><label>{t("الأدوية والمحاليل اللي اتدت (كل واحد في سطر)")}</label>
           <textarea className="textarea" value={meds} onChange={(e) => setMeds(e.target.value)} placeholder={t("محلول ملح 500 مل\nسيفترياكسون 1 جم")} /></div>
         <div className="field"><label>{t("ملاحظاتك للأهل عن الحالة")}</label>

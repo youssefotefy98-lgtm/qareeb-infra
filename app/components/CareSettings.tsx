@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText } from "@/lib/format";
 import { useT } from "@/components/I18n";
+import { LIMITS, numberFrom } from "@/lib/numbers";
 
 type Limits = Record<string, string>;
 const ROWS: { label: string; min?: string; max?: string }[] = [
@@ -43,12 +44,19 @@ export default function CareSettings() {
     const nums = FIELDS.filter((k) => (l[k] || "").trim() !== "");
     const bad = (text: string) => setMsg({ kind: "danger", text });
     if (!nums.length) return bad(t("اكتب حد واحد على الأقل، زي ما الدكتور كتبه."));
-    if (nums.some((k) => !(Number(l[k]) > 0))) return bad(t("الحدود لازم تبقى أرقام."));
-    const crossed = all(ROWS).find((r) => r.min && r.max && l[r.min] && l[r.max] && Number(l[r.min]) >= Number(l[r.max]));
+    const n = Object.fromEntries(nums.map((k) => [k, numberFrom(l[k])]));
+    if (nums.some((k) => n[k] === null)) return bad(t("الحدود لازم تبقى أرقام."));
+    // a limit outside what the nurse can type would never alert
+    for (const r of all(ROWS)) for (const k of [r.min, r.max]) {
+      if (!k || n[k] == null) continue;
+      const [lo, hi] = LIMITS[k.slice(0, -4) as keyof typeof LIMITS];
+      if (n[k]! < lo || n[k]! > hi) return bad(t("{label}: الحد لازم يبقى بين {lo} و{hi}.", { label: r.label, lo, hi }));
+    }
+    const crossed = all(ROWS).find((r) => r.min && r.max && n[r.min] != null && n[r.max] != null && n[r.min]! >= n[r.max]!);
     if (crossed) return bad(t("{label}: \"أقل من\" لازم يبقى أصغر من \"أعلى من\".", { label: crossed.label }));
     const by = (l.approved_by || "").trim();
     if (by.length < 3) return bad(t("اكتب اسم الدكتور اللي اعتمد الحدود. من غيره التنبيه بيفضل مقفول."));
-    const value = { ...Object.fromEntries(nums.map((k) => [k, Number(l[k])])), approved_by: by, approved_on: new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" }) };
+    const value = { ...n, approved_by: by, approved_on: new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" }) };
     if (await put("vital_limits", value, t("التنبيه شغال بالحدود اللي اعتمدها {by}.", { by }))) { setOn(true); setL((x) => ({ ...x, approved_on: value.approved_on })); }
   }
   async function stop() {

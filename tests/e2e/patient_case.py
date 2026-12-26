@@ -41,7 +41,7 @@ with sync_playwright() as p:
     field("اسم المريض").fill("الحاج فتحي"); field("السن").fill("74"); expect(nxt).to_be_disabled()
     press(fam, "سكر"); press(fam, "قلب"); press(fam, "نعم"); fam.get_by_label("تفاصيل العمليات").fill("قلب مفتوح سنة 2019"); expect(nxt).to_be_disabled()
     fam.get_by_label("تفاصيل التاريخ المرضي").fill("بياخد أنسولين مرتين في اليوم")
-    press(fam, "ملازم السرير"); fam.get_by_label("الوزن التقريبي", exact=False).fill("82")
+    press(fam, "ملازم السرير"); weight = fam.get_by_label("الوزن التقريبي", exact=False); weight.fill("٧٥٠"); expect(fam.get_by_text("الوزن بيتكتب بالكيلو", exact=False)).to_be_visible(); expect(nxt).to_be_disabled(); weight.fill("٨٢")
     fam.locator(".case-file input").set_input_files({"name": "تقرير خروج.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 test"})
     expect(nxt).to_be_enabled(); shot(fam, "1-booking-case"); nxt.click()
     expect(fam.get_by_role("tab", name="مواصفات مقدم الخدمة")).to_have_attribute("aria-selected", "true")

@@ -712,5 +712,13 @@ const site: Dict = {
   "مش مدخن": "Non-smoker",
   "بيتكلم إنجليزي": "Speaks English",
   "الملف ماترفعش، جرّب تاني": "The file didn't upload, please try again",
+  "فيه رقم كبير زيادة عن الطبيعي، راجع الأرقام": "A number is far larger than normal, please check the numbers",
+  "من {a} لـ {b}": "between {a} and {b}",
+  "الضغط {value} مش ممكن. الرقم الكبير {sys}، والصغير {dia}.": "Blood pressure {value} isn't possible. The higher number is {sys}, and the lower is {dia}.",
+  "الضغط {value} مش ممكن. الرقم الكبير بيتكتب الأول، زي 120/80.": "Blood pressure {value} isn't possible. The higher number comes first, like 120/80.",
+  "{name} {value} مش ممكن. المسموح {span}.": "{name} {value} isn't possible. The allowed range is {span}.",
+  "السن بيتكتب بالسنين، {span}. لو أقل من سنة اكتب 0.": "Write the age in years, {span}. If under one year, write 0.",
+  "الوزن بيتكتب بالكيلو، {span}.": "Write the weight in kilos, {span}.",
+  "سنين الخبرة بتتكتب رقم {span}.": "Write the years of experience as a number {span}.",
 };
 export default site;
