@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText } from "@/lib/format";
+import { BRAND } from "@/lib/site";
 
 type Svc = { id: number; name_ar: string; kind: string };
 const KEYS = ["payment_required", "deposit_default", "deposit_by_service", "trip_fee", "card_on", "pay_instapay", "pay_wallet", "pay_account_name"] as const;
@@ -75,7 +76,7 @@ export default function PaymentSettings() {
           {required ? "الدفع المقدم مطلوب ✓" : "الدفع المقدم مقفول"}
         </button>
       </div>
-      <div className="small muted">{card ? "العميل بيدفع بالفيزا من لينك المتابعة، والدفع بيتأكد لوحده." : "العميل بيحوّل لقريب، وانتوا بتأكدوا التحويل من صفحة الطلبات. الحركة مش بتتأكد غير بعد دفعة التأكيد. الباقي بيتطلب على واتساب بعد الزيارة، ولو العميل دفع للممرض كاش بيتخصم من مستحقاته."}</div>
+      <div className="small muted">{card ? "العميل بيدفع بالفيزا من لينك المتابعة، والدفع بيتأكد لوحده." : `العميل بيحوّل ل${BRAND.ar}، وانتوا بتأكدوا التحويل من صفحة الطلبات. الحركة مش بتتأكد غير بعد دفعة التأكيد. الباقي بيتطلب على واتساب بعد الزيارة، ولو العميل دفع للممرض كاش بيتخصم من مستحقاته.`}</div>
       <div className="row-between">
         <div><b className="small">الدفع بالفيزا</b><div className="small muted">{card ? "شغال: كل طلب جديد بيتدفع كامل بالفيزا قبل الخدمة، ومفيش تحويل ولا كاش." : ready ? "حساب شركة الدفع متوصل. لما تشغّله، كل طلب جديد يتدفع كامل بالفيزا قبل الخدمة، والتحويل والكاش يقفوا." : "مقفول لحد ما يبقى فيه حساب عند شركة دفع ويتوصل بالسيستم."}</div></div>
         <button className={"btn btn-sm" + (card ? " btn-primary" : "")} disabled={!card && !ready}

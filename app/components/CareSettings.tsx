@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText } from "@/lib/format";
+import { BRAND } from "@/lib/site";
 
 type Limits = Record<string, string>;
 const ROWS: { label: string; min?: string; max?: string }[] = [
@@ -78,7 +79,7 @@ export default function CareSettings() {
         </div>
         <div className="divider" style={{ margin: 0 }} />
         <div className="row" style={{ alignItems: "flex-end" }}>
-          <div className="field" style={{ flex: "1 1 260px" }}><label htmlFor="review-url">لينك تقييم قريب على جوجل</label>
+          <div className="field" style={{ flex: "1 1 260px" }}><label htmlFor="review-url">لينك تقييم {BRAND.ar} على جوجل</label>
             <input id="review-url" className="input ltr" style={{ display: "block" }} placeholder="https://g.page/r/..." value={url} onChange={(e) => setUrl(e.target.value)} /></div>
           <button className="btn" onClick={saveUrl}>حفظ اللينك</button>
         </div>

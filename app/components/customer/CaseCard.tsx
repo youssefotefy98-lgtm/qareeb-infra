@@ -5,6 +5,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText } from "@/lib/format";
 import { EMPTY_HEALTH, FILE_TYPES, MAX_REPORTS, fromCase, healthReady, sendCaseFile, toCase, type CaseData, type Health, type Wishes } from "@/lib/case";
 import { HealthFields, WishFields } from "./CaseFields";
+import { BRAND } from "@/lib/site";
 
 /** On the tracking page: finish or correct the patient's file, add reports, and send the ID when it is needed */
 export default function CaseCard({ token, filesFailed }: { token: string; filesFailed: boolean }) {
@@ -72,10 +73,10 @@ export default function CaseCard({ token, filesFailed }: { token: string; filesF
       {c.id_wanted && !edit && (
         <div className="case-part">
           <div><b>صورة بطاقة صاحب الطلب</b>
-            <div className="small muted">{c.id_state === "checked" ? "اتراجعت ✓" : c.id_state === "sent" ? "وصلت ✓ وإدارة قريب هتراجعها." : "بنطلبها عشان نتأكد من هوية اللي بيحجز، ونحمي المريض ومقدم الخدمة. إدارة قريب بس اللي بتشوفها. لو برّه مصر، ابعت الباسبور."}</div></div>
+            <div className="small muted">{c.id_state === "checked" ? "اتراجعت ✓" : c.id_state === "sent" ? `وصلت ✓ وإدارة ${BRAND.ar} هتراجعها.` : `بنطلبها عشان نتأكد من هوية اللي بيحجز، ونحمي المريض ومقدم الخدمة. إدارة ${BRAND.ar} بس اللي بتشوفها. لو برّه مصر، ابعت الباسبور.`}</div></div>
           {c.id_state !== "checked" && <>
             <label className="check" style={{ alignItems: "flex-start" }}><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} style={{ marginTop: 4 }} />
-              <span className="small">موافق إن قريب يحفظ صورة بطاقتي للتأكد من هويتي، حسب <a href="/privacy" target="_blank">سياسة الخصوصية</a>.</span></label>
+              <span className="small">موافق إن {BRAND.ar} يحفظ صورة بطاقتي للتأكد من هويتي، حسب <a href="/privacy" target="_blank">سياسة الخصوصية</a>.</span></label>
             <label className={"btn case-file" + (consent && needId ? " btn-primary" : "")} aria-disabled={!consent || !!busy}>{busy === "id" ? "بيرفع..." : c.id_state === "sent" ? "ابعت صورة أوضح" : "📷 صوّر وش البطاقة"}
               <input type="file" accept={FILE_TYPES} disabled={!consent || !!busy} onChange={(e) => { send("id", e.target.files?.[0]); e.target.value = ""; }} /></label>
           </>}

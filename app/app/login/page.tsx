@@ -8,6 +8,7 @@ import InstallApp from "@/components/InstallApp";
 import { appOf } from "@/lib/install";
 import { isPhone, phoneToEmail } from "@/lib/nurse-login";
 import { isSplit, URLS } from "@/lib/hosts";
+import { BRAND } from "@/lib/site";
 
 function LoginForm() {
   const router = useRouter();
@@ -57,8 +58,7 @@ function LoginForm() {
   return (
     <form className="card login-card stack" onSubmit={submit}>
       <div className="login-logo">
-        <img src="/logo-mark.svg" alt="" />
-        <h1>قريب</h1>
+        <h1><img src="/logo-full.svg" alt={`${BRAND.ar}، ${BRAND.descriptor}`} /></h1>
         <span className="muted">{app === "admin" ? "دخول الإدارة" : app === "nurse" ? "دخول الممرضين" : "أهلاً بيك"}</span>
       </div>
       {other && <div className="alert alert-info">{other === "nurse" ? "ده دخول الإدارة، وحسابك حساب ممرض. " : "ده دخول الممرضين، وحسابك حساب إدارة. "}
@@ -87,8 +87,8 @@ export default function LoginPage() {
         <Suspense>
           <LoginForm />
         </Suspense>
-        {app === "nurse" && <InstallApp name="قريب ممرض" why="الطلبات الجديدة توصلك إشعار حتى لو الموبايل مقفول." />}
-        {app === "admin" && <InstallApp name="إدارة قريب" why="تفتح الطلبات والروستر بلمسة من شاشة موبايلك." />}
+        {app === "nurse" && <InstallApp name={`${BRAND.ar} ممرض`} why="الطلبات الجديدة توصلك إشعار حتى لو الموبايل مقفول." />}
+        {app === "admin" && <InstallApp name={`إدارة ${BRAND.ar}`} why="تفتح الطلبات والروستر بلمسة من شاشة موبايلك." />}
       </div>
     </main>
   );

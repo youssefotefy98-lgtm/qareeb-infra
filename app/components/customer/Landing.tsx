@@ -70,11 +70,11 @@ export default function Landing({ services, whatsapp, refCode, packages = [], re
         </div>
       </div>
 
-      <section className="lp-wrap st-sec" aria-labelledby="needs">
+      <section className="lp-wrap st-lift" aria-labelledby="needs"><div>
         <h2 id="needs">المريض محتاج إيه؟</h2>
         <div className="st-needs">{NEEDS.map((n) => <Link key={n.t} href={n.href}><span className="st-ic"><Icon name={n.icon} /></span><span><b>{n.t}</b><small>{n.d}</small></span></Link>)}</div>
-        <InstallApp name="قريب" why="تطلب ممرض وتتابع زيارتك بلمسة من شاشة موبايلك." />
-      </section>
+        <InstallApp name={BRAND.ar} why="تطلب ممرض وتتابع زيارتك بلمسة من شاشة موبايلك." />
+      </div></section>
 
       <section className="st-band"><div className="lp-wrap">
         <h2>العيلة عارفة كل حاجة، حتى لو مش في البيت</h2>

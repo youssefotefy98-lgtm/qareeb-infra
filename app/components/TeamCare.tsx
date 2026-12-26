@@ -7,6 +7,7 @@ import { CATEGORY_SHORT } from "@/lib/hiring";
 import { dateTime, errorText, waLink } from "@/lib/format";
 import { REASONS } from "@/lib/team";
 import Icon from "@/components/admin/icons";
+import { BRAND } from "@/lib/site";
 
 type Row = {
   nurse_id: string; full_name: string; phone: string; gender: string | null; category: string; since: string;
@@ -136,7 +137,7 @@ function CareDrawer({ r, onClose, onSaved }: { r: Row; onClose: () => void; onSa
               <div>{r.pulse} من 10 <span className="muted">· {ago(r.pulse_at)}</span></div>{r.pulse_comment && <p style={{ margin: "4px 0 0" }}>«{r.pulse_comment}»</p>}</section>
           )}
           <div className="row">
-            <a className="btn btn-primary" href={waLink(r.phone, top ? top.text(first) : `أهلاً ${first} 👋 معاك قريب. حابب أطمن عليك وعلى الشغل معانا.`) || "#"} target="_blank" rel="noreferrer"><Icon name="chat" size={16} />ابدأ كلام على واتساب</a>
+            <a className="btn btn-primary" href={waLink(r.phone, top ? top.text(first) : `أهلاً ${first} 👋 معاك ${BRAND.ar}. حابب أطمن عليك وعلى الشغل معانا.`) || "#"} target="_blank" rel="noreferrer"><Icon name="chat" size={16} />ابدأ كلام على واتساب</a>
             <a className="btn" href={`tel:${r.phone}`}><Icon name="phone" size={16} />كلمه</a>
           </div>
           <div className="field"><label htmlFor="tc-note">قالك إيه؟ واتفقتوا على إيه؟</label>

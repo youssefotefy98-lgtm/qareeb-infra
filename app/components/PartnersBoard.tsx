@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { dateTime, errorText, money } from "@/lib/format";
+import { BRAND } from "@/lib/site";
 
 type Summary = {
   partner_id: string; name: string; kind: "pharmacy" | "clinic"; code: string; commission_rate: number; active: boolean;
@@ -79,7 +80,7 @@ export default function PartnersBoard() {
       <div className="page-head">
         <div>
           <h1>الشركاء والعمولات</h1>
-          <div className="muted small">العمولة بتتحسب من سعر الطلب بعد الخصم، وبتتخصم من نصيب قريب. بتبقى مستحقة لما الزيارة تخلص.</div>
+          <div className="muted small">العمولة بتتحسب من سعر الطلب بعد الخصم، وبتتخصم من نصيب {BRAND.ar}. بتبقى مستحقة لما الزيارة تخلص.</div>
         </div>
         <button className="btn btn-primary" onClick={() => setShowAdd((v) => !v)}>+ شريك جديد</button>
       </div>

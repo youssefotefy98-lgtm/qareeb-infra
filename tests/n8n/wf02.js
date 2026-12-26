@@ -42,7 +42,7 @@ const payLines = () => {
   const L = [];
   if (pay.instapay) L.push('إنستاباي: ' + pay.instapay);
   if (pay.wallet) L.push('محفظة: ' + pay.wallet);
-  if (!L.length) { payMissing = true; L.push('(بيانات التحويل هتوصلك من فريق قريب في رسالة حالاً)'); return L; }
+  if (!L.length) { payMissing = true; L.push('(بيانات التحويل هتوصلك من فريق رفيق هوم كير في رسالة حالاً)'); return L; }
   if (pay.account_name) L.push('باسم: ' + pay.account_name);
   L.push('واكتب في ملاحظة التحويل: طلب #' + r.code);
   return L;
@@ -55,15 +55,15 @@ const ج = (x) => Number(x || 0).toLocaleString('en-US') + ' ج';
 switch (e.event) {
   case 'offer_sent': {
     push((e.note === 'chosen' ? '⭐ عميل اختارك بالاسم: ' : '🔔 طلب جديد: ') + (r.service || ''), (r.scheduled_at || '') + ' · ' + (r.zone || '') + ' · مبلغك ' + (r.nurse_amount ?? '-') + ' ج\nرد ' + g('متاحة', 'متاح') + ' أو لأ' + (o.expires_at ? ' قبل ' + o.expires_at : ''), '/nurse', 'offer-' + r.code);
-    const lines = offerLines('🔔 طلب جديد من قريب #' + r.code);
+    const lines = offerLines('🔔 طلب جديد من رفيق هوم كير #' + r.code);
     if (e.note && !['auto', 'chosen'].includes(e.note)) lines.push('ملاحظة الإدارة: ' + e.note);
-    lines.push('', 'افتح تطبيق قريب وقول ' + g('متاحة', 'متاح') + ' أو لأ' + (o.expires_at ? ' قبل الساعة ' + o.expires_at : '') + '.');
+    lines.push('', 'افتح تطبيق رفيق هوم كير وقول ' + g('متاحة', 'متاح') + ' أو لأ' + (o.expires_at ? ' قبل الساعة ' + o.expires_at : '') + '.');
     nurseWa(lines.join('\n'));
     break;
   }
   case 'choice_declined':
     // the family picked this person by name. "others": the nearest are being asked meanwhile
-    customer('للأسف ' + nurseName.split(' ')[0] + ' مش ' + g('متاحة', 'متاح') + ' في ميعادك (' + (r.scheduled_at || '') + ').\n' + (e.note === 'only' ? 'اختار حد تاني من المتاحين' : 'بنسأل أقرب حد متاح دلوقتي، ولو تحب تختار بنفسك') + (track ? ' من هنا: ' + track : '، ابعتلنا هنا') + '\n— قريب');
+    customer('للأسف ' + nurseName.split(' ')[0] + ' مش ' + g('متاحة', 'متاح') + ' في ميعادك (' + (r.scheduled_at || '') + ').\n' + (e.note === 'only' ? 'اختار حد تاني من المتاحين' : 'بنسأل أقرب حد متاح دلوقتي، ولو تحب تختار بنفسك') + (track ? ' من هنا: ' + track : '، ابعتلنا هنا') + '\n— رفيق هوم كير');
     break;
   case 'availability_confirm':
     push('📅 جدولك زي ما هو؟', 'أكّد' + g('ي', '') + ' إتاحتك بضغطة واحدة عشان ' + g('تفضلي ظاهرة', 'تفضل ظاهر') + ' للعملاء', '/nurse', 'availability');
@@ -91,7 +91,7 @@ switch (e.event) {
   case 'offer_reminder': {
     push('⏳ لسه مستنيين ردك', (r.service || '') + ' · ' + (r.scheduled_at || '') + '\nرد قبل ' + (e.note || '') + ' بعدها الطلب هيروح لحد تاني', '/nurse', 'offer-' + r.code);
     const lines = offerLines('⏳ لسه مستنيين ردك يا ' + nurseName + ' على طلب #' + r.code);
-    lines.push('', 'افتح تطبيق قريب وقول ' + g('متاحة', 'متاح') + ' أو لأ' + (e.note ? ' قبل الساعة ' + e.note : '') + '، بعدها الطلب هيروح لحد تاني.');
+    lines.push('', 'افتح تطبيق رفيق هوم كير وقول ' + g('متاحة', 'متاح') + ' أو لأ' + (e.note ? ' قبل الساعة ' + e.note : '') + '، بعدها الطلب هيروح لحد تاني.');
     nurseWa(lines.join('\n'), true);
     break;
   }
@@ -118,10 +118,10 @@ switch (e.event) {
     lines.push('العنوان: ' + (p.address || '-'));
     if (p.maps_url) lines.push('الخريطة: ' + p.maps_url);
     // the nurse is never told what the client paid or owes
-    lines.push(pay.card ? '💳 الدفع كله لقريب، ماتستلمش فلوس من الأسرة.' : '💰 الدفع لقريب مباشرة. لو الأسرة أصرّت تدفعلك كاش سجّله في التطبيق.');
+    lines.push(pay.card ? '💳 الدفع كله لرفيق هوم كير، ماتستلمش فلوس من الأسرة.' : '💰 الدفع لرفيق هوم كير مباشرة. لو الأسرة أصرّت تدفعلك كاش سجّله في التطبيق.');
     lines.push('', 'اضغط "اتحركت" في التطبيق أول ما ' + g('تنزلي', 'تنزل') + '.');
     nurseWa(lines.join('\n'));
-    customer('أهلاً ' + (c.name || '') + ' 👋\n' + (Number(r.sessions) > 1 ? 'تم تأكيد ' + (r.package || r.service || '') + '، وأول جلسة يوم ' + (r.scheduled_at || '') + '.\n' : 'تم تأكيد زيارة ' + (r.service || '') + ' يوم ' + (r.scheduled_at || '') + '.\n') + g('الممرضة', 'الممرض') + ': ' + nurseName + '\nهنبلغك لما ' + g('تكون', 'يكون') + ' في الطريق.' + (track ? '\nتابع من هنا: ' + track : '') + '\n— قريب');
+    customer('أهلاً ' + (c.name || '') + ' 👋\n' + (Number(r.sessions) > 1 ? 'تم تأكيد ' + (r.package || r.service || '') + '، وأول جلسة يوم ' + (r.scheduled_at || '') + '.\n' : 'تم تأكيد زيارة ' + (r.service || '') + ' يوم ' + (r.scheduled_at || '') + '.\n') + g('الممرضة', 'الممرض') + ': ' + nurseName + '\nهنبلغك لما ' + g('تكون', 'يكون') + ' في الطريق.' + (track ? '\nتابع من هنا: ' + track : '') + '\n— رفيق هوم كير');
     break;
   }
   case 'confirm_ask':
@@ -157,10 +157,10 @@ switch (e.event) {
     break;
   case 'on_the_way':
     // e.note = expected arrival, an estimate from the distance
-    customer(nurseName + ' في الطريق ليك دلوقتي 🚗' + (e.note ? '\nالمتوقع ' + g('توصل', 'يوصل') + ' حوالي ' + e.note + '.' : '') + (track ? '\nتابع وشوف كود الأمان من هنا: ' + track : '') + '\n— قريب');
+    customer(nurseName + ' في الطريق ليك دلوقتي 🚗' + (e.note ? '\nالمتوقع ' + g('توصل', 'يوصل') + ' حوالي ' + e.note + '.' : '') + (track ? '\nتابع وشوف كود الأمان من هنا: ' + track : '') + '\n— رفيق هوم كير');
     break;
   case 'nurse_late':
-    customer('⏰ ' + nurseName + ' ' + g('هتتأخر', 'هيتأخر') + ' شوية، والمتوقع ' + g('توصل', 'يوصل') + ' حوالي ' + (e.note || '') + '. نعتذر عن التأخير.' + (track ? '\nتابع من هنا: ' + track : '') + '\n— قريب');
+    customer('⏰ ' + nurseName + ' ' + g('هتتأخر', 'هيتأخر') + ' شوية، والمتوقع ' + g('توصل', 'يوصل') + ' حوالي ' + (e.note || '') + '. نعتذر عن التأخير.' + (track ? '\nتابع من هنا: ' + track : '') + '\n— رفيق هوم كير');
     admin('⏰ ' + nurseName + ' ' + g('بلّغت إنها هتتأخر', 'بلّغ إنه هيتأخر') + '، والوصول المتوقع ' + (e.note || '') + '\n' + head + '\nالميعاد: ' + (r.scheduled_at || '-') + '\nالعميل وصله الوقت الجديد.');
     break;
   case 'nurse_problem': {
@@ -173,10 +173,10 @@ switch (e.event) {
   }
   case 'nurse_out':
     // the written guarantee on the site: told at once, and free to change the time or cancel. Management already has the nurse's own message
-    customer('نعتذر لك، ' + nurseName + ' ' + g('حصلها ظرف ومش هتقدر', 'حصله ظرف ومش هيقدر') + ' ' + g('تيجي', 'ييجي') + ' في الميعاد (' + (e.note || r.scheduled_at || '') + ').\nبندوّرلك على بديل دلوقتي، وهنبلغك أول ما يتأكد.\n\nلو تحب تغيّر الميعاد أو تلغي من غير أي رسوم، ردّ علينا هنا.' + (track ? '\nتابع من هنا: ' + track : '') + '\n— قريب');
+    customer('نعتذر لك، ' + nurseName + ' ' + g('حصلها ظرف ومش هتقدر', 'حصله ظرف ومش هيقدر') + ' ' + g('تيجي', 'ييجي') + ' في الميعاد (' + (e.note || r.scheduled_at || '') + ').\nبندوّرلك على بديل دلوقتي، وهنبلغك أول ما يتأكد.\n\nلو تحب تغيّر الميعاد أو تلغي من غير أي رسوم، ردّ علينا هنا.' + (track ? '\nتابع من هنا: ' + track : '') + '\n— رفيق هوم كير');
     break;
   case 'arrived':
-    customer('📍 ' + nurseName + ' ' + g('وصلت', 'وصل') + ' عند الباب. قبل ما تفتح، اسأل' + g('ها', 'ه') + ' على كود الأمان وطابقه باللي عندك' + (track ? ' هنا: ' + track : ' في صفحة المتابعة') + '\n— قريب');
+    customer('📍 ' + nurseName + ' ' + g('وصلت', 'وصل') + ' عند الباب. قبل ما تفتح، اسأل' + g('ها', 'ه') + ' على كود الأمان وطابقه باللي عندك' + (track ? ' هنا: ' + track : ' في صفحة المتابعة') + '\n— رفيق هوم كير');
     if (Number(v.late_minutes) > 10) admin('⏰ ' + nurseName + ' ' + g('وصلت', 'وصل') + ' متأخر ' + v.late_minutes + ' دقيقة\n' + head);
     break;
   case 'shift_time_up':
@@ -191,21 +191,21 @@ switch (e.event) {
     // the readings stay on the link: WhatsApp messages get forwarded and show on the lock screen
     const report = r.family_report && track;
     // a package session that is not the last one: a short note
-    if (Number(r.sessions) > 1 && Number(r.session_no) < Number(r.sessions)) { customer('✓ جلسة ' + r.session_no + ' من ' + r.sessions + ' في ' + (r.package || 'الباقة') + ' خلصت.' + (report ? '\nاقرا تقرير ' + g('الممرضة', 'الممرض') + ' من هنا: ' + track : track ? '\nتابع من هنا: ' + track : '') + '\n— قريب'); break; }
+    if (Number(r.sessions) > 1 && Number(r.session_no) < Number(r.sessions)) { customer('✓ جلسة ' + r.session_no + ' من ' + r.sessions + ' في ' + (r.package || 'الباقة') + ' خلصت.' + (report ? '\nاقرا تقرير ' + g('الممرضة', 'الممرض') + ' من هنا: ' + track : track ? '\nتابع من هنا: ' + track : '') + '\n— رفيق هوم كير'); break; }
     // when money is still due, balance_due sends the thanks together with the amount
     if (Number(r.left) > 0) break;
     // no "rate us" while the patient is unwell
-    if (r.patient_urgent) { customer('الزيارة خلصت.' + (report ? ' اقرا تقرير ' + g('الممرضة', 'الممرض') + ' من هنا: ' + track : '') + '\nلو محتاج أي حاجة ابعتلنا هنا، ولو فيه خطر على المريض كلّم الإسعاف 123 على طول.\n— قريب'); break; }
-    customer('الزيارة خلصت، شكراً لثقتك في قريب 💚' + (track ? '\n' + (report ? 'اقرا تقرير ' + g('الممرضة', 'الممرض') + ' وقيّم الزيارة' : 'قيّم الزيارة') + ' من هنا: ' + track : '') + '\nلو عندك أي ملاحظة ابعتهالنا هنا.');
+    if (r.patient_urgent) { customer('الزيارة خلصت.' + (report ? ' اقرا تقرير ' + g('الممرضة', 'الممرض') + ' من هنا: ' + track : '') + '\nلو محتاج أي حاجة ابعتلنا هنا، ولو فيه خطر على المريض كلّم الإسعاف 123 على طول.\n— رفيق هوم كير'); break; }
+    customer('الزيارة خلصت، شكراً لثقتك في رفيق هوم كير 💚' + (track ? '\n' + (report ? 'اقرا تقرير ' + g('الممرضة', 'الممرض') + ' وقيّم الزيارة' : 'قيّم الزيارة') + ' من هنا: ' + track : '') + '\nلو عندك أي ملاحظة ابعتهالنا هنا.');
     break;
   }
   case 'balance_due': {
-    const L = ['الزيارة خلصت، شكراً لثقتك في قريب 💚'];
+    const L = ['الزيارة خلصت، شكراً لثقتك في رفيق هوم كير 💚'];
     if (r.family_report && track) L.push('اقرا تقرير ' + g('الممرضة', 'الممرض') + ' من هنا: ' + track);
     L.push('', 'المتبقي على طلب #' + r.code + ': ' + ج(e.note || r.left) + (pay.card ? '.' : '، حوّله على:'));
     if (pay.card) L.push(...howToPay());
     else L.push(...payLines(), 'وبعدها ابعت صورة التحويل هنا' + (r.family_report && track ? '، أو ارفعها من نفس اللينك.' : track ? '، أو ارفعها من هنا: ' + track : '.'));
-    L.push('— قريب');
+    L.push('— رفيق هوم كير');
     customer(L.join('\n'));
     break;
   }
@@ -220,7 +220,7 @@ switch (e.event) {
     } else {
       L.push('بنأكد مع الممرض دلوقتي وهنبلغك أول ما يتحرك.' + (track ? '\nتابع من هنا: ' + track : ''));
     }
-    L.push('— قريب');
+    L.push('— رفيق هوم كير');
     customer(L.join('\n'));
     break;
   }
@@ -232,27 +232,27 @@ switch (e.event) {
     let t = '✅ استلمنا ' + ج(e.note) + ' لطلب #' + r.code + '.';
     if (Number(r.left) > 0) t += (before ? ' حجزك اتأكد، وهنبلغك بالممرض أول ما يتحدد.' : '') + '\nالباقي ' + ج(r.left) + (r.status === 'completed' ? '.' : Number(r.sessions) > 1 ? ' بيتدفع أسبوع بأسبوع.' : pay.card ? '.' : ' بعد الزيارة.');
     else t += ' الحساب كده متدفع بالكامل' + (before ? '، وهنبلغك بالممرض أول ما يتحدد.' : '.');
-    customer(t + '\n— قريب');
+    customer(t + '\n— رفيق هوم كير');
     if (r.status === 'nurse_accepted') admin('💳 الفلوس وصلت على ' + head + '\n' + nurseName + ' مستني، أكّد ' + g('عليها تتحرك', 'عليه يتحرك') + ' من لوحة الإدارة.');
     break;
   }
   case 'payment_rejected':
-    customer('التحويل اللي بعته لطلب #' + r.code + ' ماتأكدش: ' + (e.note || '') + '\nلو في مشكلة ردّ علينا هنا' + (track ? '، أو ابعت التحويل من جديد من هنا: ' + track : '.') + '\n— قريب');
+    customer('التحويل اللي بعته لطلب #' + r.code + ' ماتأكدش: ' + (e.note || '') + '\nلو في مشكلة ردّ علينا هنا' + (track ? '، أو ابعت التحويل من جديد من هنا: ' + track : '.') + '\n— رفيق هوم كير');
     break;
   case 'package_topup': {
     const L = ['⏳ الأيام المدفوعة في ' + (r.package || 'الباقة') + ' (طلب #' + r.code + ') قربت تخلص.', 'عشان الجلسات تكمل من غير وقفة، ' + (pay.card ? 'ادفع ' : 'حوّل ') + ج(e.note) + ' للأسبوع الجاي' + (pay.card ? '.' : ' على:')];
     L.push(...howToPay());
-    L.push('— قريب');
+    L.push('— رفيق هوم كير');
     customer(L.join('\n'));
     admin('⏳ ' + head + '\nالباقة محتاجة دفع الأسبوع الجاي (' + ج(e.note) + '). العميل وصله تذكير.');
     break;
   }
   case 'refund_due':
-    customer('تم إلغاء ' + (Number(r.sessions) > 1 ? 'الباقة' : 'طلبك') + ' #' + r.code + '.' + (r.cancelled_by === 'qareeb' ? ' ونعتذر جداً عن ده.' : '') + '\nهيرجعلك ' + ج(e.note) + ' خلال 7 أيام بنفس طريقة الدفع اللي دفعت بيها.' + (pay.card ? '' : ' لو عايزها على رقم تاني ردّ علينا هنا.') + '\n— قريب');
+    customer('تم إلغاء ' + (Number(r.sessions) > 1 ? 'الباقة' : 'طلبك') + ' #' + r.code + '.' + (r.cancelled_by === 'qareeb' ? ' ونعتذر جداً عن ده.' : '') + '\nهيرجعلك ' + ج(e.note) + ' خلال 7 أيام بنفس طريقة الدفع اللي دفعت بيها.' + (pay.card ? '' : ' لو عايزها على رقم تاني ردّ علينا هنا.') + '\n— رفيق هوم كير');
     admin('💸 مستحق استرداد ' + ج(e.note) + ' على ' + head + '\nرجّعهم خلال 7 أيام بنفس طريقة الدفع، وسجّل الاسترداد من لوحة الإدارة.');
     break;
   case 'refund_sent':
-    customer('✅ رجّعنالك ' + ج(e.note) + ' على طلب #' + r.code + '. لو مش ظاهر عندك خلال يوم كلمنا هنا.\n— قريب');
+    customer('✅ رجّعنالك ' + ج(e.note) + ' على طلب #' + r.code + '. لو مش ظاهر عندك خلال يوم كلمنا هنا.\n— رفيق هوم كير');
     break;
   case 'nurse_changed': {
     push('📅 ' + g('اتسجلتي', 'اتسجلت') + ' على حالة: ' + (r.package || r.service || ''), (e.note || '') + '\nافتح التطبيق للعنوان وتفاصيل الحالة', '/nurse/visits', 'visit-' + r.code);
@@ -263,7 +263,7 @@ switch (e.event) {
     if (p.maps_url) lines.push('الخريطة: ' + p.maps_url);
     lines.push('', 'الجلسات ظاهرة في "زياراتي" في التطبيق. اضغط "اتحركت" أول ما ' + g('تنزلي', 'تنزل') + ' كل مرة.');
     nurseWa(lines.join('\n'), true);
-    customer('📅 ' + g('الممرضة', 'الممرض') + ' ' + nurseName + ' ' + g('هتكون', 'هيكون') + ' معاك في ' + (e.note || 'الجلسات الجاية') + '.' + (track ? '\nتابع من هنا: ' + track : '') + '\n— قريب');
+    customer('📅 ' + g('الممرضة', 'الممرض') + ' ' + nurseName + ' ' + g('هتكون', 'هيكون') + ' معاك في ' + (e.note || 'الجلسات الجاية') + '.' + (track ? '\nتابع من هنا: ' + track : '') + '\n— رفيق هوم كير');
     break;
   }
   case 'session_removed':
@@ -272,7 +272,7 @@ switch (e.event) {
     break;
   case 'shift_open':
     push('📣 شيفت متاح: ' + (r.service || ''), (r.zone || '') + ' · ' + (e.note || '') + '\nسجّل لو ' + g('متاحة', 'متاح'), '/nurse', 'open-' + r.code);
-    nurseWa('📣 شيفت متاح من قريب\n\nالخدمة: ' + (r.package || r.service || '-') + '\nالمنطقة: ' + (r.zone || '-') + '\nالمواعيد: ' + (e.note || '-') + '\n\nلو ' + g('متاحة', 'متاح') + ' افتح التطبيق ودوس "سجّلني"، والإدارة هتأكد على واحد.');
+    nurseWa('📣 شيفت متاح من رفيق هوم كير\n\nالخدمة: ' + (r.package || r.service || '-') + '\nالمنطقة: ' + (r.zone || '-') + '\nالمواعيد: ' + (e.note || '-') + '\n\nلو ' + g('متاحة', 'متاح') + ' افتح التطبيق ودوس "سجّلني"، والإدارة هتأكد على واحد.');
     break;
   case 'shift_claimed':
     admin('🙋 ' + nurseName + ' ' + g('عايزة تاخد', 'عايز ياخد') + ' ' + (e.note || 'شيفت') + '\n' + head + '\nوافق من الروستر أو من صفحة الطلب.');
@@ -309,8 +309,8 @@ switch (e.event) {
   }
   case 'daily_summary': {
     const m = (x) => Number(x || 0).toLocaleString('en-US') + ' ج';
-    const L = ['📊 ملخص قريب - ' + (e.day || ''), '',
-      'طلبات جديدة: ' + (e.new_requests || 0), 'زيارات خلصت: ' + (e.completed || 0) + ' (إيراد ' + m(e.revenue) + '، صافي قريب ' + m(e.company) + ')',
+    const L = ['📊 ملخص رفيق هوم كير - ' + (e.day || ''), '',
+      'طلبات جديدة: ' + (e.new_requests || 0), 'زيارات خلصت: ' + (e.completed || 0) + ' (إيراد ' + m(e.revenue) + '، صافي رفيق هوم كير ' + m(e.company) + ')',
       'اتلغى: ' + (e.cancelled || 0), '',
       'الشهر لحد دلوقتي: ' + (e.month_completed || 0) + ' زيارة، صافي ' + m(e.month_company), '',
       'زيارات بكرة: ' + (e.tomorrow_visits || 0) + ' · ممرضين متاحين بكرة: ' + (e.nurses_tomorrow || 0)];
@@ -325,9 +325,9 @@ switch (e.event) {
     break;
   }
   case 'cancelled':
-    admin('🚫 ' + head + '\nاتلغى' + (r.cancelled_by === 'customer' ? ' من العميل' : r.cancelled_by === 'qareeb' ? ' من قريب' : '') + (r.cancel_reason ? ': ' + r.cancel_reason : '.')
+    admin('🚫 ' + head + '\nاتلغى' + (r.cancelled_by === 'customer' ? ' من العميل' : r.cancelled_by === 'qareeb' ? ' من رفيق هوم كير' : '') + (r.cancel_reason ? ': ' + r.cancel_reason : '.')
       + (Number(r.refund_due) > 0 ? '' : Number(r.paid) > 0 ? '\n💳 العميل دافع ' + ج(r.paid) + ' ومفيش استرداد حسب السياسة.' : ''));
-    if (r.cancelled_by && !(Number(r.refund_due) > 0)) customer('تم إلغاء ' + (Number(r.sessions) > 1 ? 'الباقة' : 'طلبك') + ' #' + r.code + '.' + (r.cancelled_by === 'qareeb' ? ' ونعتذر جداً عن ده.' : '') + ' لو محتاج حاجة إحنا موجودين هنا.\n— قريب');
+    if (r.cancelled_by && !(Number(r.refund_due) > 0)) customer('تم إلغاء ' + (Number(r.sessions) > 1 ? 'الباقة' : 'طلبك') + ' #' + r.code + '.' + (r.cancelled_by === 'qareeb' ? ' ونعتذر جداً عن ده.' : '') + ' لو محتاج حاجة إحنا موجودين هنا.\n— رفيق هوم كير');
     if (n) {
       push('🚫 طلب اتلغى', (r.service || '') + ' · ' + (r.scheduled_at || ''), '/nurse', 'offer-' + r.code);
       nurseWa('🚫 طلب #' + r.code + ' (' + (r.service || '') + ' - ' + (r.scheduled_at || '') + ') اتلغى. شكراً ليك.');

@@ -4,6 +4,7 @@ import "@/app/providers.css";
 import { useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { type Provider, isFemale, roleText, visitsText, yearsText } from "@/lib/providers";
+import { BRAND } from "@/lib/site";
 
 /** Photo, name, and what we checked about a provider. The nurse's own app shows the same card as a preview */
 export default function ProviderCard({ p, sessions = 1 }: { p: Provider; sessions?: number }) {
@@ -12,7 +13,7 @@ export default function ProviderCard({ p, sessions = 1 }: { p: Provider; session
   const facts = [
     p.years !== null && `${yearsText(p.years)} بشهادة متراجعة`,
     p.visits > 0 && visitsText(p.visits),
-    p.near && "قريب منك",
+    p.near && `${BRAND.ar} منك`,
     sessions > 1 && p.days !== undefined && (p.days >= sessions ? "متاح كل الأيام" : `متاح ${p.days} من ${sessions} أيام`),
   ].filter(Boolean) as string[];
   return (

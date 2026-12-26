@@ -5,6 +5,7 @@ import Link from "next/link";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { money } from "@/lib/format";
 import { DISTRICTS } from "@/lib/districts";
+import { BRAND } from "@/lib/site";
 
 export type Item = { id: number; name_ar: string; unit: string; active: boolean };
 export type Pharmacy = {
@@ -19,7 +20,7 @@ export default function PharmacyTerms({ items, pharmacies, busy, run }: { items:
   const [open, setOpen] = useState<string | null>(null);
   const supabase = supabaseBrowser();
   const active = items.filter((i) => i.active);
-  const settle = (p: Pharmacy) => confirm(`${p.name} دفعت لقريب ${money(p.owed)}؟`) && run(() => supabase.rpc("settle_pharmacy", { p_pharmacy: p.id, p_amount: p.owed }), `اتسجل إن ${p.name} حاسبت.`);
+  const settle = (p: Pharmacy) => confirm(`${p.name} دفعت ل${BRAND.ar} ${money(p.owed)}؟`) && run(() => supabase.rpc("settle_pharmacy", { p_pharmacy: p.id, p_amount: p.owed }), `اتسجل إن ${p.name} حاسبت.`);
   return (
     <div className="stack">
       <div className="small muted">الصيدلية الجديدة بتتضاف من <Link href="/admin/partners">الشركاء والعمولات</Link>، وبعدها اتفاق المستلزمات بيتكتب هنا.</div>
@@ -89,7 +90,7 @@ function Terms({ p, items, busy, run }: { p: Pharmacy; items: Item[]; busy: bool
       <div className="grid-3">
         {field("خصم الصيدلية لينا %", "supply", { type: "number", min: 0, max: 50, step: 0.5 })}
         {field("منه للعميل %", "customer", { type: "number", min: 0, max: 50, step: 0.5 })}
-        <div className="field"><label>والباقي لقريب</label><div style={{ paddingTop: 8 }}><b>{Math.max(0, Math.round((Number(f.supply) - Number(f.customer)) * 10) / 10)}%</b></div></div>
+        <div className="field"><label>والباقي ل{BRAND.ar}</label><div style={{ paddingTop: 8 }}><b>{Math.max(0, Math.round((Number(f.supply) - Number(f.customer)) * 10) / 10)}%</b></div></div>
         {field("التوصيل (جنيه)", "fee", { type: "number", min: 0 })}
         {field("بتوصّل خلال (دقيقة)", "minutes", { type: "number", min: 10, max: 1440 })}
         {field("واتساب الصيدلية", "phone", { inputMode: "tel" })}

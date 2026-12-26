@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText, money } from "@/lib/format";
+import { BRAND } from "@/lib/site";
 
 /** At the patient's home: the family handed the nurse cash. What the client paid or owes is never sent to this app */
 export default function CashCollect({ visitId, allowed, collected, onDone }: { visitId: string; allowed: boolean; collected: number; onDone: () => void }) {
@@ -22,7 +23,7 @@ export default function CashCollect({ visitId, allowed, collected, onDone }: { v
 
   return (
     <div className="cash-box">
-      <div className="small">{allowed ? "💰 الدفع لقريب مباشرة. لو الأسرة أصرّت تدفعلك كاش، سجّل اللي استلمته هنا." : "💳 الدفع كله لقريب. ماتستلمش فلوس من الأسرة."}</div>
+      <div className="small">{allowed ? `💰 الدفع ل${BRAND.ar} مباشرة. لو الأسرة أصرّت تدفعلك كاش، سجّل اللي استلمته هنا.` : `💳 الدفع كله ل${BRAND.ar}. ماتستلمش فلوس من الأسرة.`}</div>
       {collected > 0 && <div className="small muted">سجلت معاك كاش {money(collected)} على الزيارة دي.</div>}
       {allowed && !open && <button className="btn btn-sm" style={{ marginTop: 6 }} onClick={() => setOpen(true)}>استلمت كاش من العميل</button>}
       {allowed && open && (

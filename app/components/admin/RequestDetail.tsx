@@ -5,7 +5,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { CATEGORY_LABEL, OFFER_LABEL, SOURCE_LABEL, STATUS_CHIP, STATUS_LABEL, dateTime, errorText, minutesLeft, money, timeOnly, waLink } from "@/lib/format";
 import { EVENT_LABEL, STAGES, VISIT_LABEL, ago, whenText } from "@/lib/admin";
 import { clock, endText, workedText } from "@/lib/journey";
-import { SITE_URL } from "@/lib/site";
+import { BRAND, SITE_URL } from "@/lib/site";
 import PaymentPanel, { depositMissing } from "@/components/PaymentPanel";
 import CancelModal from "@/components/CancelModal";
 import SessionPanel, { type Session } from "@/components/SessionPanel";
@@ -116,7 +116,7 @@ export default function RequestDetail({ r, onClose, onChanged: changed, onDelete
           <input className="input" value={priceNote} onChange={(e) => setPriceNote(e.target.value)} placeholder="مثلاً: جرحين سكر، الغيار بياخد وقت أطول" /></div>
       </div>
       <button className="btn btn-primary" disabled={busy || !Number(finalPrice)} onClick={setPrice}>{r.price_confirmed_at ? "عدّل السعر وابعته للعميل" : "ابعت السعر النهائي للعميل"}</button>
-      <div className="small muted">لو السعر زاد، أجر الممرض بيزيد بنفس النسبة. لو قل، أجره مابيقلش والفرق من نصيب قريب.</div>
+      <div className="small muted">لو السعر زاد، أجر الممرض بيزيد بنفس النسبة. لو قل، أجره مابيقلش والفرق من نصيب {BRAND.ar}.</div>
     </>
   );
 
@@ -138,7 +138,7 @@ export default function RequestDetail({ r, onClose, onChanged: changed, onDelete
       : { title: waitingFor.length === 1 ? `مستنيين رد ${waitingFor[0].nurses?.full_name}` : `مستنيين رد ${waitingFor.length} ممرضين`, text: `اتبعتلهم ${ago(waitingFor[0]?.sent_at)}. أول واحد يقول متاح بياخد الطلب.`, action: tab !== "nurse" && <button className="btn" onClick={() => setTab("nurse")}>كلمهم أو اختار غيرهم</button> };
     if (stage === "deposit") {
       const left = Number(r.deposit_due) - Number(r.paid_amount);
-      const text = `أهلاً ${r.customers?.full_name || ""}، معاك قريب. الممرض جاهز لطلب رقم ${r.code}، وفاضل تحويل ${money(left)} عشان نأكد الميعاد. التفاصيل وطريقة الدفع هنا: ${SITE_URL}/t/${r.track_token}`;
+      const text = `أهلاً ${r.customers?.full_name || ""}، معاك ${BRAND.ar}. الممرض جاهز لطلب رقم ${r.code}، وفاضل تحويل ${money(left)} عشان نأكد الميعاد. التفاصيل وطريقة الدفع هنا: ${SITE_URL}/t/${r.track_token}`;
       return { title: `العميل لسه مادفعش ${money(left)}`, text: `${o?.nurses?.full_name} ${female ? "جاهزة" : "جاهز"}، والحركة بتتأكد بعد ما الفلوس توصل.`, action: <div className="row"><a className="btn btn-primary" target="_blank" rel="noreferrer" href={waLink(r.customers?.phone, text) || "#"}><Icon name="chat" size={16} />فكّره على واتساب</a><button className="btn" onClick={() => setTab("money")}>سجّل دفع أو إعفاء</button></div> };
     }
     if (stage === "confirm") return { title: `${o?.nurses?.full_name} ${female ? "متاحة والفلوس تمام" : "متاح والفلوس تمام"}`, text: "أول ما تأكد هيوصله العنوان، والعميل يعرف مين جاي.", action: <button className="btn btn-primary" disabled={busy} onClick={confirmMove}>أكّد {female ? "عليها تتحرك" : "عليه يتحرك"}</button> };
@@ -172,7 +172,7 @@ export default function RequestDetail({ r, onClose, onChanged: changed, onDelete
         <div className="a-drawer-body">
           {stage ? (
             <ol className="a-steps">{STAGES.map((s, i) => <li key={s.key} className={i < step ? "done" : i === step ? "now" : ""} aria-current={i === step ? "step" : undefined}>{s.label}</li>)}</ol>
-          ) : <span className={"chip " + STATUS_CHIP[r.status]}>{STATUS_LABEL[r.status]}{r.status === "cancelled" && r.cancel_reason ? `، ${r.cancelled_by === "qareeb" ? "من قريب" : "من العميل"}: ${r.cancel_reason}` : ""}</span>}
+          ) : <span className={"chip " + STATUS_CHIP[r.status]}>{STATUS_LABEL[r.status]}{r.status === "cancelled" && r.cancel_reason ? `، ${r.cancelled_by === "qareeb" ? `من ${BRAND.ar}` : "من العميل"}: ${r.cancel_reason}` : ""}</span>}
 
           {msg && <div className={"alert alert-" + msg.kind} role="status">{msg.text}</div>}
           {next && <section className={"a-next" + (next.alert ? " alert-now" : "")}><h3>{next.title}</h3>{next.text && <p>{next.text}</p>}{next.action}</section>}
@@ -307,7 +307,7 @@ export default function RequestDetail({ r, onClose, onChanged: changed, onDelete
                 </>}
                 <div className="price-row"><span>الممرض</span><span>{money(r.nurse_amount)}</span></div>
                 {Number(r.partner_amount) > 0 && <div className="price-row"><span>عمولة {r.partners?.name}</span><span>{money(r.partner_amount)}</span></div>}
-                <div className="price-row"><span>صافي قريب</span><span>{money(r.company_amount)}</span></div>
+                <div className="price-row"><span>صافي {BRAND.ar}</span><span>{money(r.company_amount)}</span></div>
                 <div className="price-row total"><span>العميل يدفع{r.price_confirmed_at ? "" : " (سعر مبدئي)"}</span><span>{money(r.total)}</span></div>
                 {canPrice && r.price_confirmed_at && <details className="a-details"><summary>عدّل السعر النهائي</summary><div className="stack">{priceForm}</div></details>}
                 {canDiscount && (
@@ -316,7 +316,7 @@ export default function RequestDetail({ r, onClose, onChanged: changed, onDelete
                       <div className="grid-2">
                         <div className="field"><label>المبلغ (جنيه)</label><input className="input" type="number" min={0} value={discount} onChange={(e) => setDiscount(e.target.value)} placeholder="0" /></div>
                         <div className="field"><label>السبب</label><select className="select" value={discountReason} onChange={(e) => setDiscountReason(e.target.value as "nearby" | "manual")}>
-                          <option value="nearby">الممرض ساكن قريب (بيتقسم)</option><option value="manual">خصم من الإدارة (من نصيب قريب)</option></select></div>
+                          <option value="nearby">الممرض ساكن قريب (بيتقسم)</option><option value="manual">خصم من الإدارة (من نصيب {BRAND.ar})</option></select></div>
                       </div>
                       <button className="btn btn-sm" disabled={busy} onClick={applyDiscount}>طبّق الخصم</button>
                     </div>

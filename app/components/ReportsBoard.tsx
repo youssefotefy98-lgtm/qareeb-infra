@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { SOURCE_LABEL, errorText, money } from "@/lib/format";
 import { todayCairo } from "@/lib/admin";
+import { BRAND } from "@/lib/site";
 
 type Sums = { requests: number; cancelled: number; completed: number; revenue: number; nurses: number; partners: number; company: number };
 type Report = {
@@ -58,7 +59,7 @@ export default function ReportsBoard() {
         <div className="stack" style={{ gap: 16 }}>
           <div className="a-figures">
             <Figure label="الإيراد" value={money(r.now.revenue)} now={r.now.revenue} before={r.before.revenue} />
-            <Figure label="صافي قريب" value={money(r.now.company)} now={r.now.company} before={r.before.company} />
+            <Figure label={`صافي ${BRAND.ar}`} value={money(r.now.company)} now={r.now.company} before={r.before.company} />
             <Figure label="طلبات جديدة" value={String(r.now.requests)} now={r.now.requests} before={r.before.requests} />
             <Figure label="نسبة الإلغاء" value={`${pct(r.now.cancelled, r.now.requests)}%`} note={r.now.requests ? `${r.now.cancelled} من ${r.now.requests} طلب` : "مفيش طلبات"} />
           </div>

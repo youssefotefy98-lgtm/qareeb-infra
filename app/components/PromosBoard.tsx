@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText, money } from "@/lib/format";
+import { BRAND } from "@/lib/site";
 
 type Promo = {
   code: string; kind: "percent" | "amount"; value: number; max_discount: number | null;
@@ -51,7 +52,7 @@ export default function PromosBoard() {
       <div className="page-head">
         <div>
           <h1>أكواد الخصم</h1>
-          <div className="muted small">خصم الكود بيتخصم من نصيب قريب بس، والممرض بياخد مبلغه كامل.</div>
+          <div className="muted small">خصم الكود بيتخصم من نصيب {BRAND.ar} بس، والممرض بياخد مبلغه كامل.</div>
         </div>
       </div>
       {msg && <div className={"alert alert-" + msg.kind} style={{ marginBottom: 12 }}>{msg.text}</div>}

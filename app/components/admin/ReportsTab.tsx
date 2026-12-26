@@ -8,6 +8,7 @@ import { CONDITION, CONDITION_CHIP, type Vitals } from "@/lib/report";
 import { workedText } from "@/lib/journey";
 import ReportBody from "@/components/ReportBody";
 import VitalsChart, { type Reading } from "@/components/VitalsChart";
+import { BRAND } from "@/lib/site";
 
 type Report = {
   id: string; vitals: Vitals | null; medications: { name: string }[] | null; notes: string | null; condition: string | null;
@@ -61,7 +62,7 @@ export default function ReportsTab({ requestId, patientId, sessions, stamp }: { 
   return (
     <>
       {error && <div className="alert alert-danger">{error}</div>}
-      <VitalsChart readings={history} title="قياسات المريض" sub="من كل زياراته مع قريب، مش الطلب ده بس." />
+      <VitalsChart readings={history} title="قياسات المريض" sub={`من كل زياراته مع ${BRAND.ar}، مش الطلب ده بس.`} />
       {rows.map((v) => {
         const r = v.shift_reports[0], h = v.handovers, condition = r?.condition || h?.condition;
         return (

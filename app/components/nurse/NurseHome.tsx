@@ -16,6 +16,7 @@ import PulseCard from "@/components/nurse/PulseCard";
 import PresenceCard, { ConfirmSchedule, usePresence } from "@/components/nurse/PresenceCard";
 import WeekStrip from "@/components/nurse/WeekStrip";
 import InstallApp from "@/components/InstallApp";
+import { BRAND } from "@/lib/site";
 
 export type Summary = {
   full_name: string; gender: string | null; points: number; rating: number | null;
@@ -132,7 +133,7 @@ export default function NurseHome() {
         <PulseCard female={female} />
         <OpenShifts female={female} />
         <WeekStrip />
-        <InstallApp name="قريب ممرض" why="الطلبات الجديدة توصلك إشعار حتى لو الموبايل مقفول، وتفتح التطبيق بلمسة." />
+        <InstallApp name={`${BRAND.ar} ممرض`} why="الطلبات الجديدة توصلك إشعار حتى لو الموبايل مقفول، وتفتح التطبيق بلمسة." />
       </div>
     </>
   );

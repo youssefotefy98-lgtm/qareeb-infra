@@ -16,6 +16,7 @@ import type { SeenProvider } from "@/lib/providers";
 import { visitsText, yearsText } from "@/lib/providers";
 import InstallApp from "@/components/InstallApp";
 import { clock, dayText, endText, shiftNow } from "@/lib/journey";
+import { BRAND } from "@/lib/site";
 
 type Track = {
   code: number; status: string; service: string; hours: number; scheduled_at: string; zone: string | null;
@@ -87,7 +88,7 @@ export default function TrackView({ token }: { token: string }) {
   // one sentence for "where are we now", one for "what happens next"
   const [title, sub] =
     cancelled ? ["الطلب اتلغى", ""]
-    : done ? ["الزيارة خلصت", "شكراً لثقتك في قريب"]
+    : done ? ["الزيارة خلصت", `شكراً لثقتك في ${BRAND.ar}`]
     : t.nurse_out ? ["الممرض اعتذر، ونعتذر لك", "بندوّر على بديل دلوقتي وهنبلغك أول ما يتأكد"]
     : inside && t.started_at && t.due_at ? [`${who} مع المريض دلوقتي`, `الشيفت بدأ ${clock(t.started_at)}، وبيخلص ${endText(t.due_at)}`]
     : inside ? [`${who} مع المريض دلوقتي`, t.started_at ? `الزيارة بدأت ${clock(t.started_at)}. التقرير هيظهر هنا أول ما تخلص` : "التقرير هيظهر هنا أول ما الزيارة تخلص"]
@@ -180,7 +181,7 @@ export default function TrackView({ token }: { token: string }) {
                     <b style={{ fontSize: 16 }}>{t.nurse.name}</b>
                     <div className="small muted">{t.nurse.category === "aide" ? f("مساعدة تمريض", "مساعد تمريض") : t.nurse.category === "specialist" ? f("أخصائية تمريض", "أخصائي تمريض") : f("فنية تمريض", "فني تمريض")}{t.nurse.rating ? ` · ⭐ ${t.nurse.rating} من 5` : ""}</div>
                     {t.provider && (t.provider.years !== null || t.provider.visits > 0) && <div className="small">{[t.provider.years !== null && yearsText(t.provider.years), t.provider.visits > 0 && visitsText(t.provider.visits)].filter(Boolean).join(" · ")}</div>}
-                    <div className="small" style={{ color: "var(--success)" }}>✓ قريب راجع {f("ورقها", "ورقه")}</div>
+                    <div className="small" style={{ color: "var(--success)" }}>✓ {BRAND.ar} راجع {f("ورقها", "ورقه")}</div>
                   </div>
                 </div>
                 {t.door_code && (
@@ -210,7 +211,7 @@ export default function TrackView({ token }: { token: string }) {
         {reviewing ? (
           <div className="m-card">
             <b>السعر لسه بيتحدد</b>
-            <p className="small" style={{ margin: "6px 0 0", lineHeight: 1.8 }}>مختص من قريب بيراجع الحالة دلوقتي، والسعر النهائي هيوصلك على واتساب خلال دقايق. مش مطلوب منك أي دفع قبل كده.</p>
+            <p className="small" style={{ margin: "6px 0 0", lineHeight: 1.8 }}>مختص من {BRAND.ar} بيراجع الحالة دلوقتي، والسعر النهائي هيوصلك على واتساب خلال دقايق. مش مطلوب منك أي دفع قبل كده.</p>
           </div>
         ) : (
         <div className="m-card">
@@ -225,7 +226,7 @@ export default function TrackView({ token }: { token: string }) {
 
         {t.payment && !depositFirst && !reviewing && <PaymentCard token={token} code={t.code} p={t.payment} requestStatus={t.status} onDone={load} sessions={Number(t.sessions) || 1} week={Number(t.unit_price || 0) * Math.ceil(7 / Math.max(Number(t.every_days) || 1, 1))} />}
 
-        {!cancelled && <InstallApp name="قريب" why="تتابع طلبك وتطلب الزيارة الجاية بلمسة من شاشة موبايلك." />}
+        {!cancelled && <InstallApp name={BRAND.ar} why="تتابع طلبك وتطلب الزيارة الجاية بلمسة من شاشة موبايلك." />}
 
         {!cancelled && t.status !== "completed" && (
           <div className="m-card">

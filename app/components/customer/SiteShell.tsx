@@ -25,7 +25,7 @@ export default function SiteShell({ children, bookHref = "/book", bookText = "ا
       {jsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />}
       <header className="st-head">
         <div className="lp-wrap st-nav">
-          <Link href={keep("/")} className="st-brand"><img src="/logo-mark.svg" alt="" width={36} height={36} /><b>{BRAND.ar}</b></Link>
+          <Link href={keep("/")} className="st-brand"><img src="/logo.svg" alt={BRAND.ar} /></Link>
           <nav className="st-links" aria-label="القايمة الرئيسية">{NAV.map((n) => <Link key={n.href} href={keep(n.href)}>{n.t}</Link>)}</nav>
           <Link href={bookHref} className="btn btn-primary st-head-cta">{bookText}</Link>
           <MobileMenu links={[...NAV.map((n) => ({ href: keep(n.href), t: n.t })), { href: "/join", t: "اشتغل معانا" }]} />
@@ -35,7 +35,7 @@ export default function SiteShell({ children, bookHref = "/book", bookText = "ا
       <footer className="st-foot">
         <div className="lp-wrap st-foot-grid">
           <div>
-            <b className="st-foot-brand">{BRAND.ar}</b>
+            <img className="st-foot-brand" src="/logo-full-white.svg" alt={`${BRAND.ar}، ${BRAND.descriptor}`} loading="lazy" />
             <p>تمريض منزلي في القاهرة والجيزة.</p>
             <p className="small">{BRAND.ar} مش خدمة طوارئ. لو المريض في خطر كلم الإسعاف <a href="tel:123">123</a> فوراً.</p>
           </div>

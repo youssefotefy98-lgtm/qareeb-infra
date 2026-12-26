@@ -7,6 +7,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import Icon, { type IconName } from "@/components/admin/icons";
 import SearchBox from "@/components/admin/SearchBox";
 import { QueueProvider, useQueue } from "@/components/admin/QueueContext";
+import { BRAND } from "@/lib/site";
 
 type NavLink = { href: string; label: string; icon: IconName };
 const GROUPS: { title?: string; links: NavLink[] }[] = [
@@ -108,7 +109,7 @@ function Shell({ name, role, isOwner = false, children }: { name: string; role: 
   return (
     <div className="a-shell">
       <aside className="a-side">
-        <Link href="/admin" className="a-brand"><img src="/logo-mark.svg" alt="" /><b>قريب</b><span>الإدارة</span></Link>
+        <Link href="/admin" className="a-brand"><img src="/logo-white.svg" alt={BRAND.ar} /><span>الإدارة</span></Link>
         <button className="a-side-search" onClick={() => setSearch(true)}><Icon name="search" size={16} /><span>دوّر على طلب أو عميل</span><kbd>Ctrl K</kbd></button>
         <nav className="a-nav" aria-label="القايمة">{nav}</nav>
         {user}

@@ -7,6 +7,7 @@ import ConfirmShifts from "@/components/nurse/ConfirmShifts";
 import VisitReport from "@/components/nurse/VisitReport";
 import VisitCard, { type Visit } from "@/components/nurse/VisitCard";
 import { clock, dayText, workedText } from "@/lib/journey";
+import { BRAND } from "@/lib/site";
 
 
 export const NEXT: Record<string, { step: string; label: string; needsLocation: boolean } | undefined> = {
@@ -24,7 +25,7 @@ function getLocation(): Promise<{ lat: number; lng: number }> {
     if (!navigator.geolocation) return reject(new Error("الموبايل مش بيدعم تحديد المكان"));
     navigator.geolocation.getCurrentPosition(
       (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }),
-      (e) => reject(new Error(e.code === 1 ? "اسمح لقريب يعرف مكانك من إعدادات المتصفح عشان نسجل الخطوة" : "مش قادرين نحدد مكانك، جرّب تاني في مكان مفتوح")),
+      (e) => reject(new Error(e.code === 1 ? `اسمح ل${BRAND.ar} يعرف مكانك من إعدادات المتصفح عشان نسجل الخطوة` : "مش قادرين نحدد مكانك، جرّب تاني في مكان مفتوح")),
       { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
     );
   });

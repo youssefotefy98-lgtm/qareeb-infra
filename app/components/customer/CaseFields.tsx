@@ -2,6 +2,7 @@
 
 import { useId } from "react";
 import { CONDITIONS, FILE_TYPES, GENDER_WISH, MAX_REPORTS, MOBILITY, TRAITS, type Health, type Wishes } from "@/lib/case";
+import { BRAND } from "@/lib/site";
 
 const toggle = (list: string[], k: string) => (list.includes(k) ? list.filter((x) => x !== k) : [...list, k]);
 
@@ -44,7 +45,7 @@ export function ReportPicker({ files, set }: { files: File[]; set: (f: File[]) =
         📎 ارفع صورة أو ملف PDF
         <input type="file" accept={FILE_TYPES} multiple onChange={(e) => { set([...files, ...Array.from(e.target.files || [])].slice(0, MAX_REPORTS)); e.target.value = ""; }} />
       </label>}
-      <div className="small muted">زي تقرير خروج من المستشفى أو آخر روشتة. بيشوفها الممرض المكلف وإدارة قريب بس.</div></div>
+      <div className="small muted">زي تقرير خروج من المستشفى أو آخر روشتة. بيشوفها الممرض المكلف وإدارة {BRAND.ar} بس.</div></div>
   );
 }
 

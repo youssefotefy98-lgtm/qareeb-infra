@@ -39,7 +39,7 @@ update visits set status='completed' where request_id=:'rid' and session_no in (
 select t.eq((refund_quote(:'rid','customer')->>'refund')::numeric, (select total - unit_price*2 from requests where id=:'rid'), 'إلغاء خلال 14 يوم: يرجع كل اللي مااتنفذش بسعر الباقة');
 update requests set created_at = now() - interval '20 days' where id=:'rid';
 select t.eq((refund_quote(:'rid','customer')->>'refund')::numeric, (select total - single_price*2 from requests where id=:'rid'), 'إلغاء بعد 14 يوم: اللي اتنفذ يتحسب بالسعر العادي');
-select t.eq((refund_quote(:'rid','qareeb')->>'refund')::numeric, (select total - unit_price*2 from requests where id=:'rid'), 'الإلغاء من قريب: اللي اتنفذ بس بسعر الباقة');
+select t.eq((refund_quote(:'rid','qareeb')->>'refund')::numeric, (select total - unit_price*2 from requests where id=:'rid'), 'الإلغاء من رفيق هوم كير: اللي اتنفذ بس بسعر الباقة');
 update requests set created_at = now() where id=:'rid';
 select t.throws(format('select cancel_request(%L, %L, %L)', :'rid', 'customer', ''), 'سبب', 'الإلغاء لازم سبب');
 select (cancel_request(:'rid', 'customer', 'سافروا')->>'refund')::numeric as refund \gset
@@ -59,7 +59,7 @@ select record_payment(:'sid', 100, 'instapay');
 select t.eq((refund_quote(:'sid','customer')->>'refund')::numeric, 100::numeric, 'زيارة واحدة قبل التحرك: العربون كله يرجع');
 insert into visits (request_id, nurse_id, starts_at, ends_at, status) values (:'sid', '10000000-0000-0000-0000-000000000002', now()+interval '1 day', now()+interval '25 hours', 'on_the_way');
 select t.eq((refund_quote(:'sid','customer')->>'refund')::numeric, 0::numeric, 'الممرض اتحرك: رسوم المشوار (100) بتتخصم');
-select t.eq((refund_quote(:'sid','qareeb')->>'refund')::numeric, 100::numeric, 'لو قريب اللي لغت: الفلوس كلها ترجع حتى لو الممرض اتحرك');
+select t.eq((refund_quote(:'sid','qareeb')->>'refund')::numeric, 100::numeric, 'لو رفيق هوم كير اللي لغت: الفلوس كلها ترجع حتى لو الممرض اتحرك');
 select t.anon();
 select t.throws(format('select public_cancel(%L, null)', (:'s'::jsonb->>'token')), 'اتحرك', 'العميل مايلغيش من اللينك بعد ما الممرض اتحرك');
 -- public cancel from the tracking link, before anyone moves
