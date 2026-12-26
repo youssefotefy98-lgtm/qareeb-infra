@@ -162,6 +162,8 @@ const site: Dict = {
   " والحجز بيتأكد بعربون بسيط بعد ما توافق على السعر.": " A small deposit confirms the booking after you agree to the price.",
   " وكود الخصم هيتحسب في السعر النهائي.": " Your discount code will be applied to the final price.",
   "موافق على": "I agree to the",
+  "شروط الخدمة##title": "Terms of service",
+  "سياسة الخصوصية##title": "Privacy policy",
   "شروط الخدمة": "terms of service",
   "و": "and ",
   "سياسة الخصوصية": "privacy policy",

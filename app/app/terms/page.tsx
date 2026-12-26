@@ -2,12 +2,12 @@ import { pageMeta } from "@/lib/seo";
 import LegalPage from "@/components/customer/LegalPage";
 import { getT } from "@/lib/i18n-server";
 
-export const generateMetadata = () => pageMeta({ title: "شروط الخدمة", description: "شروط خدمة التمريض المنزلي: طريقة الحجز، والسعر والدفع، والمواعيد، والشكاوى.", path: "/terms" });
+export const generateMetadata = () => pageMeta({ title: "شروط الخدمة##title", description: "شروط خدمة التمريض المنزلي: طريقة الحجز، والسعر والدفع، والمواعيد، والشكاوى.", path: "/terms" });
 
 export default async function Terms() {
   const { t } = await getT();
   return (
-    <LegalPage title={t("شروط الخدمة")} updated={t("ديسمبر 2026")}>
+    <LegalPage title={t("شروط الخدمة##title")} updated={t("ديسمبر 2026")}>
       <h2>{t("1. الخدمة")}</h2>
       <p>{t("{brand} بتنظّم زيارات تمريض منزلية في المناطق اللي بنغطيها، عن طريق ممرضين مرخصين لمزاولة المهنة. بنستقبل الطلب، ونختار الممرض المناسب، ونتابع الزيارة لحد ما تخلص.")}</p>
       <h2>{t("2. اللي بنقدّمه واللي مش بنقدّمه")}</h2>

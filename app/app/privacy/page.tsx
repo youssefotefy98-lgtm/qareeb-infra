@@ -2,12 +2,12 @@ import { pageMeta } from "@/lib/seo";
 import LegalPage from "@/components/customer/LegalPage";
 import { getT } from "@/lib/i18n-server";
 
-export const generateMetadata = () => pageMeta({ title: "سياسة الخصوصية", description: "إيه البيانات اللي بنجمعها عن المريض والعميل، وليه، ومين يشوفها، وحقوقك.", path: "/privacy" });
+export const generateMetadata = () => pageMeta({ title: "سياسة الخصوصية##title", description: "إيه البيانات اللي بنجمعها عن المريض والعميل، وليه، ومين يشوفها، وحقوقك.", path: "/privacy" });
 
 export default async function Privacy() {
   const { t } = await getT();
   return (
-    <LegalPage title={t("سياسة الخصوصية")} updated={t("ديسمبر 2026")}>
+    <LegalPage title={t("سياسة الخصوصية##title")} updated={t("ديسمبر 2026")}>
       <p>{t("بيانات المريض الصحية أمانة. السياسة دي بتوضح إيه اللي بنجمعه وليه ومين يشوفه، طبقاً لقانون حماية البيانات الشخصية المصري رقم 151 لسنة 2020.")}</p>
       <h2>{t("البيانات اللي بنجمعها")}</h2>
       <ul>
