@@ -6,7 +6,7 @@ import { dateTime, errorText } from "@/lib/format";
 
 type Row = { rank: number; nurse_id: string; name: string; avatar_path: string | null; visits: number; points: number; rating: number | null; is_me: boolean };
 type Hist = { reason: string; points: number; created_at: string; request_code: number | null };
-const REASON: Record<string, string> = { on_time_complete: "زيارة في ميعادها", five_star: "تقييم 5 نجوم", late: "تأخير", low_rating: "تقييم ضعيف", urgent_cover: "غطيت طلب عاجل", violation: "مخالفة" };
+const REASON: Record<string, string> = { on_time_complete: "زيارة في ميعادها", five_star: "تقييم 5 نجوم", late: "تأخير", low_rating: "تقييم ضعيف", urgent_cover: "غطيت طلب عاجل", violation: "مخالفة", dropout: "رجوع في شيفت من غير عذر", dropout_excused: "العذر اتقبل" };
 
 /** Points and the leaderboard: top 3 with photos, top 10, everyone's rank */
 export default function PointsBoard() {

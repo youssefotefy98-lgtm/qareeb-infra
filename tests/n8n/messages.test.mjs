@@ -15,7 +15,7 @@ const route = (url) => url.includes('new-request') ? '01' : url.includes('hiring
 // started: the family sees it on the tracking page
 // supplies_declined: the event right after it says where the order went
 // patient_urgent_closed, reading_alert_closed, times_edited: management did it themselves
-const silent = new Set(['hiring_booked', 'hiring_rebooked', 'started', 'patient_urgent_closed', 'reading_alert_closed', 'supplies_declined', 'times_edited']);
+const silent = new Set(['hiring_booked', 'hiring_rebooked', 'started', 'patient_urgent_closed', 'reading_alert_closed', 'supplies_declined', 'times_edited', 'shift_confirmed']);
 const payloads = JSON.parse(readFileSync(process.argv[2], 'utf8'));
 let pass = 0; const fails = []; const seen = {};
 const bad = /undefined|\bnull\b|NaN|\[object Object\]|Invalid Date/;

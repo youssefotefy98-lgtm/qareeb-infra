@@ -8,7 +8,7 @@ import { dateTime, errorText, money } from "@/lib/format";
 export type Session = {
   id: string; status: string; starts_at: string; ends_at: string; session_no: number | null; nurse_id: string | null; open_since: string | null;
   urgent_at?: string | null; urgent_closed_at?: string | null;
-  reading_alert?: string | null; reading_alert_at?: string | null; reading_closed_at?: string | null; nurse_out_at?: string | null;
+  reading_alert?: string | null; reading_alert_at?: string | null; reading_closed_at?: string | null; nurse_out_at?: string | null; confirm_asked_at?: string | null; nurse_confirmed_at?: string | null;
   started_at?: string | null; ended_at?: string | null; due_at?: string | null; end_reason?: string | null; end_note?: string | null; early_seen_at?: string | null;
   nurse_amount: number | null; nurses: { full_name: string; phone: string } | null;
   shift_claims?: { id: string; status: string; created_at: string; nurses: { full_name: string; phone: string } | null }[];
@@ -29,7 +29,8 @@ export default function SessionPanel({ s, title, sessions, onClose, onDone }: {
   const [edit, setEdit] = useState<{ start: string; end: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: "danger" | "success"; text: string } | null>(null);
-  const editable = ["scheduled", "confirmed"].includes(s.status);
+  const waiting = ["scheduled", "confirmed"].includes(s.status);
+  const editable = waiting || ["on_the_way", "arrived"].includes(s.status);   // broke down on the way, or cannot go in
   const past = !["completed", "cancelled", "no_show"].includes(s.status) && new Date(s.starts_at).getTime() < Date.now();
   const running = ["started", "handed_over"].includes(s.status) && new Date(s.due_at || s.ends_at).getTime() > Date.now();
   const timed = ["started", "handed_over", "completed"].includes(s.status);
@@ -65,6 +66,10 @@ export default function SessionPanel({ s, title, sessions, onClose, onDone }: {
         </div>
         {msg && <div className={"alert alert-" + msg.kind}>{msg.text}</div>}
 
+        {waiting && s.nurse_id && !s.nurse_out_at && new Date(s.starts_at).getTime() > Date.now() && (s.nurse_confirmed_at
+          ? <div className="small" style={{ color: "var(--success)" }}>✓ أكد إنه جاي ({dateTime(s.nurse_confirmed_at)})</div>
+          : <div className="row-between"><span className="small">{s.confirm_asked_at ? "اتسأل ولسه ماأكدش إنه جاي" : "بيتسأل قبلها بيوم الساعة 12 الضهر"}</span>
+              <button className="btn btn-sm" disabled={busy} onClick={() => run(() => supabase.rpc("confirm_shift", { p_visit: s.id }), () => "اتسجل إنه أكد بالتليفون.")}>أكد بالتليفون</button></div>)}
         {timed && (
           <div className="stack" style={{ gap: 6 }}>
             <div className="row-between">
@@ -112,6 +117,10 @@ export default function SessionPanel({ s, title, sessions, onClose, onDone }: {
                 <button className="btn btn-sm" disabled={busy} onClick={() => confirm("الجلسة دي ماحصلتش؟ مش هتتحسب للممرض. فلوس العميل مش بتتعدل لوحدها، فاتفق معاه على تعويض أو استرداد.") &&
                   run(() => supabase.rpc("mark_visit_missed", { p_visit: s.id }), () => "اتسجل إن الجلسة ماحصلتش.")}>ماحصلتش</button>
               )}
+              {waiting && s.nurse_id && !s.nurse_out_at && (
+                <button className="btn btn-sm btn-danger" disabled={busy} onClick={() => confirm("الممرض ماراحش خالص؟ الأسرة هيوصلها اعتذار وإننا بندور على بديل، وتقدر تلغي من غير رسوم.") &&
+                  run(() => supabase.rpc("record_no_show", { p_visit: s.id }), () => "اتسجل عليه. حط ممرض بديل دلوقتي، وقرر العذر من متابعة الفريق.")}>الممرض ماراحش</button>
+              )}
             </div>
             {sessions <= 1 && <div className="small">لو ماحصلتش، الغي الطلب نفسه عشان فلوس العميل تتحسب صح.</div>}
           </div>
@@ -125,6 +134,7 @@ export default function SessionPanel({ s, title, sessions, onClose, onDone }: {
                 <button type="button" className={scope === "rest" ? "on" : ""} onClick={() => setScope("rest")}>دي وكل اللي بعدها</button>
               </div>
             )}
+            {!waiting && <div className="alert alert-info">الممرض {STATUS[s.status]}. لو عطل ومش هيكمل، حط بديل من هنا.</div>}
             <div className="field"><label>حط ممرض</label>
               <div className="row" style={{ flexWrap: "nowrap", gap: 6 }}>
                 <select className="select" value={pick} onChange={(e) => setPick(e.target.value)}>
