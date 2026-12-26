@@ -11,6 +11,7 @@ import { money } from "@/lib/format";
 import Earnings from "@/components/nurse/Earnings";
 import PushCard from "@/components/nurse/PushCard";
 import ReferCard from "@/components/nurse/ReferCard";
+import ShiftRules, { usePolicy } from "@/components/nurse/ShiftRules";
 import type { Summary } from "@/components/nurse/NurseHome";
 
 const REASONS: Record<string, string> = {
@@ -22,6 +23,9 @@ export default function NurseAccount() {
   const supabase = supabaseBrowser();
   const router = useRouter();
   const [s, setS] = useState<Summary | null>(null);
+  const rules = usePolicy();
+  // the card arrives after the page: go to it then
+  useEffect(() => { if (rules && location.hash === "#rules") document.getElementById("rules")?.scrollIntoView(); }, [rules]);
   const [payouts, setPayouts] = useState<{ id: string; period_start: string; period_end: string; gross: number; deductions: number; net: number; status: string; paid_at: string | null }[]>([]);
   const [points, setPoints] = useState<{ id: number; reason: string; points: number; created_at: string }[]>([]);
   useEffect(() => {
@@ -70,6 +74,7 @@ export default function NurseAccount() {
             </div>
           ))}
         </div>
+        {rules && <div className="m-card" id="rules"><h2 style={{ fontSize: 18, marginBottom: 6 }}>قواعد الرجوع في الشيفت</h2><ShiftRules rules={rules} female={s?.gender === "female"} /></div>}
         <ReferCard />
         <PushCard always />
         <button className="btn btn-block" onClick={logout}>خروج</button>

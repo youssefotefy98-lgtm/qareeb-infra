@@ -40,16 +40,22 @@ with sync_playwright() as p:
     nur, adm = page(NURSE, phone), page(ADMIN, desk)
 
     nur.goto(BASE + "/nurse", wait_until="networkidle")
-    expect(nur.get_by_text("شيفت بكرة الساعة 8:00 ص؟", exact=False)).to_be_visible(); shot(nur, "1-nurse-question")
+    expect(nur.get_by_text("شيفت بكرة الساعة 8:00 ص؟", exact=False)).to_be_visible()
+    expect(nur.get_by_text("لازم تبلّغينا قبل", exact=False).first).to_be_visible(); shot(nur, "1-nurse-question")
+    nur.get_by_text("قواعد الرجوع في الشيفت").first.click(); expect(nur.get_by_text("قبل ما الإدارة تأكد عليك").first).to_be_visible(); shot(nur, "1b-nurse-rules")
+    nur.get_by_text("قواعد الرجوع في الشيفت").first.click()
     nur.get_by_role("button", name=re.compile("^أيوه")).first.click(); expect(nur.get_by_text("هنفكرك قبلها بساعتين", exact=False)).to_be_visible()
     assert q(f"select nurse_confirmed_at is not null from visits where id='{v1}'") == "t"
     print("PASS the nurse confirms tomorrow in one tap")
 
     nur.get_by_role("button", name="مش هقدر").first.click(); nur.get_by_role("button", name="تعب أو مرض").click(); shot(nur, "2-nurse-cannot")
-    expect(nur.get_by_text("ناقص 10 نقط", exact=False)).to_be_visible()
+    expect(nur.locator(".sheet").get_by_text("ناقص 10 نقط", exact=False)).to_be_visible()
     nur.get_by_role("button", name="ابعت الاعتذار").click(); expect(nur.get_by_text("اتسجل اعتذارك", exact=False)).to_be_visible()
     assert q(f"select kind||reason from shift_dropouts where visit_id='{v2}'") == "backed_outsick"
     print("PASS saying no asks why, says what it costs, and is recorded")
+    nur.goto(BASE + "/nurse/visits", wait_until="networkidle"); nur.get_by_role("button", name="عندي مشكلة").first.click(); nur.get_by_role("button", name="حصل ظرف ومش هقدر أروح").click()
+    expect(nur.get_by_text("لو الإدارة شافت إنه من غير عذر", exact=False)).to_be_visible(); shot(nur, "2b-nurse-problem")
+    print("PASS the same cost shows under I have a problem")
 
     # never answered, then a phone call
     q(f"update visits set nurse_confirmed_at=null, confirm_alert_at=now() where id='{v1}'")
@@ -76,7 +82,7 @@ with sync_playwright() as p:
     expect(adm.get_by_text("موقوف عن الطلبات الجديدة", exact=False)).to_be_visible(); shot(adm, "6-admin-decided")
     assert q(f"select points from nurses where id='{nurse}'") == "95"
     nur.goto(BASE + "/nurse", wait_until="networkidle"); expect(nur.get_by_text("الطلبات الجديدة واقفة عندك")).to_be_visible(); shot(nur, "7-nurse-paused")
-    nur.goto(BASE + "/nurse/account", wait_until="networkidle"); expect(nur.get_by_text("رجوع في شيفت", exact=False).first).to_be_visible(); shot(nur, "8-nurse-account")
+    nur.goto(BASE + "/nurse/account", wait_until="networkidle"); expect(nur.get_by_text("رجوع في شيفت", exact=False).first).to_be_visible(); expect(nur.locator("#rules").get_by_text("خصم 20%", exact=False)).to_be_visible(); nur.locator("#rules").scroll_into_view_if_needed(); shot(nur, "8-nurse-account")
     adm.get_by_role("button", name="ارفع الإيقاف").click(); expect(adm.get_by_text("موقوف عن الطلبات الجديدة", exact=False)).to_have_count(0)
     print("PASS the policy: points, pause, the share of the pay, and lifting the pause")
 

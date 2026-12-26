@@ -9095,10 +9095,20 @@ configs:
         $$a$$(e.type::text <> 'nurse_late' or e.at > now() - interval '24 hours')
             and (e.type::text = 'emergency' or v.nurse_since is null or e.at >= v.nurse_since)$$a$$);
 
+      create or replace function back_out_by(p_starts timestamptz) returns text language sql stable security definer set search_path = public as $$$$
+        select case when t.at > now() then
+          case (t.at at time zone 'Africa/Cairo')::date - (now() at time zone 'Africa/Cairo')::date when 0 then 'النهارده' when 1 then 'بكرة' else to_char(t.at at time zone 'Africa/Cairo', 'YYYY-MM-DD') end
+            || ' الساعة ' || cairo_clock(t.at) end
+        from (select p_starts - make_interval(hours => coalesce((select (value ->> 'late_hours')::int from settings where key = 'dropout_policy'), 12)) as at) t
+      $$$$;
+      revoke all on function back_out_by(timestamptz) from public, anon, authenticated;
+
       -- the messages carry this visit's own time, not the first day of the package
       select pg_temp.patch('notify_visit_event()', $$a$$'late_minutes', v.late_minutes)$$a$$,
         $$a$$'late_minutes', v.late_minutes, 'starts_at', to_char(v.starts_at at time zone 'Africa/Cairo', 'YYYY-MM-DD HH24:MI'), 'clock', cairo_clock(v.starts_at),
-                              'minutes_left', round(extract(epoch from v.starts_at - now()) / 60)::int)$$a$$);
+                              'minutes_left', round(extract(epoch from v.starts_at - now()) / 60)::int,
+                              -- by when she must say she cannot come; null once it has passed
+                              'back_out_by', back_out_by(v.starts_at))$$a$$);
       -- a message about a penalty goes to someone who may no longer be on the visit: no address
       select pg_temp.patch('notify_visit_event()', $$a$$'shift_claimed', 'session_removed')$$a$$, $$a$$'shift_claimed', 'session_removed', 'penalty', 'penalty_lifted')$$a$$);
 networks:

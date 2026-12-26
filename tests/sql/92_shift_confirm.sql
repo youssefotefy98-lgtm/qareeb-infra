@@ -39,6 +39,9 @@ select t.eq(pg_temp.happened('confirm_ask', :'a'), 0, 'قبل الضهر: لسه
 select run_confirm_timers(pg_temp.cairo(1, 12.1)); select run_confirm_timers(pg_temp.cairo(1, 12.2));
 select t.eq(pg_temp.happened('confirm_ask', :'a'), 1, 'الضهر قبلها بيوم: بيتسأل مرة واحدة');
 select t.eq((select note from visit_events where visit_id = :'a' and type::text = 'confirm_ask'), 'بكرة الساعة 8:00 ص', 'والرسالة فيها الميعاد');
+select t.eq(back_out_by(pg_temp.cairo(1, 20)), 'بكرة الساعة 8:00 ص', 'والرسالة فيها آخر ميعاد يبلّغ فيه');
+select t.ok(back_out_by(now() + interval '11 hours') is null, 'وبعد ما الميعاد ده يعدي مابيتكتبش');
+select t.ok((select bool_or(body::text like '%back_out_by%') from net.sent where body::text like '%confirm_ask%'), 'والميعاد ده واصل لكود الرسايل');
 select t.login(:'karim');
 select t.eq((select count(*)::int from my_confirmations() where visit_id = :'a' and confirmed_at is null), 1, 'والسؤال ظاهر في التطبيق');
 select t.login(:'mona');
