@@ -1,12 +1,14 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/LangLink";
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import Icon, { type IconName } from "@/components/admin/icons";
 import SearchBox from "@/components/admin/SearchBox";
 import { QueueProvider, useQueue } from "@/components/admin/QueueContext";
+import { useT } from "@/components/I18n";
+import LangSwitch from "@/components/LangSwitch";
 
 type NavLink = { href: string; label: string; icon: IconName };
 const GROUPS: { title?: string; links: NavLink[] }[] = [
@@ -52,12 +54,13 @@ export default function AdminShell(props: { name: string; role: string; isOwner?
 }
 
 function Shell({ name, role, isOwner = false, children }: { name: string; role: string; isOwner?: boolean; children: React.ReactNode }) {
+  const { t: say, all } = useT();
   const path = usePathname();
   const router = useRouter();
   const { queue } = useQueue();
   const [more, setMore] = useState(false);
   const [search, setSearch] = useState(false);
-  const groups = isOwner ? [...GROUPS, OWNER_GROUP] : GROUPS;
+  const groups = all(isOwner ? [...GROUPS, OWNER_GROUP] : GROUPS);
   const active = (href: string) => (href === "/admin" ? path === "/admin" : path.startsWith(href));
   const current = groups.flatMap((g) => g.links).find((l) => active(l.href));
 
@@ -100,32 +103,33 @@ function Shell({ name, role, isOwner = false, children }: { name: string; role: 
   ));
   const user = (
     <div className="a-user">
-      <div><b>{name}</b><span>{isOwner ? "المدير" : role === "admin" ? "إدارة" : "عمليات"}</span></div>
-      <button className="a-icon-btn" onClick={logout} aria-label="خروج" title="خروج"><Icon name="logout" /></button>
+      <div><b>{name}</b><span>{isOwner ? say("المدير") : role === "admin" ? say("إدارة") : say("عمليات")}</span></div>
+      <LangSwitch className="lang-switch on-dark" />
+      <button className="a-icon-btn" onClick={logout} aria-label={say("خروج")} title={say("خروج")}><Icon name="logout" /></button>
     </div>
   );
 
   return (
     <div className="a-shell">
       <aside className="a-side">
-        <Link href="/admin" className="a-brand"><img src="/logo-mark.svg" alt="" /><b>قريب</b><span>الإدارة</span></Link>
-        <button className="a-side-search" onClick={() => setSearch(true)}><Icon name="search" size={16} /><span>دوّر على طلب أو عميل</span><kbd>Ctrl K</kbd></button>
-        <nav className="a-nav" aria-label="القايمة">{nav}</nav>
+        <Link href="/admin" className="a-brand"><img src="/logo-mark.svg" alt="" /><b>{say("{brand}")}</b><span>{say("الإدارة")}</span></Link>
+        <button className="a-side-search" onClick={() => setSearch(true)}><Icon name="search" size={16} /><span>{say("دوّر على طلب أو عميل")}</span><kbd>Ctrl K</kbd></button>
+        <nav className="a-nav" aria-label={say("القايمة")}>{nav}</nav>
         {user}
       </aside>
       <header className="a-top">
-        <img src="/logo-mark.svg" alt="" /><b>{current?.label || "الإدارة"}</b>
-        <button className="a-icon-btn" onClick={() => setSearch(true)} aria-label="بحث"><Icon name="search" size={20} /></button>
+        <img src="/logo-mark.svg" alt="" /><b>{current?.label || say("الإدارة")}</b>
+        <button className="a-icon-btn" onClick={() => setSearch(true)} aria-label={say("بحث")}><Icon name="search" size={20} /></button>
       </header>
       <main className="a-main">{children}</main>
-      <nav className="a-tabs" aria-label="القايمة السريعة">
-        {TABS.map((l) => (
+      <nav className="a-tabs" aria-label={say("القايمة السريعة")}>
+        {all(TABS).map((l) => (
           <Link key={l.href} href={l.href} className={active(l.href) && !more ? "active" : ""}>
             <span className="a-tab-ic"><Icon name={l.icon} size={21} />{badge[l.href] > 0 && <b className="a-badge">{badge[l.href]}</b>}</span>{l.label}
           </Link>
         ))}
         <button className={more || (current && !TABS.some((t) => active(t.href))) ? "active" : ""} aria-expanded={more} onClick={() => setMore(!more)}>
-          <span className="a-tab-ic"><Icon name={more ? "close" : "more"} size={21} />{docs + hiring > 0 && !more && <b className="a-badge">{docs + hiring}</b>}</span>المزيد
+          <span className="a-tab-ic"><Icon name={more ? "close" : "more"} size={21} />{docs + hiring > 0 && !more && <b className="a-badge">{docs + hiring}</b>}</span>{say("المزيد")}
         </button>
       </nav>
       {more && <div className="a-more" onClick={() => setMore(false)}><div onClick={(e) => e.stopPropagation()}>{nav}{user}</div></div>}

@@ -4,6 +4,8 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { dateTime } from "@/lib/format";
+import { useT } from "@/components/I18n";
+import { tr } from "@/lib/i18n";
 
 type Entry = { id: number; at: string; actor_id: string | null; actor_name: string | null; kind: "view" | "action" | "login"; action: string; target: string | null; details: Record<string, unknown> | null };
 type Diff = Record<string, { from: unknown; to: unknown }>;
@@ -13,62 +15,64 @@ const PAGES: Record<string, string> = {
   "/admin/nurses": "الممرضين", "/admin/partners": "الشركاء والعمولات", "/admin/finance": "المالية", "/admin/pricing": "الأسعار والخدمات",
   "/admin/promos": "أكواد الخصم", "/admin/team": "فريق الإدارة", "/admin/activity": "سجل النشاط",
   "/admin/customers": "العملاء", "/admin/reports": "التقارير", "/admin/roster": "الروستر", "/admin/hiring": "التوظيف", "/admin/reviews": "التقييمات",
+  "/admin/marketing": "التسويق", "/admin/supplies": "المستلزمات", "/admin/team-care": "متابعة الفريق",
 };
 const STATUS: Record<string, string> = { new: "جديد", offered: "اتبعت لممرض", nurse_accepted: "الممرض وافق", confirmed: "اتأكد", in_progress: "شغال", completed: "خلص", cancelled: "اتلغى",
   sent: "اتبعت", accepted: "قال متاح", declined: "اعتذر", expired: "انتهى", withdrawn: "اتسحب", approved: "اتقبل", onboarding: "لسه ماتفعلش", rejected: "اترفض", pending: "بيتراجع", paid: "اتقبض", open: "مفتوح", closed: "اتقفل" };
 const DELETED: Record<string, string> = { requests: "طلب", offers: "عرض لممرض", visits: "زيارة", payments: "دفعة", invoices: "فاتورة", payouts: "مستحقات ممرض", complaints: "شكوى",
   customers: "ملف عميل", patients: "ملف مريض", shift_claims: "طلب ممرض ياخد زيارة", services: "خدمة", price_rules: "قاعدة سعر", promo_codes: "كود خصم", partners: "شريك", availability: "إتاحة ممرض", nurses: "ممرض" };
-const st = (v: unknown) => STATUS[String(v)] || String(v);
+const st = (v: unknown) => tr(STATUS[String(v)] || String(v));
 
 /** Turns a raw database change into one plain sentence */
 function describe(e: Entry): string {
-  if (e.kind === "view") return `فتح صفحة ${PAGES[e.action] || e.action}`;
-  if (e.kind === "login") return "دخل على لوحة الإدارة";
+  if (e.kind === "view") return tr("فتح صفحة {x}", { x: tr(PAGES[e.action] || e.action) });
+  if (e.kind === "login") return tr("دخل على لوحة الإدارة");
   const d = (e.details || {}) as Diff & Record<string, unknown>;
   const ch = (k: string) => (d[k] && typeof d[k] === "object" && "to" in (d[k] as object) ? (d[k] as { to: unknown }).to : undefined);
   const [table, op] = e.action.split(".");
-  if (op === "delete") return `مسح ${DELETED[table] || table}${table === "requests" && d.code ? ` #${d.code}` : d.full_name ? ` ${d.full_name}` : ""} نهائي`;
+  if (op === "delete") return tr("مسح {x}{x2} نهائي", { x: tr(DELETED[table] || table), x2: table === "requests" && d.code ? ` #${d.code}` : d.full_name ? ` ${d.full_name}` : "" });
   switch (table) {
-    case "team": return { add: `ضاف ${d.full_name} للإدارة`, reset_password: `عمل باسورد جديد لـ ${d.full_name}`, disable: `وقّف حساب ${d.full_name}`, enable: `رجّع حساب ${d.full_name}` }[op] || e.action;
+    case "team": return { add: tr("ضاف {full_name} للإدارة", { full_name: d.full_name }), reset_password: tr("عمل باسورد جديد لـ {full_name}", { full_name: d.full_name }), disable: tr("وقّف حساب {full_name}", { full_name: d.full_name }), enable: tr("رجّع حساب {full_name}", { full_name: d.full_name }) }[op] || e.action;
     case "offers":
-      if (op === "insert") return "بعت طلب لممرض";
-      if (ch("status") === "confirmed") return "أكّد على الممرض يتحرك";
-      if (ch("status") === "accepted" || ch("status") === "declined") return `سجّل رد ممرض بالتليفون: ${st(ch("status"))}`;
-      return ch("status") === undefined ? "عدّل عرض لممرض" : `غيّر حالة عرض لممرض: ${st(ch("status"))}`;
+      if (op === "insert") return tr("بعت طلب لممرض");
+      if (ch("status") === "confirmed") return tr("أكّد على ممرض يتحرك");
+      if (ch("status") === "accepted" || ch("status") === "declined") return tr("سجّل رد ممرض بالتليفون: {x}", { x: st(ch("status")) });
+      return ch("status") === undefined ? tr("عدّل عرض لممرض") : tr("غيّر حالة عرض لممرض: {x}", { x: st(ch("status")) });
     case "requests":
-      if (op === "insert") return `عمل طلب جديد${d.code ? ` #${d.code}` : ""}`;
-      if (ch("status") === "cancelled") return "لغى طلب";
-      if (ch("discount_amount") !== undefined) return `عمل خصم ${ch("discount_amount")} ج على طلب`;
-      if (ch("admin_note") !== undefined) return "كتب ملاحظة على طلب";
-      if (ch("status") !== undefined) return `غيّر حالة طلب لـ ${st(ch("status"))}`;
-      return "عدّل طلب";
-    case "visits": return op === "insert" ? "اتعملت زيارة بعد التأكيد" : ch("status") ? `غيّر حالة زيارة لـ ${st(ch("status"))}` : "عدّل زيارة";
+      if (op === "insert") return tr("عمل طلب جديد{x}", { x: d.code ? ` #${d.code}` : "" });
+      if (ch("status") === "cancelled") return tr("لغى طلب");
+      if (ch("discount_amount") !== undefined) return tr("عمل خصم {x} ج على طلب", { x: ch("discount_amount") });
+      if (ch("admin_note") !== undefined) return tr("كتب ملاحظة على طلب");
+      if (ch("status") !== undefined) return tr("غيّر حالة طلب لـ {x}", { x: st(ch("status")) });
+      return tr("عدّل طلب");
+    case "visits": return op === "insert" ? tr("اتعملت زيارة بعد التأكيد") : ch("status") ? tr("غيّر حالة زيارة لـ {x}", { x: st(ch("status")) }) : tr("عدّل زيارة");
     case "nurses":
-      if (op === "insert") return `ضاف ممرض: ${d.full_name ?? ""}`;
-      if (ch("docs_status") !== undefined) return `راجع ورق ممرض: ${st(ch("docs_status"))}`;
-      if (ch("status") !== undefined) return `غيّر حالة ممرض لـ ${st(ch("status"))}`;
-      if (ch("zone_ids") !== undefined) return "غيّر مناطق ممرض";
-      return "عدّل بيانات ممرض";
-    case "price_rules": return op === "insert" ? `غيّر سعر خدمة لـ ${d.base_price} ج` : "عدّل قاعدة سعر";
-    case "services": return ch("active") !== undefined ? (ch("active") ? "أظهر خدمة للعملاء" : "خبّى خدمة من الحجز") : "عدّل خدمة";
-    case "settings": return `غيّر إعداد ${e.target}: ${JSON.stringify(ch("value") ?? d.value ?? "")}`;
-    case "promo_codes": return op === "insert" ? `عمل كود خصم ${d.code ?? ""}` : "عدّل كود خصم";
-    case "partners": return op === "insert" ? `ضاف شريك ${d.name ?? ""}` : "عدّل بيانات شريك";
-    case "partner_settlements": return "سجّل تسوية عمولة شريك";
-    case "payouts": return ch("status") === "paid" ? "سجّل إن ممرض قبض" : op === "insert" ? "اتحسبت مستحقات ممرض" : "عدّل مستحقات";
-    case "invoices": return ch("paid_amount") !== undefined ? `سجّل دفع ${ch("paid_amount")} ج` : "عدّل فاتورة";
-    case "payments": return `سجّل دفعة ${d.amount ?? ""} ج`;
-    case "complaints": return ch("status") === "closed" ? "قفل شكوى" : "عدّل شكوى";
-    case "customers": return op === "insert" ? `سجّل عميل جديد ${d.full_name ?? ""}` : "عدّل بيانات عميل";
-    case "patients": return op === "insert" ? `سجّل مريض ${d.full_name ?? ""}` : "عدّل بيانات مريض";
-    case "orientation_sessions": return op === "insert" ? "فتح ميعاد أورينتيشن" : ch("cancelled_at") ? "لغى ميعاد أورينتيشن" : "عدّل ميعاد أورينتيشن";
-    case "availability": return "عدّل إتاحة ممرض";
-    case "profiles": return "عدّل حساب";
+      if (op === "insert") return tr("ضاف ممرض: {x}", { x: d.full_name ?? "" });
+      if (ch("docs_status") !== undefined) return tr("راجع ورق ممرض: {x}", { x: st(ch("docs_status")) });
+      if (ch("status") !== undefined) return tr("غيّر حالة ممرض لـ {x}", { x: st(ch("status")) });
+      if (ch("zone_ids") !== undefined) return tr("غيّر مناطق ممرض");
+      return tr("عدّل بيانات ممرض");
+    case "price_rules": return op === "insert" ? tr("غيّر سعر خدمة لـ {base_price} ج", { base_price: d.base_price }) : tr("عدّل قاعدة سعر");
+    case "services": return ch("active") !== undefined ? (ch("active") ? tr("أظهر خدمة للعملاء") : tr("خبّى خدمة من الحجز")) : tr("عدّل خدمة");
+    case "settings": return tr("غيّر إعداد {target}: {x}", { target: e.target, x: JSON.stringify(ch("value") ?? d.value ?? "") });
+    case "promo_codes": return op === "insert" ? tr("عمل كود خصم {x}", { x: d.code ?? "" }) : tr("عدّل كود خصم");
+    case "partners": return op === "insert" ? tr("ضاف شريك {x}", { x: d.name ?? "" }) : tr("عدّل بيانات شريك");
+    case "partner_settlements": return tr("سجّل تسوية عمولة شريك");
+    case "payouts": return ch("status") === "paid" ? tr("سجّل إن ممرض قبض") : op === "insert" ? tr("اتحسبت مستحقات ممرض") : tr("عدّل مستحقات");
+    case "invoices": return ch("paid_amount") !== undefined ? tr("سجّل دفع {x} ج", { x: ch("paid_amount") }) : tr("عدّل فاتورة");
+    case "payments": return tr("سجّل دفعة {x} ج", { x: d.amount ?? "" });
+    case "complaints": return ch("status") === "closed" ? tr("قفل شكوى") : tr("عدّل شكوى");
+    case "customers": return op === "insert" ? tr("سجّل عميل جديد {x}", { x: d.full_name ?? "" }) : tr("عدّل بيانات عميل");
+    case "patients": return op === "insert" ? tr("سجّل مريض {x}", { x: d.full_name ?? "" }) : tr("عدّل بيانات مريض");
+    case "orientation_sessions": return op === "insert" ? tr("فتح ميعاد أورينتيشن") : ch("cancelled_at") ? tr("لغى ميعاد أورينتيشن") : tr("عدّل ميعاد أورينتيشن");
+    case "availability": return tr("عدّل إتاحة ممرض");
+    case "profiles": return tr("عدّل حساب");
     default: return e.action;
   }
 }
 
 export default function ActivityLog() {
+  const { t } = useT();
   const supabase = supabaseBrowser();
   const params = useSearchParams();
   const [rows, setRows] = useState<Entry[]>([]);
@@ -97,29 +101,29 @@ export default function ActivityLog() {
   return (
     <>
       <div className="page-head">
-        <div><h1>سجل النشاط</h1><div className="muted small">كل صفحة اتفتحت وكل تغيير اتعمل في لوحة الإدارة، مين عمله وإمتى. بيظهر ليك انت بس.</div></div>
-        <button className="btn" onClick={load}>تحديث</button>
+        <div><h1>{t("سجل النشاط")}</h1><div className="muted small">{t("كل صفحة اتفتحت وكل تغيير اتعمل في لوحة الإدارة، مين عمله وإمتى. بيظهر ليك انت بس.")}</div></div>
+        <button className="btn" onClick={load}>{t("تحديث")}</button>
       </div>
       <div className="card card-pad row" style={{ marginBottom: 12, alignItems: "flex-end" }}>
-        <div className="field" style={{ minWidth: 180 }}><label>الشخص</label>
+        <div className="field" style={{ minWidth: 180 }}><label>{t("الشخص")}</label>
           <select className="select" value={who} onChange={(e) => setWho(e.target.value)}>
-            <option value="">الكل</option>
+            <option value="">{t("الكل")}</option>
             {people.map(([id, n]) => <option key={id} value={id}>{n}</option>)}
-            {who && !people.some(([id]) => id === who) && <option value={who}>المختار</option>}
+            {who && !people.some(([id]) => id === who) && <option value={who}>{t("المختار")}</option>}
           </select></div>
-        <div className="field"><label>النوع</label>
+        <div className="field"><label>{t("النوع##type")}</label>
           <div className="row">
-            {([["", "الكل"], ["action", "تغييرات"], ["view", "صفحات"], ["login", "دخول"]] as const).map(([k, l]) => (
+            {([["", t("الكل")], ["action", t("تغييرات")], ["view", t("صفحات")], ["login", t("دخول")]] as const).map(([k, l]) => (
               <button key={k} className={"btn btn-sm" + (kind === k ? " btn-primary" : "")} onClick={() => setKind(k)}>{l}</button>
             ))}
           </div></div>
-        <div className="field"><label>اليوم</label><input className="input" type="date" value={day} onChange={(e) => setDay(e.target.value)} /></div>
+        <div className="field"><label>{t("اليوم")}</label><input className="input" type="date" value={day} onChange={(e) => setDay(e.target.value)} /></div>
       </div>
       <div className="card" style={{ overflowX: "auto" }}>
         <table className="table">
-          <thead><tr><th>الوقت</th><th>مين</th><th>عمل إيه</th><th></th></tr></thead>
+          <thead><tr><th>{t("الوقت")}</th><th>{t("مين")}</th><th>{t("عمل إيه")}</th><th></th></tr></thead>
           <tbody>
-            {rows.length === 0 && <tr><td colSpan={4} className="empty">لسه مفيش نشاط متسجل</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={4} className="empty">{t("لسه مفيش نشاط متسجل")}</td></tr>}
             {rows.map((r) => (
               <Fragment key={r.id}>
                 <tr>
@@ -127,11 +131,11 @@ export default function ActivityLog() {
                   <td><b>{r.actor_name || "—"}</b></td>
                   <td>
                     <span className={"chip " + (r.kind === "action" ? "chip-brand" : r.kind === "login" ? "chip-success" : "")} style={{ marginInlineEnd: 6 }}>
-                      {r.kind === "action" ? "تغيير" : r.kind === "login" ? "دخول" : "صفحة"}
+                      {r.kind === "action" ? t("تغيير") : r.kind === "login" ? t("دخول") : t("صفحة")}
                     </span>
                     {describe(r)}
                   </td>
-                  <td>{r.kind === "action" && r.details && <button className="btn btn-sm btn-ghost" onClick={() => setOpen(open === r.id ? null : r.id)}>{open === r.id ? "إخفاء" : "التفاصيل"}</button>}</td>
+                  <td>{r.kind === "action" && r.details && <button className="btn btn-sm btn-ghost" onClick={() => setOpen(open === r.id ? null : r.id)}>{open === r.id ? t("إخفاء") : t("التفاصيل")}</button>}</td>
                 </tr>
                 {open === r.id && (
                   <tr><td colSpan={4}><pre className="ltr small" style={{ whiteSpace: "pre-wrap", margin: 0, background: "var(--surface)", padding: 10, borderRadius: 8 }}>{JSON.stringify(r.details, null, 2)}</pre></td></tr>
@@ -141,7 +145,7 @@ export default function ActivityLog() {
           </tbody>
         </table>
       </div>
-      {rows.length >= limit && <button className="btn" style={{ marginTop: 10 }} onClick={() => setLimit(limit + 200)}>اعرض أقدم</button>}
+      {rows.length >= limit && <button className="btn" style={{ marginTop: 10 }} onClick={() => setLimit(limit + 200)}>{t("اعرض أقدم")}</button>}
     </>
   );
 }

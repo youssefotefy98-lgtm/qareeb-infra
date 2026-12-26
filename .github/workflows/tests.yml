@@ -4,7 +4,7 @@ name: Tests
 on:
   push:
     branches: [main]
-    paths: ["supabase/**", "tests/**", ".github/workflows/tests.yml"]
+    paths: ["supabase/**", "tests/**", "app/**", ".github/workflows/tests.yml"]
   pull_request:
   workflow_dispatch:
 
@@ -39,3 +39,6 @@ jobs:
         run: npx -y node@22 --experimental-strip-types --no-warnings tests/web/vitals.test.mjs
       - name: Impossible numbers
         run: npx -y node@22 --experimental-strip-types --no-warnings tests/web/numbers.test.mjs
+      - name: Every Arabic text has its English
+        working-directory: app
+        run: npm ci --ignore-scripts --no-audit --no-fund && node scripts/check-english.cjs

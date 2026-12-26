@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { sendOrigin } from "@/lib/origin";
+import { useT } from "@/components/I18n";
 
 type Msg = { from: "bot" | "me"; text: string };
 
@@ -15,6 +16,7 @@ function sessionId() {
 
 /** Floating "book by chat" window: the same bot that will answer on WhatsApp */
 export default function ChatWidget({ startOpen = false, mode = "booking" }: { startOpen?: boolean; mode?: "booking" | "hiring" }) {
+  const { t: say } = useT();
   const [open, setOpen] = useState(startOpen);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [options, setOptions] = useState<string[]>([]);
@@ -35,7 +37,7 @@ export default function ChatWidget({ startOpen = false, mode = "booking" }: { st
       const booked = mode === "booking" && (j.messages || []).join(" ").match(/\/t\/([0-9a-f-]{36})/);
       if (booked) sendOrigin(booked[1]);   // written once, and only on a request made just now
     } catch {
-      setMsgs((m) => [...m, { from: "bot", text: "النت فصل. جرّب تاني." }]);
+      setMsgs((m) => [...m, { from: "bot", text: say("النت فصل. جرّب تاني.") }]);
     }
     setBusy(false);
   }
@@ -58,31 +60,31 @@ export default function ChatWidget({ startOpen = false, mode = "booking" }: { st
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth" }); }, [msgs, options]);
 
-  const linkify = (t: string) => t.split(/(https?:\/\/\S+)/g).map((p, i) => (/^https?:\/\//.test(p) ? <a key={i} href={p} target="_blank" rel="noreferrer">{p.includes("/t/") ? "لينك متابعة طلبك" : p.includes("/join/") ? "لينك تقديمك" : p.endsWith("/join") ? "صفحة التقديم" : p}</a> : p));
+  const linkify = (t: string) => t.split(/(https?:\/\/\S+)/g).map((p, i) => (/^https?:\/\//.test(p) ? <a key={i} href={p} target="_blank" rel="noreferrer">{p.includes("/t/") ? say("لينك متابعة طلبك") : p.includes("/join/") ? say("لينك تقديمك") : p.endsWith("/join") ? say("صفحة التقديم") : p}</a> : p));
 
   return (
     <>
-      {!open && <button className="chat-fab" onClick={() => setOpen(true)} aria-label={mode === "hiring" ? "اسأل عن الشغل" : "احجز بالشات"}>💬 {mode === "hiring" ? "اسأل عن الشغل" : "احجز بالشات"}</button>}
+      {!open && <button className="chat-fab" onClick={() => setOpen(true)} aria-label={mode === "hiring" ? say("اسأل عن الشغل") : say("احجز بالشات")}>💬 {mode === "hiring" ? say("اسأل عن الشغل") : say("احجز بالشات")}</button>}
       {open && (
-        <div className="chat-box" role="dialog" aria-label={mode === "hiring" ? "أسئلة الشغل" : "حجز بالشات"}>
+        <div className="chat-box" role="dialog" aria-label={mode === "hiring" ? say("أسئلة الشغل") : say("حجز بالشات")}>
           <div className="chat-head">
-            <div className="row" style={{ gap: 8 }}><img src="/logo-mark.svg" alt="" width={28} height={28} style={{ background: "#fff", borderRadius: 8, padding: 2 }} /><div><b>قريب</b><div className="small" style={{ opacity: .85 }}>مساعد آلي بيرد في ثواني</div></div></div>
+            <div className="row" style={{ gap: 8 }}><img src="/logo-mark.svg" alt="" width={28} height={28} style={{ background: "#fff", borderRadius: 8, padding: 2 }} /><div><b>{say("{brand}")}</b><div className="small" style={{ opacity: .85 }}>{say("مساعد آلي بيرد في ثواني")}</div></div></div>
             <div className="row" style={{ gap: 4 }}>
-              <button className="chat-x" onClick={() => send("ابدأ من الأول")} title="ابدأ من الأول">↺</button>
-              <button className="chat-x" onClick={() => setOpen(false)} aria-label="إغلاق">✕</button>
+              <button className="chat-x" onClick={() => send("ابدأ من الأول")} title={say("ابدأ من الأول")}>↺</button>
+              <button className="chat-x" onClick={() => setOpen(false)} aria-label={say("إغلاق")}>✕</button>
             </div>
           </div>
           <div className="chat-body">
             {msgs.map((m, i) => <div key={i} className={"chat-msg " + m.from}>{linkify(m.text)}</div>)}
-            {busy && <div className="chat-msg bot typing">بيكتب…</div>}
+            {busy && <div className="chat-msg bot typing">{say("بيكتب…")}</div>}
             {options.length > 0 && !busy && (
               <div className="chat-opts">{options.map((o) => <button key={o} onClick={() => send(o)}>{o}</button>)}</div>
             )}
             <div ref={end} />
           </div>
           <form className="chat-input" onSubmit={(e) => { e.preventDefault(); if (text.trim() && !busy) send(text.trim()); }}>
-            <input value={text} onChange={(e) => setText(e.target.value)} placeholder="اكتب هنا…" disabled={busy} />
-            <button className="btn btn-primary btn-sm" disabled={busy || !text.trim()}>ابعت</button>
+            <input value={text} onChange={(e) => setText(e.target.value)} placeholder={say("اكتب هنا…")} disabled={busy} />
+            <button className="btn btn-primary btn-sm" disabled={busy || !text.trim()}>{say("ابعت")}</button>
           </form>
         </div>
       )}

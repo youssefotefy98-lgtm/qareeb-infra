@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { dateTime, errorText, money } from "@/lib/format";
+import { useT } from "@/components/I18n";
 
 type Summary = {
   partner_id: string; name: string; kind: "pharmacy" | "clinic"; code: string; commission_rate: number; active: boolean;
@@ -16,6 +17,7 @@ const KIND = { pharmacy: "صيدلية", clinic: "عيادة" };
 const METHOD: Record<string, string> = { cash: "كاش", instapay: "إنستاباي", transfer: "تحويل بنكي" };
 
 export default function PartnersBoard() {
+  const { t, all } = useT();
   const supabase = supabaseBrowser();
   const [rows, setRows] = useState<Summary[]>([]);
   const [history, setHistory] = useState<Settlement[]>([]);
@@ -57,18 +59,18 @@ export default function PartnersBoard() {
       });
       if (!r.error) { setShowAdd(false); setForm({ kind: "pharmacy", name: "", code: "", phone: "", zoneId: "", rate: "5" }); }
       return r;
-    }, "اتضاف الشريك.");
+    }, t("اتضاف الشريك."));
   };
 
   const saveRate = (id: string, pct: string) =>
-    act(() => supabase.from("partners").update({ commission_rate: Number(pct) / 100 }).eq("id", id), "اتعدلت النسبة. الطلبات الجديدة بس هتتحسب بيها.");
+    act(() => supabase.from("partners").update({ commission_rate: Number(pct) / 100 }).eq("id", id), t("اتعدلت النسبة. الطلبات الجديدة بس هتتحسب بيها."));
 
   const toggle = (r: Summary) =>
-    act(() => supabase.from("partners").update({ active: !r.active }).eq("id", r.partner_id), r.active ? "الشريك اتوقف." : "الشريك اتفعّل.");
+    act(() => supabase.from("partners").update({ active: !r.active }).eq("id", r.partner_id), r.active ? t("الشريك اتوقف.") : t("الشريك اتفعّل."));
 
   const settle = (r: Summary, method: string) => {
-    if (!confirm(`هتحاسب ${r.name} على ${money(r.owed)} (${r.owed_requests} طلب) ${METHOD[method]}. تمام؟`)) return;
-    act(() => supabase.rpc("settle_partner", { p_partner: r.partner_id, p_method: method }), `اتسجل إن ${r.name} اتحاسب.`);
+    if (!confirm(t("هتحاسب {name} على {owed} ({owed_requests} طلب) {x}. تمام؟", { name: r.name, owed: money(r.owed), owed_requests: r.owed_requests, x: all(METHOD)[method] }))) return;
+    act(() => supabase.rpc("settle_partner", { p_partner: r.partner_id, p_method: method }), t("اتسجل إن {name} اتحاسب.", { name: r.name }));
   };
 
   const totalOwed = rows.reduce((a, r) => a + Number(r.owed), 0);
@@ -78,46 +80,46 @@ export default function PartnersBoard() {
     <>
       <div className="page-head">
         <div>
-          <h1>الشركاء والعمولات</h1>
-          <div className="muted small">العمولة بتتحسب من سعر الطلب بعد الخصم، وبتتخصم من نصيب قريب. بتبقى مستحقة لما الزيارة تخلص.</div>
+          <h1>{t("الشركاء والعمولات")}</h1>
+          <div className="muted small">{t("العمولة بتتحسب من سعر الطلب بعد الخصم، وبتتخصم من نصيب {brand}. بتبقى مستحقة لما الزيارة تخلص.")}</div>
         </div>
-        <button className="btn btn-primary" onClick={() => setShowAdd((v) => !v)}>+ شريك جديد</button>
+        <button className="btn btn-primary" onClick={() => setShowAdd((v) => !v)}>{t("+ شريك جديد")}</button>
       </div>
       {msg && <div className={"alert alert-" + msg.kind} style={{ marginBottom: 12 }}>{msg.text}</div>}
 
       <div className="grid-3" style={{ marginBottom: 16 }}>
-        <div className="card stat"><span className="muted small">مستحق للشركاء دلوقتي</span><b>{money(totalOwed)}</b></div>
-        <div className="card stat"><span className="muted small">عمولات الشهر ده</span><b>{money(totalMonth)}</b></div>
-        <div className="card stat"><span className="muted small">شركاء شغالين</span><b>{rows.filter((r) => r.active).length}</b></div>
+        <div className="card stat"><span className="muted small">{t("مستحق للشركاء دلوقتي")}</span><b>{money(totalOwed)}</b></div>
+        <div className="card stat"><span className="muted small">{t("عمولات الشهر ده")}</span><b>{money(totalMonth)}</b></div>
+        <div className="card stat"><span className="muted small">{t("شركاء شغالين")}</span><b>{rows.filter((r) => r.active).length}</b></div>
       </div>
 
       {showAdd && (
         <form className="card card-pad stack" style={{ marginBottom: 16 }} onSubmit={addPartner}>
-          <h2>شريك جديد</h2>
+          <h2>{t("شريك جديد")}</h2>
           <div className="grid-3">
-            <div className="field"><label>النوع</label>
+            <div className="field"><label>{t("النوع##type")}</label>
               <select className="select" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}>
-                <option value="pharmacy">صيدلية</option><option value="clinic">عيادة</option>
+                <option value="pharmacy">{t("صيدلية")}</option><option value="clinic">{t("عيادة")}</option>
               </select></div>
-            <div className="field"><label>الاسم</label>
+            <div className="field"><label>{t("الاسم")}</label>
               <input className="input" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
-            <div className="field"><label>الكود (للعميل)</label>
-              <input className="input ltr" style={{ display: "block" }} required pattern="[A-Za-z0-9]{3,12}" title="حروف إنجليزي وأرقام، من 3 لـ 12"
+            <div className="field"><label>{t("الكود (للعميل)")}</label>
+              <input className="input ltr" style={{ display: "block" }} required pattern="[A-Za-z0-9]{3,12}" title={t("حروف إنجليزي وأرقام، من 3 لـ 12")}
                 value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} placeholder="NOOR12" /></div>
           </div>
           <div className="grid-3">
-            <div className="field"><label>الموبايل</label>
+            <div className="field"><label>{t("الموبايل")}</label>
               <input className="input" inputMode="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
-            <div className="field"><label>المنطقة</label>
+            <div className="field"><label>{t("المنطقة")}</label>
               <select className="select" value={form.zoneId} onChange={(e) => setForm({ ...form, zoneId: e.target.value })}>
-                <option value="">—</option>{zones.map((z) => <option key={z.id} value={z.id}>{z.name_ar}</option>)}
+                <option value="">—</option>{zones.map((z) => <option key={z.id} value={z.id}>{t(z.name_ar)}</option>)}
               </select></div>
-            <div className="field"><label>العمولة %</label>
+            <div className="field"><label>{t("العمولة %")}</label>
               <input className="input" type="number" min={0} max={15} step={0.5} required value={form.rate} onChange={(e) => setForm({ ...form, rate: e.target.value })} /></div>
           </div>
           <div className="row" style={{ justifyContent: "flex-end" }}>
-            <button type="button" className="btn" onClick={() => setShowAdd(false)}>إلغاء</button>
-            <button className="btn btn-primary" disabled={busy}>إضافة</button>
+            <button type="button" className="btn" onClick={() => setShowAdd(false)}>{t("إلغاء")}</button>
+            <button className="btn btn-primary" disabled={busy}>{t("إضافة")}</button>
           </div>
         </form>
       )}
@@ -125,10 +127,10 @@ export default function PartnersBoard() {
       <div className="card" style={{ overflowX: "auto", marginBottom: 16 }}>
         <table className="table">
           <thead>
-            <tr><th>الشريك</th><th>الكود</th><th>العمولة</th><th>الطلبات</th><th>الشهر ده</th><th>اتدفع</th><th>مستحق</th><th></th></tr>
+            <tr><th>{t("الشريك")}</th><th>{t("الكود")}</th><th>{t("العمولة")}</th><th>{t("الطلبات")}</th><th>{t("الشهر ده")}</th><th>{t("اتدفع")}</th><th>{t("مستحق")}</th><th></th></tr>
           </thead>
           <tbody>
-            {rows.length === 0 && <tr><td colSpan={8} className="empty">لسه مفيش شركاء</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={8} className="empty">{t("لسه مفيش شركاء")}</td></tr>}
             {rows.map((r) => (
               <PartnerRow key={r.partner_id} r={r} busy={busy} onRate={saveRate} onToggle={toggle} onSettle={settle} />
             ))}
@@ -137,13 +139,13 @@ export default function PartnersBoard() {
       </div>
 
       <div className="card card-pad">
-        <h2 style={{ marginBottom: 10 }}>آخر المحاسبات</h2>
-        {history.length === 0 ? <div className="muted">لسه مفيش محاسبات</div> : (
+        <h2 style={{ marginBottom: 10 }}>{t("آخر المحاسبات")}</h2>
+        {history.length === 0 ? <div className="muted">{t("لسه مفيش محاسبات")}</div> : (
           <table className="table">
-            <thead><tr><th>الشريك</th><th>المبلغ</th><th>عدد الطلبات</th><th>الطريقة</th><th>التاريخ</th></tr></thead>
+            <thead><tr><th>{t("الشريك")}</th><th>{t("المبلغ")}</th><th>{t("عدد الطلبات")}</th><th>{t("الطريقة")}</th><th>{t("التاريخ")}</th></tr></thead>
             <tbody>
               {history.map((h) => (
-                <tr key={h.id}><td>{h.partners?.name}</td><td>{money(h.amount)}</td><td>{h.items}</td><td>{METHOD[h.method || ""] || h.method || "—"}</td><td>{dateTime(h.paid_at)}</td></tr>
+                <tr key={h.id}><td>{h.partners?.name}</td><td>{money(h.amount)}</td><td>{h.items}</td><td>{all(METHOD)[h.method || ""] || h.method || "—"}</td><td>{dateTime(h.paid_at)}</td></tr>
               ))}
             </tbody>
           </table>
@@ -157,35 +159,36 @@ function PartnerRow({ r, busy, onRate, onToggle, onSettle }: {
   r: Summary; busy: boolean;
   onRate: (id: string, pct: string) => void; onToggle: (r: Summary) => void; onSettle: (r: Summary, method: string) => void;
 }) {
+  const { t, all } = useT();
   const [rate, setRate] = useState(String(Math.round(Number(r.commission_rate) * 1000) / 10));
   const [method, setMethod] = useState("instapay");
   const changed = Number(rate) !== Math.round(Number(r.commission_rate) * 1000) / 10;
   return (
     <tr style={{ opacity: r.active ? 1 : 0.55 }}>
-      <td><b>{r.name}</b><div className="small muted">{KIND[r.kind]}{!r.active && " · موقوف"}</div></td>
+      <td><b>{r.name}</b><div className="small muted">{all(KIND)[r.kind]}{!r.active && t(" · موقوف")}</div></td>
       <td><span className="ltr">{r.code}</span></td>
       <td>
         <div className="row" style={{ flexWrap: "nowrap" }}>
           <input className="input" style={{ width: 70, minHeight: 34 }} type="number" min={0} max={15} step={0.5} value={rate} onChange={(e) => setRate(e.target.value)} />
           <span>%</span>
-          {changed && <button className="btn btn-sm" disabled={busy} onClick={() => onRate(r.partner_id, rate)}>حفظ</button>}
+          {changed && <button className="btn btn-sm" disabled={busy} onClick={() => onRate(r.partner_id, rate)}>{t("حفظ")}</button>}
         </div>
       </td>
-      <td>{r.completed_requests} / {r.total_requests}<div className="small muted">خلصت / الكل</div></td>
+      <td>{r.completed_requests} / {r.total_requests}<div className="small muted">{t("خلصت / الكل")}</div></td>
       <td>{money(r.this_month)}</td>
-      <td>{money(r.paid)}<div className="small muted">{r.last_paid_at ? "آخر مرة " + dateTime(r.last_paid_at) : ""}</div></td>
-      <td><b>{money(r.owed)}</b><div className="small muted">{r.owed_requests} طلب</div></td>
+      <td>{money(r.paid)}<div className="small muted">{r.last_paid_at ? t("آخر مرة ") + dateTime(r.last_paid_at) : ""}</div></td>
+      <td><b>{money(r.owed)}</b><div className="small muted">{t("{owed_requests} طلب", { owed_requests: r.owed_requests })}</div></td>
       <td>
         <div className="row" style={{ flexWrap: "nowrap" }}>
           {Number(r.owed) > 0 && (
             <>
               <select className="select" style={{ width: 110, minHeight: 34 }} value={method} onChange={(e) => setMethod(e.target.value)}>
-                <option value="instapay">إنستاباي</option><option value="cash">كاش</option><option value="transfer">تحويل</option>
+                <option value="instapay">{t("إنستاباي")}</option><option value="cash">{t("كاش")}</option><option value="transfer">{t("تحويل")}</option>
               </select>
-              <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => onSettle(r, method)}>حاسب</button>
+              <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => onSettle(r, method)}>{t("حاسب")}</button>
             </>
           )}
-          <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => onToggle(r)}>{r.active ? "إيقاف" : "تفعيل"}</button>
+          <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => onToggle(r)}>{r.active ? t("إيقاف") : t("تفعيل")}</button>
         </div>
       </td>
     </tr>

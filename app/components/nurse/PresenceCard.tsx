@@ -8,6 +8,7 @@ import { errorText } from "@/lib/format";
 import { clock, dayText } from "@/lib/journey";
 import type { Provider } from "@/lib/providers";
 import type { Slot } from "@/lib/availability";
+import { useT } from "@/components/I18n";
 
 export type Presence = {
   card: Provider; online_until: string | null; confirmed_at: string | null; fresh: boolean; fresh_until: string | null; days_next_7: number;
@@ -26,6 +27,7 @@ export function usePresence() {
 
 /** "Your schedule is the same this week?": families only see a schedule confirmed in the last days */
 export function ConfirmSchedule({ p, female, onDone }: { p: Presence; female: boolean; onDone: () => void }) {
+  const { t } = useT();
   const supabase = supabaseBrowser();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -33,8 +35,8 @@ export function ConfirmSchedule({ p, female, onDone }: { p: Presence; female: bo
   if (!p.steps.docs) return null;
   if (p.days_next_7 === 0) return (
     <Link href="/nurse/availability" className="alert alert-warning" style={{ display: "block", color: "inherit" }}>
-      <b>{g("سجّلي", "سجّل")} أيامك عشان العملاء {g("يختاروكي", "يختاروك")}</b>
-      <div className="small">مفيش أيام متسجلة الأسبوع ده. {g("اعملي", "اعمل")} جدول ثابت مرة واحدة وهو يتكرر لوحده.</div>
+      <b>{t(g("سجّلي أيامك عشان العملاء يختاروكي", "سجّل أيامك عشان العملاء يختاروك"))}</b>
+      <div className="small">{t(g("مفيش أيام متسجلة الأسبوع ده. اعملي جدول ثابت مرة واحدة وهو يتكرر لوحده.", "مفيش أيام متسجلة الأسبوع ده. اعمل جدول ثابت مرة واحدة وهو يتكرر لوحده."))}</div>
     </Link>
   );
   const left = p.fresh_until ? (new Date(p.fresh_until).getTime() - Date.now()) / 86400000 : 0;
@@ -47,11 +49,11 @@ export function ConfirmSchedule({ p, female, onDone }: { p: Presence; female: bo
   }
   return (
     <div className={"alert " + (p.fresh ? "alert-info" : "alert-danger")}>
-      <b>{p.fresh ? "جدولك لسه زي ما هو؟" : "العملاء مش شايفينك دلوقتي"}</b>
-      <div className="small">{p.fresh ? `من غير تأكيد، هتختفي من اختيارات العملاء ${dayText(p.fresh_until!)}.` : `إتاحتك ماتأكدتش من أسبوع. لو لسه زي ما هي ${g("أكّديها", "أكّدها")} و${g("هتظهري", "هتظهر")} على طول.`}</div>
+      <b>{p.fresh ? t("جدولك لسه زي ما هو؟") : t("العملاء مش شايفينك دلوقتي")}</b>
+      <div className="small">{p.fresh ? t("من غير تأكيد، هتختفي من اختيارات العملاء {day}.", { day: dayText(p.fresh_until!) }) : t(g("إتاحتك ماتأكدتش من أسبوع. لو لسه زي ما هي أكّديها وهتظهري على طول.", "إتاحتك ماتأكدتش من أسبوع. لو لسه زي ما هي أكّدها وهتظهر على طول."))}</div>
       <div className="grid-2" style={{ marginTop: 10 }}>
-        <button className="btn btn-primary" disabled={busy} onClick={confirm}>{busy ? "..." : "أيوه، زي ما هو"}</button>
-        <Link className="btn" href="/nurse/availability">{g("عدّلي", "عدّل")} الأيام</Link>
+        <button className="btn btn-primary" disabled={busy} onClick={confirm}>{busy ? "..." : t("أيوه، زي ما هو")}</button>
+        <Link className="btn" href="/nurse/availability">{t(g("عدّلي الأيام", "عدّل الأيام"))}</Link>
       </div>
       {error && <div className="small" style={{ marginTop: 6 }}>{error}</div>}
     </div>
@@ -60,6 +62,7 @@ export function ConfirmSchedule({ p, female, onDone }: { p: Presence; female: bo
 
 /** The switch for urgent visits. It ends by itself, so nobody stays "free" by mistake */
 export default function PresenceCard({ p, female, onDone }: { p: Presence; female: boolean; onDone: () => void }) {
+  const { t } = useT();
   const supabase = supabaseBrowser();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -75,12 +78,12 @@ export default function PresenceCard({ p, female, onDone }: { p: Presence; femal
   return (
     <div className={"m-card on-card stack" + (live ? " live" : "")} style={{ gap: 10 }}>
       <div>
-        <b style={{ fontSize: 17 }}>{live ? `${g("إنتي متاحة", "إنت متاح")} دلوقتي لحد ${clock(p.online_until!)}` : `${g("فاضية تنزلي", "فاضي تنزل")} زيارة دلوقتي؟`}</b>
-        <div className="small muted">{live ? `${g("بتظهري", "بتظهر")} أول واحد للعملاء اللي عايزين زيارة سريعة. لو جالك طلب وماردّتش${g("ي", "")}، بيتقفل لوحده.` : `اختار${g("ي", "")} لحد إمتى، و${g("هتظهري", "هتظهر")} أول واحد للطلبات السريعة.`}</div>
+        <b style={{ fontSize: 17 }}>{live ? t(g("إنتي متاحة دلوقتي لحد {until}", "إنت متاح دلوقتي لحد {until}"), { until: clock(p.online_until!) }) : t(g("فاضية تنزلي زيارة دلوقتي؟", "فاضي تنزل زيارة دلوقتي؟"))}</b>
+        <div className="small muted">{live ? t(g("بتظهري الأول للعملاء اللي عايزين زيارة سريعة. لو جالك طلب وماردّتيش، بيتقفل لوحده.", "بتظهر الأول للعملاء اللي عايزين زيارة سريعة. لو جالك طلب وماردّتش، بيتقفل لوحده.")) : t(g("اختاري لحد إمتى، وهتظهري الأول للطلبات السريعة.", "اختار لحد إمتى، وهتظهر الأول للطلبات السريعة."))}</div>
       </div>
       {live
-        ? <div className="grid-2"><button className="btn" disabled={busy} onClick={() => set(2)}>خليها ساعتين كمان</button><button className="btn" disabled={busy} onClick={() => set(0)}>مش {g("فاضية", "فاضي")}</button></div>
-        : <div className="on-hours">{[[2, "ساعتين"], [4, "4 ساعات"], [8, "8 ساعات"]].map(([h, l]) => <button key={h} className="btn" disabled={busy} onClick={() => set(Number(h))}>{l}</button>)}</div>}
+        ? <div className="grid-2"><button className="btn" disabled={busy} onClick={() => set(2)}>{t("خليها ساعتين كمان")}</button><button className="btn" disabled={busy} onClick={() => set(0)}>{t(g("مش فاضية", "مش فاضي"))}</button></div>
+        : <div className="on-hours">{[[2, t("ساعتين")], [4, t("4 ساعات")], [8, t("8 ساعات")]].map(([h, l]) => <button key={h} className="btn" disabled={busy} onClick={() => set(Number(h))}>{l}</button>)}</div>}
       {error && <div className="alert alert-danger small">{error}</div>}
     </div>
   );

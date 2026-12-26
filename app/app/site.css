@@ -39,7 +39,7 @@
 .ph li.on i { background: var(--brand); }
 .ph li.now { color: var(--brand); }
 .ph li.now i { box-shadow: 0 0 0 5px var(--brand-tint); }
-.ph-report { position: relative; display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 16px; padding: 12px 14px; margin: -56px -22px 0 34px; box-shadow: 0 10px 30px rgba(6,78,67,.16); }
+.ph-report { position: relative; display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 16px; padding: 12px 14px; margin-block: -56px 0; margin-inline: -22px 34px; box-shadow: 0 10px 30px rgba(6,78,67,.16); }
 .ph-report b, .ph-report small { display: block; line-height: 1.6; }
 .ph-report b { font-size: 14.5px; }
 .ph-report small, .ph figcaption { color: var(--ink-muted); }

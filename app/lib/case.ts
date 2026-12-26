@@ -17,7 +17,7 @@ export const CONDITIONS: Record<string, string> = {
 export const MOBILITY: Record<string, string> = {
   walks: "بيمشي لوحده", help: "بيمشي بمساعدة", wheelchair: "على كرسي متحرك", bed: "ملازم السرير",
 };
-export const GENDER_WISH: Record<string, string> = { female: "ممرضة", male: "ممرض" };
+export const GENDER_WISH: Record<string, string> = { female: "ممرضة##wish", male: "ممرض##wish" };
 export const TRAITS: Record<string, string> = {
   experienced: "خبرة في حالة زي دي", elderly: "متعود على كبار السن", patient: "صبور", calm: "هادي", talkative: "بيحب يتكلم ويسلّي",
   lifting: "يقدر يشيل المريض ويحركه", non_smoker: "مش مدخن", english: "بيتكلم إنجليزي",
