@@ -10,9 +10,10 @@ import { isPhone, phoneToEmail } from "@/lib/nurse-login";
 import { isSplit, URLS } from "@/lib/hosts";
 import LangSwitch from "@/components/LangSwitch";
 import { useT } from "@/components/I18n";
+import { LOGO } from "@/lib/site";
 
 function LoginForm() {
-  const { t } = useT();
+  const { t, lang } = useT();
   const router = useRouter();
   const params = useSearchParams();
   const app = appOf(usePathname());
@@ -60,8 +61,7 @@ function LoginForm() {
   return (
     <form className="card login-card stack" onSubmit={submit}>
       <div className="login-logo">
-        <img src="/logo-mark.svg" alt="" />
-        <h1>{t("{brand}")}</h1>
+        <h1><img src={LOGO[lang].full} alt={t("{brand}")} /></h1>
         <span className="muted">{app === "admin" ? t("دخول الإدارة") : app === "nurse" ? t("دخول الممرضين") : t("أهلاً بيك")}</span>
       </div>
       {other && <div className="alert alert-info">{other === "nurse" ? t("ده دخول الإدارة، وحسابك حساب ممرض. ") : t("ده دخول الممرضين، وحسابك حساب إدارة. ")}

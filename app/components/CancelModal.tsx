@@ -42,7 +42,7 @@ export default function CancelModal({ requestId, code, onClose, onDone }: { requ
         <div className="field"><label>{t("السبب")}</label>
           <input className="input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("بيتسجل وبيظهر في سجل النشاط")} /></div>
         {quote && (
-          <div className="card card-pad" style={{ background: "var(--surface-sunken, #EEF2F1)" }}>
+          <div className="card card-pad" style={{ background: "var(--surface-sunken, #ECF2F4)" }}>
             <div className="small">{quote.rule}</div>
             <div className="price-row"><span>{t("العميل دفع")}</span><span>{money(quote.paid)}</span></div>
             {Number(quote.used) > 0 && <div className="price-row"><span>{t("جلسات اتنفذت ({done_sessions})", { done_sessions: quote.done_sessions })}</span><span>-{money(quote.used)}</span></div>}

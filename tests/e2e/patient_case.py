@@ -56,7 +56,7 @@ with sync_playwright() as p:
     # tracking page: ID after consent only, and corrections
     expect(fam.get_by_text("بيانات المريض وصلت ✓")).to_be_visible(); up = fam.locator(".case-file", has_text="صوّر وش البطاقة").locator("input")
     expect(up).to_be_disabled(); shot(fam, "3-tracking-id")
-    fam.get_by_text("موافق إن قريب يحفظ صورة بطاقتي", exact=False).click(position={"x": 200, "y": 8}); expect(up).to_be_enabled(); up.set_input_files(card)
+    fam.get_by_text("موافق إن رفيق هوم كير يحفظ صورة بطاقتي", exact=False).click(position={"x": 200, "y": 8}); expect(up).to_be_enabled(); up.set_input_files(card)
     expect(fam.get_by_text("صورة البطاقة وصلت ✓")).to_be_visible(); press(fam, "عدّل"); press(fam, "بيمشي بمساعدة"); press(fam, "احفظ")
     expect(fam.get_by_text("بيانات المريض اتحفظت ✓")).to_be_visible(); assert q(f"select mobility||cardinality(report_paths) from request_case where request_id='{req}'") == "help1"
     print("PASS the ID needs consent, and the family can correct the file")

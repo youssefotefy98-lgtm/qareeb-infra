@@ -1,6 +1,6 @@
 import "server-only";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { NURSE_URL, SITE_URL } from "@/lib/site";
+import { BRAND, NURSE_URL, SITE_URL } from "@/lib/site";
 import type { BotReply } from "@/lib/bot";
 
 /**
@@ -79,5 +79,5 @@ export async function hiringTurn(text: string, phone?: string): Promise<BotReply
   if (has(t, ["حجز", "عايز ممرض", "عميل"])) {
     return { messages: [`ده بوت التوظيف. لو عايز تحجز ممرض لحد البيت: ${SITE_URL}/book`] };
   }
-  return { messages: ["أهلاً بيك في قريب 💚 بندوّر على ممرضين ومساعدين تمريض شاطرين في القاهرة والجيزة.", "اسألني عن أي حاجة، أو قدّم على طول:"], options: MENU };
+  return { messages: [`أهلاً بيك في ${BRAND.ar} 💚 بندوّر على ممرضين ومساعدين تمريض شاطرين في القاهرة والجيزة.`, "اسألني عن أي حاجة، أو قدّم على طول:"], options: MENU };
 }

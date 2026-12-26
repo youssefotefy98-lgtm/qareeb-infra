@@ -71,11 +71,11 @@ export default async function Landing({ services, whatsapp, refCode, packages = 
         </div>
       </div>
 
-      <section className="lp-wrap st-sec" aria-labelledby="needs">
+      <section className="lp-wrap st-lift" aria-labelledby="needs"><div>
         <h2 id="needs">{t("المريض محتاج إيه؟")}</h2>
         <div className="st-needs">{all(NEEDS).map((n) => <Link key={n.t} href={n.href}><span className="st-ic"><Icon name={n.icon} /></span><span><b>{n.t}</b><small>{n.d}</small></span></Link>)}</div>
         <InstallApp name={t("{brand}")} why={t("تطلب ممرض وتتابع زيارتك بلمسة من شاشة موبايلك.")} />
-      </section>
+      </div></section>
 
       <section className="st-band"><div className="lp-wrap">
         <h2>{t("العيلة عارفة كل حاجة، حتى لو مش في البيت")}</h2>

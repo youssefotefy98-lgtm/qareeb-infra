@@ -77,7 +77,7 @@ reset role;
 select id as o1 from supply_orders where visit_id = :'v1' \gset
 select t.eq((select count(*)::int from net.sent where body ->> 'event' = 'supplies_ready'), 1, 'الأهل وصلهم مرة واحدة');
 select t.eq((select pharmacy_id from supply_orders where id = :'o1'), :'ph1'::uuid, 'الصيدلية اللي بتخدم المنطقة هي الأولى');
-select t.eq((select array[list_total, discount, delivery_fee, total, qareeb_amount] from supply_orders where id = :'o1'), array[205, 20, 20, 205, 10]::numeric[], 'الحساب: 205 قبل الخصم، 20 للأهل، 20 توصيل، والباقي من نسبة الصيدلية لقريب');
+select t.eq((select array[list_total, discount, delivery_fee, total, qareeb_amount] from supply_orders where id = :'o1'), array[205, 20, 20, 205, 10]::numeric[], 'الحساب: 205 قبل الخصم، 20 للأهل، 20 توصيل، والباقي من نسبة الصيدلية لرفيق هوم كير');
 select t.ok(pg_temp.last('supplies_ready') -> 'pharmacy' ->> 'token' is null, 'لينك الصيدلية مايتبعتش في رسالة الأهل');
 
 -- the family
@@ -86,7 +86,7 @@ set role anon; select t.anon();
 select t.ok(public_pharmacy_order(:'pt') is null, 'الصيدلية ماتشوفش حاجة قبل موافقة الأهل');
 select t.throws(format('select public_pharmacy_step(%L, ''accept'')', :'pt'), 'مابقاش شغال', 'ولا تقبل');
 select t.eq(public_supplies(:'tok') -> 0 ->> 'status', 'waiting_family', 'الأهل شايفين الطلب مستني موافقتهم');
-select t.ok(public_supplies(:'tok')::text !~ 'token|qareeb_amount', 'من غير لينك الصيدلية ولا حساب قريب معاها');
+select t.ok(public_supplies(:'tok')::text !~ 'token|qareeb_amount', 'من غير لينك الصيدلية ولا حساب رفيق هوم كير معاها');
 select t.eq(jsonb_array_length(public_supplies(gen_random_uuid())), 0, 'لينك غلط مايجيبش حاجة');
 select t.throws(format('select public_supply_answer(%L, %L, true, 205)', gen_random_uuid(), :'o1'), 'مش موجود', 'لينك عيلة تانية مايوافقش');
 select t.throws(format('select public_supply_answer(%L, %L, true, 150)', :'tok', :'o1'), 'السعر اتغيّر', 'الموافقة على سعر قديم بتترفض');

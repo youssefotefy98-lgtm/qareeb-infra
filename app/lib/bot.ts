@@ -1,7 +1,7 @@
 import "server-only";
 import { errorText } from "@/lib/format";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { SITE_URL } from "@/lib/site";
+import { BRAND, SITE_URL } from "@/lib/site";
 import { askBrain, type Turn } from "@/lib/bot-ai";
 import { YES, dropGreeting, dropQuestions, findPhone, isDanger, isTalk, norm, type BrainReply } from "@/lib/bot-brain";
 import { alertTeam } from "@/lib/bot-handoff";
@@ -62,7 +62,7 @@ export async function paymentText(token: string, code: number, channel: string):
   if (p.instapay) L.push(`إنستاباي: ${p.instapay}`);
   if (p.wallet) L.push(`محفظة: ${p.wallet}`);
   // the transfer details are not filled in on the prices page yet: never leave the customer with an empty line
-  if (!p.instapay && !p.wallet) { L.push("بيانات التحويل هتوصلك من فريق قريب في رسالة حالاً."); return L.join("\n"); }
+  if (!p.instapay && !p.wallet) { L.push(`بيانات التحويل هتوصلك من فريق ${BRAND.ar} في رسالة حالاً.`); return L.join("\n"); }
   if (p.account_name) L.push(`باسم: ${p.account_name}`);
   L.push(`واكتب في ملاحظة التحويل: طلب #${code}`);
   L.push(channel === "whatsapp" ? "وبعدها ابعت صورة التحويل هنا في الشات." : "وبعدها ارفع صورة التحويل من لينك المتابعة.");
@@ -148,7 +148,7 @@ async function priceLine(service: { id: number; name_ar: string }, zone?: number
     "السعر النهائي بتحدده الإدارة على حسب حالة المريض، وبيوصلك قبل أي دفع."].join("\n");
 }
 
-const OPENING = "أهلاً بيك في قريب 💚 معاك مساعد قريب الآلي. احكيلي المريض محتاج إيه، أو اختار الخدمة، وهقولك السعر المبدئي وأحجزلك من هنا.";
+const OPENING = `أهلاً بيك في ${BRAND.ar} 💚 معاك مساعد ${BRAND.ar} الآلي. احكيلي المريض محتاج إيه، أو اختار الخدمة، وهقولك السعر المبدئي وأحجزلك من هنا.`;
 
 /** What the bot asks at a step */
 async function prompt(step: string, d: Data, channel: string): Promise<BotReply> {
@@ -394,7 +394,7 @@ async function statusText(token: string, code: number, channel: string): Promise
   return [`طلب #${code}: ${waiting ? "مختص بيراجع الحالة، والسعر النهائي هيوصلك على واتساب" : STATUS_TEXT[t.status] || "شغالين عليه"}.\nكل التفاصيل هنا: ${SITE_URL}/t/${token}`, ...(pay ? [pay] : [])];
 }
 
-export const DANGER_TEXT = "⚠️ لو ده بيحصل دلوقتي، كلّم الإسعاف 123 فوراً أو روح أقرب طوارئ. ماتستناش ممرض. قريب مش خدمة إسعاف.";
+export const DANGER_TEXT = `⚠️ لو ده بيحصل دلوقتي، كلّم الإسعاف 123 فوراً أو روح أقرب طوارئ. ماتستناش ممرض. ${BRAND.ar} مش خدمة إسعاف.`;
 /** The minutes in which staff wrote to the customer themselves: the bot stays quiet */
 const PAUSED = "paused";
 
@@ -564,7 +564,7 @@ export async function botTurn(sessionId: string, channel: "web" | "whatsapp", te
   }
 
   // 7. act on what the model understood
-  const hello = s.step === "start" && channel === "web" ? "" : s.step === "start" ? "أهلاً بيك في قريب 💚 معاك مساعد قريب الآلي." : "";
+  const hello = s.step === "start" && channel === "web" ? "" : s.step === "start" ? `أهلاً بيك في ${BRAND.ar} 💚 معاك مساعد ${BRAND.ar} الآلي.` : "";
   if (hello) b.reply = dropGreeting(b.reply);
   if (b.action === "emergency") {
     if (d.phone) await alertTeam({ session: s.id, channel, kind: "emergency", phone: d.phone, name: d.customer_name, code: d.code, text: input });

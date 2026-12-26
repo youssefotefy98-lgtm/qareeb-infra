@@ -15,6 +15,7 @@ import { localeOf, pageLang } from "@/lib/i18n";
 import { EMPTY_HEALTH, healthReady, isShift, sendCaseFile, toCase, type Health, type Wishes } from "@/lib/case";
 import { HealthFields, ReportPicker, WishFields } from "./CaseFields";
 import { numberFrom, typedProblem } from "@/lib/numbers";
+import { LOGO } from "@/lib/site";
 
 type Zone = { id: number; name_ar: string };
 type Service = { id: number; name_ar: string; kind: "quick" | "shift_12" | "shift_24"; hours: number; description: string | null };
@@ -130,11 +131,10 @@ export default function BookingFlow() {
       <header className="m-head">
         <div className="row-between">
           <div>
-            <Link href={f.ref ? `/?ref=${encodeURIComponent(f.ref)}` : "/"} style={{ color: "#fff" }}><h1 style={{ fontSize: 24 }}>{say("{brand}")}</h1></Link>
+            <Link href={f.ref ? `/?ref=${encodeURIComponent(f.ref)}` : "/"} style={{ color: "#fff" }}><h1><img src={LOGO[lang].white} alt={say("{brand}")} style={{ height: 46, width: "auto", display: "block", marginBottom: 6 }} /></h1></Link>
             <div className="sub">{say("رعاية تمريضية في بيتك بمعايير احترافية")}</div>
           </div>
           <LangSwitch className="lang-switch on-dark" />
-          <img src="/logo-mark.svg" alt="" width={44} height={44} style={{ background: "#fff", borderRadius: 12, padding: 4 }} />
         </div>
 
       </header>

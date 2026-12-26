@@ -1,15 +1,15 @@
 {
   "id": "/",
-  "name": "قريب: تمريض منزلي",
-  "short_name": "قريب",
+  "name": "رفيق هوم كير: رعاية صحية منزلية",
+  "short_name": "رفيق هوم كير",
   "description": "اطلب ممرض لحد البيت وتابع زيارتك",
   "lang": "ar",
   "dir": "rtl",
   "display": "standalone",
-  "background_color": "#F6F8F7",
+  "background_color": "#F5F8F9",
   "start_url": "/?source=app",
   "scope": "/",
-  "theme_color": "#087F6B",
+  "theme_color": "#11566A",
   "icons": [
     {
       "src": "/icons/customer-any-192.png",

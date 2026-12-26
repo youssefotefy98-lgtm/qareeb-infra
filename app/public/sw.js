@@ -1,12 +1,13 @@
-// قريب service worker: shows push notifications and opens the right screen.
+// Service worker: shows push notifications and opens the right screen.
+const NAME = "رفيق هوم كير"; // written by scripts/brand.py
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 
 self.addEventListener("push", (event) => {
   let data = {};
-  try { data = event.data ? event.data.json() : {}; } catch { data = { title: "قريب", body: event.data && event.data.text() }; }
+  try { data = event.data ? event.data.json() : {}; } catch { data = { title: NAME, body: event.data && event.data.text() }; }
   event.waitUntil(
-    self.registration.showNotification(data.title || "قريب", {
+    self.registration.showNotification(data.title || NAME, {
       body: data.body || "",
       icon: "/icons/nurse-any-192.png",
       badge: "/icons/nurse-any-192.png",

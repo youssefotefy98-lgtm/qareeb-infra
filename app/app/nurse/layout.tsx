@@ -16,7 +16,7 @@ export async function generateMetadata() {
     appleWebApp: { capable: true, title: t("{brand} ممرض"), statusBarStyle: "default" as const },
   };
 }
-export const viewport = { themeColor: "#064E42" };
+export const viewport = { themeColor: "#0A3542" };
 
 export default async function NurseLayout({ children }: { children: React.ReactNode }) {
   const supabase = await supabaseServer();
