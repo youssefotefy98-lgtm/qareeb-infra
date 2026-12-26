@@ -1,8 +1,20 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { isSplit, place, siteOf } from "@/lib/hosts";
 
-// Keeps the Supabase session fresh and sends signed-out visitors to /login.
+/** Staff addresses never show up in search */
+function staff(host: string | null, response: NextResponse) {
+  if (isSplit() && siteOf(host) !== "customer") response.headers.set("X-Robots-Tag", "noindex");
+  return response;
+}
+
+// Sends each page to its own address (lib/hosts), keeps the Supabase session fresh and sends signed-out visitors to /login.
 export async function middleware(request: NextRequest) {
+  const host = request.headers.get("host");
+  const move = place(host, request.nextUrl.pathname, request.nextUrl.search);
+  if (move === "missing") return new NextResponse(null, { status: 404 });
+  // temporary on purpose: browsers remember a permanent redirect, and the domain will change with the company name
+  if (move) return NextResponse.redirect(move.to, 307);
   let response = NextResponse.next({ request });
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -26,7 +38,7 @@ export async function middleware(request: NextRequest) {
     url.pathname = "/login";
     const headers = new Headers(request.headers);
     headers.set("x-qareeb-app", app);
-    return NextResponse.rewrite(url, { request: { headers } });
+    return staff(host, NextResponse.rewrite(url, { request: { headers } }));
   }
   const { data: { user } } = await supabase.auth.getUser();
   if (!user && app) {
@@ -36,7 +48,7 @@ export async function middleware(request: NextRequest) {
     url.searchParams.set("next", path);
     return NextResponse.redirect(url);
   }
-  return response;
+  return staff(host, response);
 }
 
 export const config = {

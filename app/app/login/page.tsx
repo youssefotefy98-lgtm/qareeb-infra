@@ -7,19 +7,23 @@ import { errorText } from "@/lib/format";
 import InstallApp from "@/components/InstallApp";
 import { appOf } from "@/lib/install";
 import { isPhone, phoneToEmail } from "@/lib/nurse-login";
+import { isSplit, URLS } from "@/lib/hosts";
 
 function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
+  const app = appOf(usePathname());
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [other, setOther] = useState<"nurse" | "admin" | null>(null);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError("");
+    setOther(null);
     const supabase = supabaseBrowser();
     const login = isPhone(email) ? phoneToEmail(email) : email.trim();
     const { data, error } = await supabase.auth.signInWithPassword({ email: login, password });
@@ -36,6 +40,14 @@ function LoginForm() {
       setError("الحساب ده مالوش دخول هنا");
       return;
     }
+    // each address signs in its own people only: a nurse account never leaves a session on the management address, or the reverse
+    const mine = home === "/nurse" ? "nurse" : "admin";
+    if (isSplit() && app !== mine) {
+      await supabase.auth.signOut({ scope: "local" });
+      setBusy(false);
+      setOther(mine);
+      return;
+    }
     if (home === "/admin") await supabase.rpc("log_activity", { p_kind: "login", p_action: "دخل على لوحة الإدارة", p_details: { device: navigator.userAgent.slice(0, 160) } });
     const next = params.get("next");
     router.replace(next && next.startsWith(home.split("/").slice(0, 2).join("/")) ? next : home);
@@ -47,8 +59,10 @@ function LoginForm() {
       <div className="login-logo">
         <img src="/logo-mark.svg" alt="" />
         <h1>قريب</h1>
-        <span className="muted">أهلاً بيك</span>
+        <span className="muted">{app === "admin" ? "دخول الإدارة" : app === "nurse" ? "دخول الممرضين" : "أهلاً بيك"}</span>
       </div>
+      {other && <div className="alert alert-info">{other === "nurse" ? "ده دخول الإدارة، وحسابك حساب ممرض. " : "ده دخول الممرضين، وحسابك حساب إدارة. "}
+        <a href={`${URLS[other]}/${other}/login`}>{other === "nurse" ? "افتح دخول الممرضين" : "افتح دخول الإدارة"}</a></div>}
       {error && <div className="alert alert-danger">{error}</div>}
       <div className="field">
         <label htmlFor="email">رقم الموبايل أو الإيميل</label>

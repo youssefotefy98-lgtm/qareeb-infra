@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { botTurn, staffTookOver } from "@/lib/bot";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { SITE_URL } from "@/lib/site";
+import { NURSE_URL } from "@/lib/site";
 import { saveReceipt } from "@/lib/receipts";
 import { hiringTurn } from "@/lib/hiring-bot";
 import { errorText } from "@/lib/format";
@@ -64,7 +64,7 @@ export async function POST(req: Request) {
       db.from("profiles").select("full_name, role").eq("phone", local).in("role", ["admin", "ops"]).maybeSingle(),
     ]);
     if (staff) return NextResponse.json({ messages: [] });
-    if (nurse) return NextResponse.json({ messages: [`أهلاً ${nurse.full_name.split(" ")[0]} 👋 الرقم ده للحجز والإشعارات بس. ردك على الطلبات وخطوات الزيارة من تطبيق قريب: ${SITE_URL}/nurse\nولو محتاج الإدارة كلمنا على طول.`] });
+    if (nurse) return NextResponse.json({ messages: [`أهلاً ${nurse.full_name.split(" ")[0]} 👋 الرقم ده للحجز والإشعارات بس. ردك على الطلبات وخطوات الزيارة من تطبيق قريب: ${NURSE_URL}/nurse\nولو محتاج الإدارة كلمنا على طول.`] });
   }
   // WhatsApp from someone who applied to work with us, or asks about jobs: the hiring assistant answers
   if (channel === "whatsapp") {

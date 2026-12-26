@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
+import { isSplit } from "@/lib/hosts";
 import NurseTabs from "@/components/nurse/NurseTabs";
 
 // the nurse app installs as its own app ("قريب ممرض") with its own icon and start page
@@ -16,7 +17,7 @@ export default async function NurseLayout({ children }: { children: React.ReactN
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/nurse/login?next=/nurse");
   const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single();
-  if (profile?.role !== "nurse") redirect(["admin", "ops"].includes(profile?.role) ? "/admin/requests" : "/nurse/login");
+  if (profile?.role !== "nurse") redirect(["admin", "ops"].includes(profile?.role) && !isSplit() ? "/admin/requests" : "/nurse/login");
   return (
     <div className="m-shell">
       {children}

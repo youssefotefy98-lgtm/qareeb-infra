@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { dateTime } from "@/lib/format";
+import { ADMIN_URL } from "@/lib/site";
 
 type Member = { id: string; full_name: string; email: string | null; phone: string | null; role: string; is_owner: boolean;
   last_sign_in: string | null; last_activity: string | null; disabled: boolean };
@@ -35,7 +36,7 @@ export default function TeamBoard() {
     if (await call("POST", form, `اتعمل حساب ${form.full_name}.`)) setForm({ full_name: "", email: "", phone: "", role: "admin" });
   }
 
-  const share = creds && `أهلاً 👋 ده حسابك على لوحة إدارة قريب:\nhttps://qareeb-admin.youssefotefy.cloud/login\nالإيميل: ${creds.email}\nالباسورد: ${creds.password}\nغيّر الباسورد بعد أول دخول.`;
+  const share = creds && `أهلاً 👋 ده حسابك على لوحة إدارة قريب:\n${ADMIN_URL}/admin/login\nالإيميل: ${creds.email}\nالباسورد: ${creds.password}\nغيّر الباسورد بعد أول دخول.`;
 
   return (
     <>

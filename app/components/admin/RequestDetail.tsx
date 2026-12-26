@@ -200,7 +200,7 @@ export default function RequestDetail({ r, onClose, onChanged: changed, onDelete
                 <a className="btn btn-sm" href={`tel:${r.local_phone}`}><Icon name="phone" size={15} />كلمه</a>
                 <a className="btn btn-sm" href={waLink(r.local_phone) || "#"} target="_blank" rel="noreferrer"><Icon name="chat" size={15} />واتساب</a>
               </div>}
-              <a className="small" href={`/t/${r.track_token}`} target="_blank" rel="noreferrer">شوف صفحة المتابعة زي ما العميل شايفها</a>
+              <a className="small" href={`${SITE_URL}/t/${r.track_token}`} target="_blank" rel="noreferrer">شوف صفحة المتابعة زي ما العميل شايفها</a>
               <div className="row a-cancel">
                 {!["completed", "cancelled"].includes(r.status) && (
                   <button className="btn btn-danger btn-sm" disabled={busy} onClick={() => setCancelOpen(true)}>{Number(r.sessions) > 1 && r.status === "in_progress" ? "إيقاف الباقة" : "إلغاء الطلب"}</button>
