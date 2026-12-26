@@ -21,6 +21,7 @@ export default function ApplyForm() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState<string | null>(null);
+  const [already, setAlready] = useState(false);
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
   useEffect(() => { supabase.from("zones").select("id, name_ar").eq("active", true).order("id").then(({ data }: { data: Zone[] | null }) => setZones(data || [])); }, [supabase]);
 
@@ -39,9 +40,19 @@ export default function ApplyForm() {
     });
     setBusy(false);
     if (error) { setError(errorText(error)); return; }
-    const r = data as { token: string; stage: string; note?: string };
+    const r = data as { token: string; stage: string; note?: string; existing?: boolean };
+    if (r.existing) { setAlready(true); return; }   // the link goes to its owner only, never to whoever types the number
     if (["screening", "interview", "orientation", "documents", "accepted"].includes(r.stage)) router.push(`/join/${r.token}`);
     else setDone(r.note || "");
+  }
+
+  if (already) {
+    return (
+      <div className="m-card stack">
+        <b>إنت قدّمت معانا قبل كده 💚</b>
+        <div className="small">افتح اللينك اللي وصلك على واتساب لما قدّمت، هتلاقي فيه خطوتك الحالية. لو مش لاقيه، ابعتلنا على واتساب من نفس رقمك.</div>
+      </div>
+    );
   }
 
   if (done !== null) {

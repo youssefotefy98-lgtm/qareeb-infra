@@ -15,6 +15,7 @@ insert into visits (request_id, nurse_id, starts_at, ends_at, status, session_no
 insert into visits (request_id, nurse_id, starts_at, ends_at, status, session_no) values (:'rid', :'nm', now() - interval '30 minutes', now(), 'started', 2) returning id as v2 \gset
 insert into visits (request_id, nurse_id, starts_at, ends_at, status, session_no) values (:'rid', :'ns', now() + interval '1 day', now() + interval '25 hours', 'confirmed', 3) returning id as v3 \gset
 create function pg_temp.items() returns jsonb language sql as $$ select coalesce(jsonb_agg(i), '[]') from jsonb_array_elements(admin_queue()->'items') i where i->>'kind' = 'patient_urgent' $$;
+grant execute on function pg_temp.items() to public;
 create function pg_temp.last_payload(p_event text) returns jsonb language sql as $$ select body::jsonb from net.sent where body::jsonb->>'event' = p_event order by id desc limit 1 $$;
 
 -- a stable visit

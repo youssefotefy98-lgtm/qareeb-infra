@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { foreignPage } from "@/lib/request-guard";
 import { normalizePhone, phoneToEmail } from "@/lib/nurse-login";
 
 async function requireStaff() {
@@ -12,14 +13,16 @@ async function requireStaff() {
 }
 
 function makePassword() {
-  // 8 digits: easy to type on a phone, given once by management
-  const a = new Uint32Array(1);
+  // 10 small letters and digits, without the ones that look alike: too many to guess, still easy to type on a phone
+  const chars = "abcdefghjkmnpqrstuvwxyz23456789";
+  const a = new Uint32Array(10);
   crypto.getRandomValues(a);
-  return String(10000000 + (a[0] % 90000000));
+  return Array.from(a, (x) => chars[x % chars.length]).join("");
 }
 
 // Create a nurse account: auth user + profile + nurse row
 export async function POST(req: Request) {
+  const no = foreignPage(req); if (no) return no;
   if (!(await requireStaff())) return NextResponse.json({ error: "مش مسموح" }, { status: 403 });
   const b = await req.json();
   const phone = normalizePhone(String(b.phone || ""));
@@ -65,6 +68,7 @@ export async function POST(req: Request) {
 
 // New password for an existing nurse
 export async function PATCH(req: Request) {
+  const no = foreignPage(req); if (no) return no;
   if (!(await requireStaff())) return NextResponse.json({ error: "مش مسموح" }, { status: 403 });
   const { nurse_id } = await req.json();
   const admin = supabaseAdmin();

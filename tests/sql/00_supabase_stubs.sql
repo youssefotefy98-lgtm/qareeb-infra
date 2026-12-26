@@ -7,7 +7,7 @@ do $$ begin
   if not exists (select 1 from pg_roles where rolname='service_role') then create role service_role nologin bypassrls; end if;
 end $$;
 create schema auth; create schema storage; create schema net; create schema cron; create schema extensions;
-create table auth.users (id uuid primary key, email text);
+create table auth.users (id uuid primary key, email text, banned_until timestamptz);
 -- same as Supabase: the claim set by the test helpers, or the JWT claims PostgREST passes in
 create function auth.uid() returns uuid language sql stable as $$
   select coalesce(nullif(current_setting('request.jwt.claim.sub', true), ''), (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub'))::uuid $$;
@@ -28,3 +28,8 @@ create function cron.unschedule(n text) returns boolean language sql as $$ delet
 create function cron.unschedule(j bigint) returns boolean language sql as $$ delete from cron.job where jobid=j returning true $$;
 create publication supabase_realtime;
 grant usage on schema auth, storage to anon, authenticated, service_role;
+-- the Supabase image opens every new table and function to its roles; the migrations then close what should be closed
+grant usage on schema public to anon, authenticated, service_role;
+alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
+alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;

@@ -1,7 +1,8 @@
 -- Test data: management, four working nurses (all approved, papers ok, contract signed), 40 days of availability.
-grant usage on schema public to anon, authenticated;
-grant all on all tables in schema public to authenticated;
-grant all on all sequences in schema public to authenticated;
+-- what the migrations really left open to visitors, kept for 88_security.sql. The grant after it is for the tests only:
+-- it lets them check that the row rules hide the rows even if a table is opened by mistake.
+create table t.visitor_tables as select relname::text, p from pg_class c, unnest(array['select','insert','update','delete']) p
+  where relnamespace = 'public'::regnamespace and relkind in ('r','v','m','p') and has_table_privilege('anon', c.oid, p);
 grant select on all tables in schema public to anon;
 insert into auth.users (id, email) values
  ('00000000-0000-0000-0000-00000000000a','owner@test'), ('00000000-0000-0000-0000-00000000000d','admin@test'),

@@ -101,6 +101,6 @@ select t.eq(save_marketing_week(:'w'::jsonb)::text, '{"posts": 0, "actions": 0}'
 select t.ok((select medical and status = 'idea' from marketing_posts where source_key = 'w1-1'), 'لو مش مكتوب إنها مش طبية، بتتراجع');
 select t.ok((select source_url is null from marketing_actions where source_key = 'w1-a'), 'لينك مش سليم بيتشال');
 set role authenticated; select t.login(:'admin');
-select t.eq((select count(*)::int from marketing_chats), 0, 'أرقام الواتساب محدش يقراها، ولا الإدارة');
+select t.throws('select count(*) from marketing_chats', 'permission', 'أرقام الواتساب محدش يقراها، ولا الإدارة');
 select t.lives('update marketing_actions set status = ''done'', closed_at = now() where source_key = ''w1-a''', 'الإدارة تقفل الخطوة');
 reset role;
