@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
+import { isSplit } from "@/lib/hosts";
 import AdminShell from "@/components/AdminNav";
 import "./admin.css";
 
@@ -17,7 +18,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/admin/login");
   const { data: profile } = await supabase.from("profiles").select("role, full_name, is_owner").eq("id", user.id).single();
-  if (!profile || !["admin", "ops"].includes(profile.role)) redirect(profile?.role === "nurse" ? "/nurse" : "/admin/login");
+  if (!profile || !["admin", "ops"].includes(profile.role)) redirect(profile?.role === "nurse" && !isSplit() ? "/nurse" : "/admin/login");
 
   return (
     <AdminShell name={profile.full_name} role={profile.role} isOwner={!!profile.is_owner}>{children}</AdminShell>

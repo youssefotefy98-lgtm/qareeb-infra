@@ -9,6 +9,7 @@ import { VISIT_LABEL, todayCairo, whenText } from "@/lib/admin";
 import Icon from "@/components/admin/icons";
 import { useQueue } from "@/components/admin/QueueContext";
 import DocsReview from "@/components/DocsReview";
+import { NURSE_URL } from "@/lib/site";
 
 type Nurse = {
   id: string; code: number; full_name: string; phone: string; gender: string | null; category: string;
@@ -105,9 +106,8 @@ export default function NursesBoard() {
     if (error) setMsg({ kind: "danger", text: errorText(error) }); else load();
   }
 
-  const appUrl = typeof window !== "undefined" ? window.location.origin : "";
   const waText = (c: Creds) =>
-    `أهلاً ${c.name} 👋\nده حسابك في تطبيق قريب:\n${appUrl}/login\nرقم الموبايل: ${c.phone}\nالباسورد: ${c.password}\n\nافتح اللينك من الموبايل، وادخل، وبعدين اختار "إضافة للشاشة الرئيسية" وشغّل الإشعارات عشان توصلك الطلبات.`;
+    `أهلاً ${c.name} 👋\nده حسابك في تطبيق قريب:\n${NURSE_URL}/nurse/login\nرقم الموبايل: ${c.phone}\nالباسورد: ${c.password}\n\nافتح اللينك من الموبايل، وادخل، وبعدين اختار "إضافة للشاشة الرئيسية" وشغّل الإشعارات عشان توصلك الطلبات.`;
   const waLink = (c: Creds) => `https://wa.me/2${c.phone}?text=${encodeURIComponent(waText(c))}`;
 
   const digits = q.replace(/[^0-9]/g, "");

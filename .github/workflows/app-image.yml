@@ -31,7 +31,9 @@ jobs:
           labels: org.opencontainers.image.source=https://github.com/youssefotefy98-lgtm/qareeb-infra
           # Public values only: the anon key is meant for browsers and RLS guards the data.
           build-args: |
-            NEXT_PUBLIC_SITE_URL=${{ vars.SITE_URL }}
+            NEXT_PUBLIC_SITE_URL=${{ vars.SITE_URL || 'https://qareeb.youssefotefy.cloud' }}
+            NEXT_PUBLIC_NURSE_URL=${{ vars.NURSE_URL || 'https://qareeb-nurse.youssefotefy.cloud' }}
+            NEXT_PUBLIC_ADMIN_URL=${{ vars.ADMIN_URL || 'https://qareeb-admin.youssefotefy.cloud' }}
             NEXT_PUBLIC_SUPABASE_URL=https://qareeb-api.youssefotefy.cloud
             NEXT_PUBLIC_VAPID_PUBLIC_KEY=BIsV9r1dl-t4jL4nWc7VHJe8P8hJb2Ul5CVm5ORcskvyktMT5fRPEC85EVsqr_hkr-qyxrUpPqEOOl-lbcv6FCs
             NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk3NzUwMTc4LCJleHAiOjIxMTMxMTAxNzh9.vV38CrufF4GbBhO1v9CtYNxxQpncc2owiWWLvDlwRIs
