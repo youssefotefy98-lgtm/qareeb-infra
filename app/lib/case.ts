@@ -1,3 +1,5 @@
+import { numberFrom, typedProblem } from "@/lib/numbers";
+
 /** The patient's file: medical history, mobility and weight, reports, and what the family would like in the provider */
 export type Health = {
   conditions: string[]; history: string; surgeries: boolean | null; surgeriesNote: string; mobility: string; weight: string;
@@ -25,11 +27,11 @@ export const labels = (keys: string[] | null | undefined, from: Record<string, s
 export const EMPTY_HEALTH: Health = { conditions: [], history: "", surgeries: null, surgeriesNote: "", mobility: "", weight: "" };
 export const isShift = (kind?: string | null) => kind === "shift_12" || kind === "shift_24";
 /** The questions that must be answered: surgeries always, mobility for shifts */
-export const healthReady = (h: Health, shift: boolean) => h.surgeries !== null && (!shift || !!h.mobility);
+export const healthReady = (h: Health, shift: boolean) => h.surgeries !== null && (!shift || (!!h.mobility && !typedProblem("weight", h.weight)));
 
 export const toCase = (h: Health, wishes: Wishes, shift: boolean) => ({
   conditions: h.conditions, history: h.history, surgeries: h.surgeries, surgeries_note: h.surgeriesNote,
-  ...(shift ? { mobility: h.mobility, weight_kg: h.weight } : {}), wishes,
+  ...(shift ? { mobility: h.mobility, weight_kg: numberFrom(h.weight) } : {}), wishes,
 });
 export const fromCase = (c: CaseData): Health => ({
   conditions: c.conditions, history: c.history || "", surgeries: c.surgeries, surgeriesNote: c.surgeries_note || "",

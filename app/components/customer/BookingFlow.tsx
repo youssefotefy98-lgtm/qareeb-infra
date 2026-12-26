@@ -15,6 +15,7 @@ import ProviderPicker from "@/components/customer/ProviderPicker";
 import ProviderCard from "@/components/customer/ProviderCard";
 import { EMPTY_HEALTH, healthReady, isShift, sendCaseFile, toCase, type Health, type Wishes } from "@/lib/case";
 import { HealthFields, ReportPicker, WishFields } from "./CaseFields";
+import { numberFrom, typedProblem } from "@/lib/numbers";
 
 type Zone = { id: number; name_ar: string };
 type Service = { id: number; name_ar: string; kind: "quick" | "shift_12" | "shift_24"; hours: number; description: string | null };
@@ -117,7 +118,7 @@ export default function BookingFlow() {
   const canNext = useMemo(() => {
     if (step === 1) return mode === "package" ? !!pkg : !!f.serviceId;
     if (step === 2) return !!f.zoneId && f.district.trim().length >= 2 && f.address.trim().length >= 8 && (f.when === "asap" || !!f.at);
-    if (step === 3) return f.patientName.trim().length >= 2 && healthReady(health, shift);
+    if (step === 3) return f.patientName.trim().length >= 2 && !typedProblem("age", f.age) && healthReady(health, shift);
     if (step === 4) return !!providers && (!providers.length || providerId !== undefined);
     if (step === 5) return f.name.trim().length >= 2 && (f.abroad ? foreign(f.phone) && f.localName.trim().length >= 2 && egyptian(f.localPhone) : egyptian(f.phone));
     return true;
@@ -131,7 +132,7 @@ export default function BookingFlow() {
     const at = visitAt();
     const { data, error } = await supabase.rpc("public_book", {
       p_customer_name: f.name, p_phone: f.phone, p_patient_name: f.patientName,
-      p_age: f.age ? Number(f.age) : null, p_gender: f.gender || null, p_address: f.address, p_zone: f.zoneId,
+      p_age: numberFrom(f.age), p_gender: f.gender || null, p_address: f.address, p_zone: f.zoneId,
       p_service: f.serviceId, p_scheduled_at: at, p_urgent: urgent,
       p_diagnosis: f.diagnosis || null, p_allergies: f.allergies || null, p_note: f.note || null,
       p_promo: mode === "package" ? null : f.promo || null, p_partner_code: f.ref || null, p_accept_terms: agree,
@@ -273,12 +274,13 @@ export default function BookingFlow() {
               <input className="input" value={f.patientName} onChange={(e) => set("patientName", e.target.value)} /></div>
             <div className="grid-2">
               <div className="field"><label>السن</label>
-                <input className="input" type="number" inputMode="numeric" min={0} max={120} value={f.age} onChange={(e) => set("age", e.target.value)} /></div>
+                <input className="input" inputMode="numeric" aria-invalid={!!typedProblem("age", f.age)} value={f.age} onChange={(e) => set("age", e.target.value)} /></div>
               <div className="field"><label>النوع</label>
                 <select className="select" value={f.gender} onChange={(e) => set("gender", e.target.value)}>
                   <option value="">—</option><option value="male">ذكر</option><option value="female">أنثى</option>
                 </select></div>
             </div>
+            {typedProblem("age", f.age) && <div className="small" role="alert" style={{ color: "var(--danger)" }}>{typedProblem("age", f.age)}</div>}
             <div className="field"><label>حالة المريض باختصار</label>
               <textarea className="textarea" value={f.diagnosis} onChange={(e) => set("diagnosis", e.target.value)} placeholder="مثلاً: جرح سكر في القدم، بعد عملية قلب، على أكسجين، طريح الفراش" />
               <div className="small muted">بتساعدنا نختار الممرض المناسب ونحدد السعر صح.</div></div>

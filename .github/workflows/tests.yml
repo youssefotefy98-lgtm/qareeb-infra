@@ -37,3 +37,5 @@ jobs:
         run: npx -y node@22 --experimental-strip-types --no-warnings tests/web/hosts.test.mjs
       - name: Readings
         run: npx -y node@22 --experimental-strip-types --no-warnings tests/web/vitals.test.mjs
+      - name: Impossible numbers
+        run: npx -y node@22 --experimental-strip-types --no-warnings tests/web/numbers.test.mjs

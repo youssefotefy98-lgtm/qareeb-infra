@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText } from "@/lib/format";
+import { LIMITS, numberFrom } from "@/lib/numbers";
 
 type Limits = Record<string, string>;
 const ROWS: { label: string; min?: string; max?: string }[] = [
@@ -41,12 +42,19 @@ export default function CareSettings() {
     const nums = FIELDS.filter((k) => (l[k] || "").trim() !== "");
     const bad = (text: string) => setMsg({ kind: "danger", text });
     if (!nums.length) return bad("اكتب حد واحد على الأقل، زي ما الدكتور كتبه.");
-    if (nums.some((k) => !(Number(l[k]) > 0))) return bad("الحدود لازم تبقى أرقام.");
-    const crossed = ROWS.find((r) => r.min && r.max && l[r.min] && l[r.max] && Number(l[r.min]) >= Number(l[r.max]));
+    const n = Object.fromEntries(nums.map((k) => [k, numberFrom(l[k])]));
+    if (nums.some((k) => n[k] === null)) return bad("الحدود لازم تبقى أرقام.");
+    // a limit outside what the nurse can type would never alert
+    for (const r of ROWS) for (const k of [r.min, r.max]) {
+      if (!k || n[k] == null) continue;
+      const [lo, hi] = LIMITS[k.slice(0, -4) as keyof typeof LIMITS];
+      if (n[k]! < lo || n[k]! > hi) return bad(`${r.label}: الحد لازم يبقى بين ${lo} و${hi}.`);
+    }
+    const crossed = ROWS.find((r) => r.min && r.max && n[r.min] != null && n[r.max] != null && n[r.min]! >= n[r.max]!);
     if (crossed) return bad(`${crossed.label}: "أقل من" لازم يبقى أصغر من "أعلى من".`);
     const by = (l.approved_by || "").trim();
     if (by.length < 3) return bad("اكتب اسم الدكتور اللي اعتمد الحدود. من غيره التنبيه بيفضل مقفول.");
-    const value = { ...Object.fromEntries(nums.map((k) => [k, Number(l[k])])), approved_by: by, approved_on: new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" }) };
+    const value = { ...n, approved_by: by, approved_on: new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" }) };
     if (await put("vital_limits", value, `التنبيه شغال بالحدود اللي اعتمدها ${by}.`)) { setOn(true); setL((x) => ({ ...x, approved_on: value.approved_on })); }
   }
   async function stop() {

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { cairoLocalToIso, errorText } from "@/lib/format";
+import { numberFrom, typedProblem } from "@/lib/numbers";
 
 type Zone = { id: number; name_ar: string };
 type Service = { id: number; name_ar: string; kind: string };
@@ -56,6 +57,7 @@ export default function NewRequestModal({ onClose, onCreated, phone = "" }: { on
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (f.patientId === "new" && typedProblem("age", f.age)) { setError(typedProblem("age", f.age)!); return; }
     setBusy(true); setError("");
     try {
       let customerId = customer?.id;
@@ -70,7 +72,7 @@ export default function NewRequestModal({ onClose, onCreated, phone = "" }: { on
       let patientId = f.patientId;
       if (patientId === "new") {
         const { data, error } = await supabase.from("patients").insert({
-          customer_id: customerId, full_name: f.patientName.trim(), age: f.age ? Number(f.age) : null,
+          customer_id: customerId, full_name: f.patientName.trim(), age: numberFrom(f.age),
           gender: f.gender || null, diagnosis: f.diagnosis || null, allergies: f.allergies || null,
           address: f.address.trim(), zone_id: f.zoneId ? Number(f.zoneId) : null,
         }).select("id").single();
@@ -150,7 +152,8 @@ export default function NewRequestModal({ onClose, onCreated, phone = "" }: { on
               </div>
               <div className="field">
                 <label>السن</label>
-                <input className="input" type="number" min={0} max={120} value={f.age} onChange={(e) => set("age", e.target.value)} />
+                <input className="input" inputMode="numeric" value={f.age} onChange={(e) => set("age", e.target.value)} />
+                {typedProblem("age", f.age) && <span className="small" role="alert" style={{ color: "var(--danger)" }}>{typedProblem("age", f.age)}</span>}
               </div>
               <div className="field">
                 <label>النوع</label>
