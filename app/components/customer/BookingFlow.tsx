@@ -10,6 +10,8 @@ import { DISTRICTS } from "@/lib/districts";
 import { PKG_GROUPS, cadence, pct } from "@/lib/packages";
 import RefundPolicy from "@/components/customer/RefundPolicy";
 import type { PublicPkg } from "@/lib/public-data";
+import { EMPTY_HEALTH, healthReady, isShift, sendCaseFile, toCase, type Health, type Wishes } from "@/lib/case";
+import { HealthFields, ReportPicker, WishFields } from "./CaseFields";
 
 type Zone = { id: number; name_ar: string };
 type Service = { id: number; name_ar: string; kind: "quick" | "shift_12" | "shift_24"; hours: number; description: string | null };
@@ -62,6 +64,10 @@ export default function BookingFlow() {
     name: "", phone: "", abroad: params.get("abroad") === "1", localName: "", localPhone: "", note: "", promo: "", ref: (params.get("ref") || "").toUpperCase(),
   });
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
+  const [health, setHealth] = useState<Health>(EMPTY_HEALTH);
+  const [wishes, setWishes] = useState<Wishes>({});
+  const [reports, setReports] = useState<File[]>([]);
+  const [tab, setTab] = useState<"case" | "wishes">("case");      // the two halves of the patient step
   const [packages, setPackages] = useState<PublicPkg[]>([]);
   const [pkgSlug, setPkgSlug] = useState<string>(params.get("package") || "");
   const [mode, setMode] = useState<"single" | "package">(params.get("package") ? "package" : "single");
@@ -81,15 +87,19 @@ export default function BookingFlow() {
   }, [supabase]);
 
   const service = services.find((s) => s.id === f.serviceId);
+  const shift = isShift(service?.kind);
   const urgent = f.when === "asap" && service?.kind === "quick" && !pkg;
 
   const canNext = useMemo(() => {
     if (step === 1) return mode === "package" ? !!pkg : !!f.serviceId;
     if (step === 2) return !!f.zoneId && f.district.trim().length >= 2 && f.address.trim().length >= 8 && (f.when === "asap" || !!f.at);
-    if (step === 3) return f.patientName.trim().length >= 2;
+    if (step === 3) return f.patientName.trim().length >= 2 && healthReady(health, shift);
     if (step === 4) return f.name.trim().length >= 2 && (f.abroad ? foreign(f.phone) && f.localName.trim().length >= 2 && egyptian(f.localPhone) : egyptian(f.phone));
     return true;
-  }, [step, f]);
+  }, [step, f, health, shift]);
+  // the patient step has two tabs: the arrows go through both
+  const next = () => { if (step === 3 && tab === "case") setTab("wishes"); else setStep(step + 1); window.scrollTo(0, 0); };
+  const back = () => { if (step === 3 && tab === "wishes") setTab("case"); else setStep(step - 1); window.scrollTo(0, 0); };
 
   async function submit() {
     setBusy(true); setError("");
@@ -104,10 +114,13 @@ export default function BookingFlow() {
       p_package: mode === "package" && pkg ? pkg.id : null,
       ...(f.abroad ? { p_local_name: f.localName, p_local_phone: f.localPhone } : {}),
     });
-    setBusy(false);
-    if (error) { setError(errorText(error)); return; }
+    if (error) { setBusy(false); setError(errorText(error)); return; }
+    // the request is in: if the file does not follow, the tracking page asks for it again
+    await supabase.rpc("public_case_save", { p_token: data.token, p_data: toCase(health, wishes, shift) });
+    let failed = false;
+    if (shift) for (const file of reports) if (await sendCaseFile(data.token, "report", file)) failed = true;
     sendOrigin(data.token, said);
-    router.push(`/t/${data.token}?new=1`);
+    router.push(`/t/${data.token}?new=1${failed ? "&files=failed" : ""}`);
   }
 
   return (
@@ -220,6 +233,11 @@ export default function BookingFlow() {
         {step === 3 && (
           <>
             <h2 className="m-title">بيانات المريض</h2>
+            <div className="seg" role="tablist">
+              <button type="button" role="tab" aria-selected={tab === "case"} className={tab === "case" ? "on" : ""} onClick={() => setTab("case")}>حالة المريض</button>
+              <button type="button" role="tab" aria-selected={tab === "wishes"} className={tab === "wishes" ? "on" : ""} onClick={() => setTab("wishes")}>مواصفات مقدم الخدمة</button>
+            </div>
+            {tab === "wishes" ? <WishFields w={wishes} set={setWishes} /> : <>
             <div className="field"><label>اسم المريض</label>
               <input className="input" value={f.patientName} onChange={(e) => set("patientName", e.target.value)} /></div>
             <div className="grid-2">
@@ -235,6 +253,11 @@ export default function BookingFlow() {
               <div className="small muted">بتساعدنا نختار الممرض المناسب ونحدد السعر صح.</div></div>
             <div className="field"><label>عنده حساسية من أي دوا؟ (اختياري)</label>
               <input className="input" value={f.allergies} onChange={(e) => set("allergies", e.target.value)} /></div>
+            <HealthFields h={health} set={setHealth} shift={shift} />
+            {shift && <ReportPicker files={reports} set={setReports} />}
+            {health.surgeries === null && <div className="small muted">جاوب على سؤال العمليات الجراحية عشان تكمّل.</div>}
+            {shift && !health.mobility && <div className="small muted">اختار طبيعة الحركة عشان تكمّل.</div>}
+            </>}
           </>
         )}
 
@@ -298,9 +321,9 @@ export default function BookingFlow() {
         )}
 
         <div className="grid-2" style={{ marginTop: 4 }}>
-          {step > 1 ? <button type="button" className="btn" onClick={() => setStep(step - 1)}>رجوع</button> : <span />}
+          {step > 1 ? <button type="button" className="btn" onClick={back}>رجوع</button> : <span />}
           {step < 5
-            ? <button type="button" className="btn btn-primary" disabled={!canNext} onClick={() => setStep(step + 1)}>التالي</button>
+            ? <button type="button" className="btn btn-primary" disabled={!canNext} onClick={next}>التالي</button>
             : <button type="button" className="btn btn-primary" disabled={busy || !agree} onClick={submit}>{busy ? "بيسجل..." : "ابعت الطلب"}</button>}
         </div>
         <div className="small muted" style={{ textAlign: "center", marginTop: 8 }}>بعد ما تبعت الطلب، هنراجع الحالة ونبعتلك السعر النهائي، ولينك تتابع منه.</div>

@@ -14,14 +14,18 @@ export default function Earnings({ s }: { s: Summary | null }) {
   const supabase = supabaseBrowser();
   const [rows, setRows] = useState<Row[]>([]);
   useEffect(() => { supabase.rpc("my_earnings").then(({ data }: { data: Row[] | null }) => setRows(data || [])); }, [supabase]);
+  const [taken, setTaken] = useState<{ code: number; starts_at: string; amount: number }[]>([]);
+  useEffect(() => { supabase.rpc("my_standing").then(({ data }: { data: { taken: typeof taken } | null }) => setTaken(data?.taken || [])); }, [supabase]);
+  const cut = taken.reduce((t, x) => t + Number(x.amount), 0);
   const gross = Number(s?.cycle_earnings ?? 0);
   const cash = Math.max(0, rows.reduce((t, r) => t + Number(r.cash), 0));
   return (
     <div className="m-card">
-      <div className="small muted">{cash > gross ? "كاش معاك زيادة عن مستحقك" : "هتقبض عن الدورة دي"}</div>
-      <div className="big">{money(Math.abs(gross - cash))}</div>
+      <div className="small muted">{cash + cut > gross ? (cut > 0 ? "عليك لقريب" : "كاش معاك زيادة عن مستحقك") : "هتقبض عن الدورة دي"}</div>
+      <div className="big">{money(Math.abs(gross - cash - cut))}</div>
       {s && <div className="small muted">الدورة من {date(s.cycle_start)} لحد {date(s.cycle_end)}، والقبض بعد ما تخلص</div>}
       {cash > 0 && <div className="small" style={{ marginTop: 6 }}>مستحقك {money(gross)}، منهم {money(cash)} كاش استلمته من العملاء</div>}
+      {taken.map((x) => <div key={x.code + x.starts_at} className="small" style={{ marginTop: 6, color: "var(--danger)" }}>خصم {money(x.amount)}: رجوع في شيفت {dayText(x.starts_at)} (طلب #{x.code})</div>)}
       {rows.length === 0 ? <div className="small" style={{ marginTop: 10 }}>لسه مفيش زيارات خلصت في الدورة دي.</div> : (
         <details className="j-more" style={{ marginTop: 10 }}>
           <summary>تفاصيل الزيارات ({rows.length})</summary>

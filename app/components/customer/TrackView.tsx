@@ -9,6 +9,7 @@ import PaymentCard, { type Payment } from "./PaymentCard";
 import RefundPolicy from "./RefundPolicy";
 import CancelBox, { type Quote } from "./CancelBox";
 import SuppliesCard from "./SuppliesCard";
+import CaseCard from "./CaseCard";
 import FamilyReports, { type FamilyReport } from "./FamilyReports";
 import InstallApp from "@/components/InstallApp";
 import { clock, dayText, endText, shiftNow } from "@/lib/journey";
@@ -147,6 +148,7 @@ export default function TrackView({ token }: { token: string }) {
         {params.get("card") === "waiting" && Number(t.payment?.left) > 0 && <div className="alert alert-info">لسه مستنيين رد البنك على الدفع. ماتدفعش تاني، وهنبعتلك على واتساب أول ما يتأكد.</div>}
         <SuppliesCard token={token} />
         <FamilyReports reports={t.reports || []} sessions={Number(t.sessions) || 1} />
+        {!cancelled && !done && <CaseCard token={token} filesFailed={params.get("files") === "failed"} />}
         {t.payment && depositFirst && <PaymentCard token={token} code={t.code} p={t.payment} requestStatus={t.status} onDone={load} sessions={Number(t.sessions) || 1} week={Number(t.unit_price || 0) * Math.ceil(7 / Math.max(Number(t.every_days) || 1, 1))} />}
         {depositFirst && <RefundPolicy fee={fee} isPackage={Number(t.sessions) > 1} />}
         {cancelled ? (

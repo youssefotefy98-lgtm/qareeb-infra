@@ -5,9 +5,11 @@ import { useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText, money } from "@/lib/format";
 import { clock, dayText, endText, inText, shiftNow } from "@/lib/journey";
+import { OutCost, usePolicy } from "@/components/nurse/ShiftRules";
 import EmergencyButton from "@/components/nurse/EmergencyButton";
 import CashCollect from "@/components/nurse/CashCollect";
 import PatientHistory from "@/components/nurse/PatientHistory";
+import PatientCase from "@/components/nurse/PatientCase";
 
 export type Visit = {
   visit_id: string; status: string; request_code: number; service: string; service_kind: string;
@@ -38,6 +40,7 @@ export default function VisitCard({ v, female, busy, msg, adminPhone, action, on
   const supabase = supabaseBrowser();
   const [sheet, setSheet] = useState<"late" | "problem" | null>(null);
   const [kind, setKind] = useState("");
+  const rules = usePolicy();
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
   const [info, setInfo] = useState<{ kind: "danger" | "success"; text: string } | null>(null);
@@ -122,6 +125,7 @@ export default function VisitCard({ v, female, busy, msg, adminPhone, action, on
       {phase >= 2 && <CashCollect visitId={v.visit_id} collected={Number(v.cash_collected || 0)} onDone={reload} />}
       {phase >= 1 && <EmergencyButton visitId={v.visit_id} adminPhone={adminPhone} />}
 
+      <PatientCase visitId={v.visit_id} />
       <PatientHistory visitId={v.visit_id} />
 
       <dl className="kv" style={{ marginTop: 14 }}>
@@ -151,6 +155,7 @@ export default function VisitCard({ v, female, busy, msg, adminPhone, action, on
               <h2>إيه المشكلة؟</h2>
               <div className="j-opts">{PROBLEMS.filter((p) => p.k !== "cannot_go" || phase < 2).map((p) => <button key={p.k} className={"btn" + (kind === p.k ? " btn-primary" : "")} onClick={() => setKind(p.k)}>{p.label}</button>)}</div>
               <textarea className="textarea" value={note} onChange={(e) => setNote(e.target.value)} placeholder="تفاصيل سريعة (اختياري)" />
+              {kind === "cannot_go" && <OutCost startsAt={v.starts_at} rules={rules} />}
               <button className="btn btn-primary m-btn-main" style={{ marginTop: 0 }} disabled={saving || !kind} onClick={problem}>{saving ? "بيبعت..." : "بلّغ الإدارة"}</button>
               {adminPhone && <a className="btn btn-block" href={`tel:${adminPhone}`}>📞 كلم الإدارة</a>}
             </>}

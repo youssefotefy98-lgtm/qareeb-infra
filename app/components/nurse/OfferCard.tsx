@@ -2,9 +2,11 @@
 
 import "@/app/journey.css";
 import { useState } from "react";
+import Link from "next/link";
 import { count } from "@/lib/packages";
 import { durationText, money } from "@/lib/format";
 import { clock, dayText, inText, personText } from "@/lib/journey";
+import { OfferCase } from "./PatientCase";
 
 export type Offer = {
   offer_id: string; status: "sent" | "accepted"; request_code: number; service: string; service_kind: string; hours: number;
@@ -47,6 +49,7 @@ export function OfferCard({ o, female, busy, onReply }: { o: Offer; female: bool
         {(o.age || o.gender) && <div className={o.diagnosis || o.hours > 1 ? "" : "wide"}><span>المريض</span><b>{personText(o.age ?? null, o.gender ?? null)}</b></div>}
         {o.hours > 1 && <div className={o.age || o.gender ? "" : "wide"}><span>المدة</span><b>{Number(o.hours)} ساعة</b></div>}
         {o.diagnosis && <div className={o.hours > 1 || !(o.age || o.gender) ? "wide" : ""}><span>التشخيص</span><b>{o.diagnosis}</b></div>}
+        <OfferCase offerId={o.offer_id} />
         {many && <div className="wide"><span>الجدول</span><b>{Number(o.every_days) > 1 ? "يوم بعد يوم" : "كل يوم"} بنفس الميعاد، {money(Number(o.amount) / Number(o.sessions))} لكل {quick ? "جلسة" : "يوم"}</b></div>}
         {o.note && <div className="wide"><span>ملاحظة الإدارة</span><b>{o.note}</b></div>}
       </div>
@@ -77,7 +80,7 @@ export function OfferCard({ o, female, busy, onReply }: { o: Offer; female: bool
       )}
       <div className="j-note">
         {o.price_confirmed === false && "المبلغ ممكن يزيد بعد مراجعة الحالة، ومش هيقل. "}
-        الاسم والعنوان بيظهروا بعد ما الإدارة تأكد.{many ? " الموافقة على الباقة كلها، ولو حصل ظرف في يوم بلّغ الإدارة بدري." : ""}
+        الاسم والعنوان بيظهروا بعد ما الإدارة تأكد.{many ? " الموافقة على الباقة كلها، ولو حصل ظرف في يوم بلّغ الإدارة بدري." : ""} <Link href="/nurse/account#rules">قواعد الرجوع بعد التأكيد</Link>
       </div>
     </div>
   );
@@ -110,6 +113,7 @@ export function WaitingCard({ o, female, busy, onWithdraw }: { o: Offer; female:
       ) : (
         <button className="btn btn-ghost btn-sm" style={{ marginTop: 10 }} disabled={busy} onClick={() => setSure(true)}>حصل ظرف ومش هقدر أروح</button>
       )}
+      <div className="small muted" style={{ marginTop: 6 }}>لحد ما الإدارة تأكد عليك {female ? "تقدري تعتذري" : "تقدر تعتذر"} من غير ما حاجة تتحسب.</div>
     </div>
   );
 }
