@@ -49,6 +49,7 @@ def callback(t, key=KEY):
 def ok(name): print("PASS", name, flush=True)
 ADMIN, MONA = ("00000000-0000-0000-0000-00000000000d", "admin@test"), ("00000000-0000-0000-0000-0000000000b1", "n1@test")
 q("update settings set value='false' where key='card_on'")
+q("insert into availability (nurse_id, day, quick, quick_slots) values ('10000000-0000-0000-0000-000000000001', ((now() + interval '25 days') at time zone 'Africa/Cairo')::date, true, '{morning,evening,night}') on conflict (nurse_id, day) do update set quick = true, quick_slots = excluded.quick_slots")   # she is asked by herself
 if __name__ == "__main__":
   try:
     with sync_playwright() as p:
