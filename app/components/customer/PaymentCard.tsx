@@ -83,7 +83,7 @@ export default function PaymentCard({ token, code, p, requestStatus, onDone, ses
           ? <>الخدمة بتتدفع مقدماً: {verb} <b>{money(p.deposit_left)}</b> والممرض بيتأكد بعد ما الفلوس توصل.</>
           : <>{verb} <b>{money(p.deposit_left)}</b> والممرض بيتأكد بعد ما الفلوس توصل، والباقي بعد الزيارة. تقدر تدفع المبلغ كامل لو تحب.</>}</div>
       ) : (
-        <div className="small">المتبقي عليك <b>{money(p.left)}</b>{p.card ? "." : requestStatus === "completed" ? "، حوّله على أي وسيلة من دول." : "، تقدر تدفعه دلوقتي أو بعد الزيارة."}</div>
+        <div className="small">المتبقي عليك <b>{money(p.left)}</b>{requestStatus === "completed" ? p.card ? "." : "، حوّله على أي وسيلة من دول." : "، تقدر تدفعه دلوقتي أو بعد الزيارة."}</div>
       )}
 
       {rejected && pending.length === 0 && (
@@ -125,7 +125,7 @@ export default function PaymentCard({ token, code, p, requestStatus, onDone, ses
 
       {p.card && <>
         <button className="btn btn-primary" disabled={busy || !amount} onClick={payByCard}>{busy ? "بنفتح صفحة الدفع..." : `💳 ادفع ${money(amount)} بالفيزا أو ماستركارد`}</button>
-        <div className="small muted">بيانات الكارت بتتكتب عند شركة الدفع، ومابتوصلش لينا.</div>
+        <div className="small muted">بيانات الكارت بتتكتب عند شركة الدفع، ومابتوصلش لينا. مش معاك كارت؟ كلمنا على واتساب ونرتّب الدفع كاش.</div>
       </>}
 
       {!p.card && <details className="pay-form" open={needDeposit && pending.length === 0}>

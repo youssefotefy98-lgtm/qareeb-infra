@@ -22,7 +22,8 @@ a `domain`, or the sessions mix again. Old `qareeb-admin` links to customer and 
 and a Proxy Host with SSL in Nginx Proxy Manager (to `qareeb-app:3000`) **before** the build that uses it goes live.
 
 ## Card payments
-Built for PayTabs (Egypt) and off until the company has an account. While off: part of a quick visit up front, the rest after it.
+Built for PayTabs (Egypt) and off until the company has an account. What is due is the same on or off: part of a quick visit up front and the rest after it, a shift in full, a package week by week.
+On, clients pay by card instead of transfer; cash stays possible for whoever needs it.
 The one switch is `settings.card_on`, on the prices page. It stays locked until the server has the keys.
 
 To release the code (cards still off), in this order, close together, because the old app reads columns migration 076 removes:

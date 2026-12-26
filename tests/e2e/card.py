@@ -1,5 +1,5 @@
 """Paying by card, from the family's page to the refund, with a local stand-in for PayTabs (never the real one):
-turn cards on -> price -> refused card -> paid -> repeated callback -> forged callback -> nurse sees no client amounts
+turn cards on -> price -> refused card -> first part paid -> the rest paid -> repeated callback -> forged callback -> nurse sees no client amounts
 -> management gives the money back. Needs the app started with PAYTABS_URL=http://127.0.0.1:8099, PAYTABS_PROFILE_ID=1
 and PAYTABS_SERVER_KEY=test-key. Leaves cards off."""
 import os, sys, json, hmac, hashlib, re, threading, time, urllib.request, urllib.error
@@ -65,15 +65,15 @@ if __name__ == "__main__":
         q(f"select set_config('request.jwt.claim.sub','{ADMIN[0]}',false); select set_request_price('{rid}', 450, null)")
         fam = b.new_context(**phone).new_page()
         fam.goto(f"{BASE}/t/{tok}", wait_until="networkidle")
-        expect(fam.get_by_role("button", name=re.compile("450.*بالفيزا"))).to_be_visible()
+        expect(fam.get_by_role("button", name=re.compile("100.*بالفيزا"))).to_be_visible()
         body = fam.inner_text("body"); assert "عربون" not in body and "إنستاباي" not in body and "لو لغيت، فلوسك بترجع إزاي؟" in body, body
         fam.screenshot(path=OUT + "/card/2-family-pay.png", full_page=True)
         fam.get_by_role("button", name=re.compile("بالفيزا")).click(); fam.get_by_role("button", name="ارفض", exact=True).click()
         expect(fam.get_by_text("الدفع ماتمش", exact=False)).to_be_visible(timeout=15000); assert q(f"select paid_amount from requests where id='{rid}'") == "0.00"
         fam.screenshot(path=OUT + "/card/3-family-refused.png", full_page=True); ok("كارت مرفوض: رسالة واضحة ومفيش حاجة اتسجلت")
         fam.get_by_role("button", name=re.compile("بالفيزا")).click(); fam.get_by_role("button", name="ادفع", exact=True).click(); fam.wait_for_url(re.compile("card=done"), timeout=15000)
-        expect(fam.get_by_text("✓ الدفع تم", exact=False)).to_be_visible(timeout=15000); assert q(f"select payment_status from requests where id='{rid}'") == "paid"
-        fam.screenshot(path=OUT + "/card/4-family-paid.png", full_page=True); ok("الأسرة تدفع كامل قبل الخدمة")
+        expect(fam.get_by_text("✓ الدفع تم", exact=False)).to_be_visible(timeout=15000); assert q(f"select payment_status from requests where id='{rid}'") == "deposit_paid"
+        fam.screenshot(path=OUT + "/card/4-family-paid.png", full_page=True); ok("الأسرة تدفع دفعة التأكيد بالفيزا")
         assert not re.search("مريض|تجربة|01066660001|غيار", json.dumps(sent, ensure_ascii=False)), sent; ok("شركة الدفع بيوصلها رقم الطلب والمبلغ بس")
         done = trans[-1]
         assert callback(done) == 200 and callback(done) == 200 and q(f"select count(*) from payments where request_id='{rid}'") == "1"; ok("نفس الإشعار مرتين: دفعة واحدة")
@@ -87,16 +87,18 @@ if __name__ == "__main__":
         nur.on("response", lambda r: got.append(r) if "/rest/v1/" in r.url else None)
         nur.goto(BASE + "/nurse/visits", wait_until="networkidle")
         mine = next(v for r in got if "my_visits" in r.url for v in r.json() if v["request_code"] == int(q(f"select code from requests where id='{rid}'")))
-        assert not [k for k in mine if re.search("left|total|paid|deposit|price", k)] and 450 not in [v for v in mine.values() if not isinstance(v, bool)], mine
-        assert not re.search(r"\b450\b", nur.inner_text("body")); expect(nur.get_by_role("button", name="استلمت كاش من العميل")).to_have_count(0)
-        nur.screenshot(path=OUT + "/card/5-nurse-visit.png", full_page=True); ok("تطبيق الممرضة مابيوصلوش حساب العميل ومفيش كاش")
+        assert not [k for k in mine if re.search("left|total|paid|deposit|price", k)] and not {450, 350} & set(v for v in mine.values() if isinstance(v, (int, float))), mine
+        assert not re.search(r"\b450\b", nur.inner_text("body"))
+        nur.screenshot(path=OUT + "/card/5-nurse-visit.png", full_page=True); ok("تطبيق الممرضة مابيوصلوش حساب العميل")
+        fam.goto(f"{BASE}/t/{tok}", wait_until="networkidle"); fam.get_by_role("button", name=re.compile("350.*بالفيزا")).click(); fam.get_by_role("button", name="ادفع", exact=True).click(); fam.wait_for_url(re.compile("card=done"), timeout=15000)
+        assert q(f"select payment_status from requests where id='{rid}'") == "paid"; done = trans[-1]; ok("الأسرة تدفع الباقي بالفيزا")
 
         # management gives it back
         q(f"select set_config('request.jwt.claim.sub','{ADMIN[0]}',false); select cancel_request('{rid}', 'customer', 'تجربة')")
         adm.goto(BASE + "/admin/requests", wait_until="networkidle")
-        r = adm.evaluate("""async (a) => { const r = await fetch('/api/admin/card', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(a)}); return [r.status, await r.json()] }""", {"request": rid, "amount": 450})
+        r = adm.evaluate("""async (a) => { const r = await fetch('/api/admin/card', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(a)}); return [r.status, await r.json()] }""", {"request": rid, "amount": 350})
         assert r[0] == 200, r; assert sent[-1]["tran_type"] == "refund" and sent[-1]["tran_ref"] == done["tran_ref"]
-        assert q(f"select sum(amount) from payments where request_id='{rid}' and kind='refund'") == "450.00"; ok("الإدارة ترجّع المبلغ على نفس الكارت")
+        assert q(f"select sum(amount) from payments where request_id='{rid}' and kind='refund'") == "350.00"; ok("الإدارة ترجّع المبلغ على نفس الكارت")
         r = nur.evaluate("""async (a) => (await fetch('/api/admin/card', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(a)})).status""", {"request": rid, "amount": 1})
         assert r in (401, 403, 404), r; ok("الممرضة ماتقدرش ترجّع فلوس")
         b.close()

@@ -1,9 +1,8 @@
--- 076: card payment before the service, and nothing about the client's money in the nurse app
---   settings.card_on is the one switch. Off (until the company has an account with a payment company): everything is
---   collected as before, part of a quick visit up front and the rest after it, by transfer or cash.
---   On: every new request is paid in full by card before the nurse is confirmed (packages week by week, each ahead),
---   transfer details are no longer given out and nurses cannot record cash.
---   Requests whose price was already agreed keep the terms they were given.
+-- 076: card payment, and nothing about the client's money in the nurse app
+--   settings.card_on is the one switch, off until the company has an account with a payment company.
+--   Off: transfer as before. On: the client pays by card from the tracking page and transfer details are no longer given out.
+--   What is due and when is the same in both: part of a quick visit up front and the rest after it, a shift in full ahead,
+--   a package week by week. Cash stays possible for whoever needs it: the nurse or management records it.
 --   In both cases the nurse app never receives what the client paid or owes.
 
 create or replace function pg_temp.patch(p_fn regprocedure, p_from text, p_to text) returns void language plpgsql as $$
@@ -15,7 +14,7 @@ end $$;
 
 -- ---------- 1. What is due before the service ----------
 insert into settings (key, value) values ('card_on', 'false'::jsonb) on conflict (key) do nothing;
--- the fee kept when the nurse had already set off was "the deposit": same amount, its own name, since the deposit goes away with cards
+-- the fee kept when the nurse had already set off was "the deposit": same amount, its own name, so changing one does not change the other
 insert into settings (key, value) select 'trip_fee', coalesce((select value from settings where key = 'deposit_default'), '100'::jsonb)
 on conflict (key) do nothing;
 select pg_temp.patch('refund_quote(uuid,text)', $a$setting_int('deposit_default', 100)$a$, $a$setting_int('trip_fee', 100)$a$);
@@ -29,7 +28,6 @@ returns numeric language sql stable security definer set search_path = public as
   select least(coalesce(p_total, 0), round(case
     when not setting_bool('payment_required', true) then 0
     when coalesce(p_sessions, 1) > 1 then coalesce(p_unit, 0) * least(p_sessions, ceil(7.0 / greatest(p_every, 1)))
-    when setting_bool('card_on', false) then coalesce(p_total, 0)
     else coalesce((select (value ->> p_service::text)::numeric from settings where key = 'deposit_by_service'),
                   case when (select kind from services where id = p_service) = 'quick' then setting_int('deposit_default', 100) end,
                   p_total, 0) end))
@@ -48,9 +46,6 @@ select pg_temp.patch('confirm_move(uuid)', 'العربون (% ج) لسه ماو�
 -- the nurse types what the family handed over; a wrong amount is refused without saying what is owed
 select pg_temp.patch('nurse_record_cash(uuid,numeric)', $a$raise exception 'المتبقي على العميل % ج بس', coalesce(r.total, 0) - r.paid_amount;$a$,
   $a$raise exception 'المبلغ ده أكبر من المطلوب من العميل. راجعه، ولو صح كلم الإدارة';$a$);
-select pg_temp.patch('nurse_record_cash(uuid,numeric)', $a$select * into v from visits where id = p_visit;$a$,
-  $a$if setting_bool('card_on', false) then raise exception 'الدفع كله لقريب بالفيزا. ماتستلمش كاش من العميل'; end if;
-  select * into v from visits where id = p_visit;$a$);
 
 drop function my_visits(boolean);
 drop function my_visits_base(boolean);
@@ -59,7 +54,7 @@ returns table (
   visit_id uuid, status visit_status, request_code int, service text, service_kind service_kind,
   starts_at timestamptz, ends_at timestamptz, patient_name text, age smallint, gender text,
   diagnosis text, allergies text, address text, lat double precision, lng double precision, zone text,
-  amount numeric, note text, late_minutes int, cash_collected numeric, cash_allowed boolean,
+  amount numeric, note text, late_minutes int, cash_collected numeric,
   session_no smallint, sessions smallint,
   district text, distance_km numeric, leave_at timestamptz, eta_at timestamptz, door_code text, late_notices int,
   problem_kind text, problem_at timestamptz,
@@ -71,7 +66,6 @@ language sql stable security definer set search_path = public as $$
          coalesce(v.nurse_amount, r.nurse_amount), r.admin_note, v.late_minutes,
          -- only what this nurse took in hand and recorded
          coalesce((select sum(pm.amount) from payments pm where pm.request_id = r.id and pm.collected_by_nurse = v.nurse_id and pm.status = 'confirmed' and pm.kind = 'payment'), 0),
-         not setting_bool('card_on', false),
          v.session_no, r.sessions,
          p.district, d.km, v.starts_at - make_interval(mins => travel_minutes(d.km) + 10),
          v.eta_at, v.door_code, v.late_notices, v.problem_kind, v.problem_at,

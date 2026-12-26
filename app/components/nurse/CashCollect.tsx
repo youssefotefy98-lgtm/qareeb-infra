@@ -5,7 +5,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText, money } from "@/lib/format";
 
 /** At the patient's home: the family handed the nurse cash. What the client paid or owes is never sent to this app */
-export default function CashCollect({ visitId, allowed, collected, onDone }: { visitId: string; allowed: boolean; collected: number; onDone: () => void }) {
+export default function CashCollect({ visitId, collected, onDone }: { visitId: string; collected: number; onDone: () => void }) {
   const supabase = supabaseBrowser();
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState("");
@@ -22,10 +22,10 @@ export default function CashCollect({ visitId, allowed, collected, onDone }: { v
 
   return (
     <div className="cash-box">
-      <div className="small">{allowed ? "💰 الدفع لقريب مباشرة. لو الأسرة أصرّت تدفعلك كاش، سجّل اللي استلمته هنا." : "💳 الدفع كله لقريب. ماتستلمش فلوس من الأسرة."}</div>
+      <div className="small">💰 الدفع لقريب مباشرة. ماتطلبش كاش، ولو الأسرة احتاجت تدفعلك كاش سجّل اللي استلمته هنا.</div>
       {collected > 0 && <div className="small muted">سجلت معاك كاش {money(collected)} على الزيارة دي.</div>}
-      {allowed && !open && <button className="btn btn-sm" style={{ marginTop: 6 }} onClick={() => setOpen(true)}>استلمت كاش من العميل</button>}
-      {allowed && open && (
+      {!open && <button className="btn btn-sm" style={{ marginTop: 6 }} onClick={() => setOpen(true)}>استلمت كاش من العميل</button>}
+      {open && (
         <div className="row" style={{ gap: 6, marginTop: 6, flexWrap: "nowrap" }}>
           <input className="input" type="number" inputMode="numeric" min={1} value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="المبلغ اللي استلمته" />
           <button className="btn btn-sm btn-primary" disabled={busy || !Number(amount)} onClick={save}>سجّل</button>
