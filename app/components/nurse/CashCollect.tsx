@@ -4,11 +4,11 @@ import { useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText, money } from "@/lib/format";
 
-/** At the patient's home: the customer chose to hand the rest to the nurse in cash */
-export default function CashCollect({ visitId, left, collected, onDone }: { visitId: string; left: number; collected: number; onDone: () => void }) {
+/** At the patient's home: the family handed the nurse cash. What the client paid or owes is never sent to this app */
+export default function CashCollect({ visitId, allowed, collected, onDone }: { visitId: string; allowed: boolean; collected: number; onDone: () => void }) {
   const supabase = supabaseBrowser();
   const [open, setOpen] = useState(false);
-  const [amount, setAmount] = useState(String(left));
+  const [amount, setAmount] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: "danger" | "success"; text: string } | null>(null);
 
@@ -22,16 +22,12 @@ export default function CashCollect({ visitId, left, collected, onDone }: { visi
 
   return (
     <div className="cash-box">
-      {left > 0 ? (
-        <div className="small">💰 المتبقي على العميل <b>{money(left)}</b>. الأفضل يحوّله لقريب من اللينك اللي وصله، ولو أصرّ يدفعلك كاش سجّله هنا.</div>
-      ) : (
-        <div className="small" style={{ color: "var(--success)" }}>✓ العميل دفع الحساب كامل لقريب، متاخدش منه فلوس.</div>
-      )}
+      <div className="small">{allowed ? "💰 الدفع لقريب مباشرة. لو الأسرة أصرّت تدفعلك كاش، سجّل اللي استلمته هنا." : "💳 الدفع كله لقريب. ماتستلمش فلوس من الأسرة."}</div>
       {collected > 0 && <div className="small muted">سجلت معاك كاش {money(collected)} على الزيارة دي.</div>}
-      {left > 0 && !open && <button className="btn btn-sm" style={{ marginTop: 6 }} onClick={() => setOpen(true)}>استلمت كاش من العميل</button>}
-      {open && (
+      {allowed && !open && <button className="btn btn-sm" style={{ marginTop: 6 }} onClick={() => setOpen(true)}>استلمت كاش من العميل</button>}
+      {allowed && open && (
         <div className="row" style={{ gap: 6, marginTop: 6, flexWrap: "nowrap" }}>
-          <input className="input" type="number" inputMode="numeric" min={1} max={left} value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="المبلغ اللي استلمته" />
+          <input className="input" type="number" inputMode="numeric" min={1} value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="المبلغ اللي استلمته" />
           <button className="btn btn-sm btn-primary" disabled={busy || !Number(amount)} onClick={save}>سجّل</button>
           <button className="btn btn-sm btn-ghost" onClick={() => setOpen(false)}>إلغاء</button>
         </div>

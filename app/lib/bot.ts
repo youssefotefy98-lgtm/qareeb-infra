@@ -45,7 +45,7 @@ const PRICE_TALK = /سعر|بكام|اسعار|تكلف|تمن|جنيه/;
 const isOne = (input: string, list: string[]) => list.some((w) => norm(w) === norm(input).replace(/[.!،]+$/, ""));
 
 type PayInfo = { required: boolean; deposit_due: number; deposit_left: number; left: number; status: string;
-  instapay: string | null; wallet: string | null; account_name: string | null };
+  card?: boolean; instapay: string | null; wallet: string | null; account_name: string | null };
 
 /** How much to transfer now and where; null when nothing is due before the visit */
 export async function paymentText(token: string, code: number, channel: string): Promise<string | null> {
@@ -56,7 +56,8 @@ export async function paymentText(token: string, code: number, channel: string):
   if (t?.price_confirmed === false) return null;
   if (!p || !p.required || Number(p.deposit_left) <= 0 || p.status === "waived") return null;
   const what = Number(t?.sessions) > 1 ? (Number(p.deposit_left) >= Number(p.left) ? "قيمة الباقة" : "أول أسبوع من الباقة")
-    : Number(p.deposit_left) >= Number(p.left) ? "المبلغ" : "العربون";
+    : Number(p.deposit_left) >= Number(p.left) ? "المبلغ" : "دفعة تأكيد الحجز";
+  if (p.card) return `💳 عشان الحجز يتأكد والممرض يتحرك، ادفع ${what} ${Number(p.deposit_left)} ج بالفيزا من لينك المتابعة: ${SITE_URL}/t/${token}`;
   const L = [`💳 عشان الحجز يتأكد والممرض يتحرك، حوّل ${what} ${Number(p.deposit_left)} ج` +
     (Number(p.left) > Number(p.deposit_left) ? ` (أو المبلغ كامل ${Number(p.left)} ج)` : "") + "."];
   if (p.instapay) L.push(`إنستاباي: ${p.instapay}`);

@@ -44,6 +44,12 @@ for (const { url, body } of payloads) {
     if (ev === 'shift_open' && body.patient && ((body.patient.address && text.includes(body.patient.address)) || (body.customer?.phone && text.includes(body.customer.phone)))) { fails.push(`${who} leaks the address/phone to all nurses`); continue; }
     // "transfer to:" must be followed by where to transfer
     if (/(على|ج\)?):\s*\n\s*واكتب في ملاحظة/.test(text)) { fails.push(`${who} says "transfer to:" with no InstaPay/wallet after it`); continue; }
+    // a nurse is told their own pay, never what the client pays, paid or owes
+    if (m.to === 'nurse' && wf === '02' && (/المتبقي|دافع|إجمالي/.test(text)
+      || (text.match(/[\d.,]+(?= ج(?![\u0600-\u06ff]))/g) || []).some((x) => ![body.request?.nurse_amount].some((own) => Number(own) === Number(x.replace(/,/g, '')))))) { fails.push(`${who} shows the nurse an amount that is not their own pay: ${text}`); continue; }
+    if (/عربون/.test(text)) { fails.push(`${who} says عربون`); continue; }
+    // once cards are on nobody is sent transfer details
+    if (body.pay?.card && /إنستاباي|محفظة|صورة التحويل/.test(text)) { fails.push(`${who} asks for a transfer while cards are on`); continue; }
     // a customer never gets the nurse's phone number
     if (m.to === 'customer' && body.nurse?.phone && text.includes(body.nurse.phone)) { fails.push(`${who} gives the nurse's phone to the customer`); continue; }
     // the family hears from a person, not from an automatic message, that the patient is urgent; and the report is promised only when it is there

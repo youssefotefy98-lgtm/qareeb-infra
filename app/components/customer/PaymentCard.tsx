@@ -6,7 +6,7 @@ import { money } from "@/lib/format";
 export type Payment = {
   required: boolean; deposit_due: number; paid: number; status: string; left: number; deposit_left: number;
   items: { amount: number; method: string; status: string; note: string | null; at: string }[];
-  instapay: string | null; wallet: string | null; account_name: string | null;
+  card?: boolean; instapay: string | null; wallet: string | null; account_name: string | null;
 };
 
 const METHODS = [
@@ -16,8 +16,8 @@ const METHODS = [
 ];
 
 // Tracking page: what to pay, where to send it, and the receipt upload
-export default function PaymentCard({ token, code, p, requestStatus, onDone, sessions = 1 }: {
-  token: string; code: number; p: Payment; requestStatus: string; onDone: () => void; sessions?: number;
+export default function PaymentCard({ token, code, p, requestStatus, onDone, sessions = 1, week = 0 }: {
+  token: string; code: number; p: Payment; requestStatus: string; onDone: () => void; sessions?: number; week?: number;
 }) {
   const pending = p.items.filter((i) => i.status === "pending");
   const rejected = p.items.filter((i) => i.status === "rejected").slice(-1)[0];
@@ -28,6 +28,7 @@ export default function PaymentCard({ token, code, p, requestStatus, onDone, ses
   const [ref, setRef] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
+  const verb = p.card ? "ادفع" : "حوّل";
   const [msg, setMsg] = useState<{ kind: "danger" | "success"; text: string } | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
 
@@ -38,8 +39,20 @@ export default function PaymentCard({ token, code, p, requestStatus, onDone, ses
 
   const copy = (v: string) => { navigator.clipboard.writeText(v); setCopied(v); setTimeout(() => setCopied(null), 1500); };
   const choices = needDeposit && p.deposit_left < p.left
-    ? [{ v: p.deposit_left, label: `${sessions > 1 ? "أول أسبوع" : "العربون"} ${money(p.deposit_left)}`, hint: sessions > 1 ? "والباقي أسبوع بأسبوع" : "والباقي بعد الزيارة" }, { v: p.left, label: `${sessions > 1 ? "الباقة كاملة" : "المبلغ كامل"} ${money(p.left)}`, hint: "وخلاص مفيش حساب بعد كده" }]
+    ? [{ v: p.deposit_left, label: `${sessions > 1 ? "أول أسبوع" : "تأكيد الحجز"} ${money(p.deposit_left)}`, hint: sessions > 1 ? "والباقي أسبوع بأسبوع" : "والباقي بعد الزيارة" }, { v: p.left, label: `${sessions > 1 ? "الباقة كاملة" : "المبلغ كامل"} ${money(p.left)}`, hint: "وخلاص مفيش حساب بعد كده" }]
+    : p.card && !needDeposit && sessions > 1 && week > 0 && week < p.left
+    ? [{ v: week, label: `الأسبوع الجاي ${money(week)}`, hint: "والباقي أسبوع بأسبوع" }, { v: p.left, label: `باقي الباقة ${money(p.left)}`, hint: "وخلاص مفيش حساب بعد كده" }]
     : null;
+
+  async function payByCard() {
+    setBusy(true); setMsg(null);
+    const res = await fetch("/api/card/start", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, amount }) }).catch(() => null);
+    const j = await res?.json().catch(() => ({})) || {};
+    if (j.url) { window.location.href = j.url; return; }        // stays busy while the payment page opens
+    setBusy(false);
+    if (j.paid) { onDone(); return; }
+    setMsg({ kind: "danger", text: j.error || "حصلت مشكلة، جرّب تاني" });
+  }
 
   async function send() {
     setMsg(null);
@@ -60,17 +73,17 @@ export default function PaymentCard({ token, code, p, requestStatus, onDone, ses
   return (
     <div className="m-card stack pay-card" id="pay">
       <div className="row-between">
-        <b>{sessions > 1 ? (needDeposit ? "ادفع أول أسبوع عشان الباقة تتأكد" : "دفع الباقة") : fullUpfront ? "ادفع عشان الحجز يتأكد" : needDeposit ? "أكّد حجزك بالعربون" : requestStatus === "completed" ? "باقي الحساب" : "الدفع"}</b>
+        <b>{sessions > 1 ? (needDeposit ? "ادفع أول أسبوع عشان الباقة تتأكد" : "دفع الباقة") : fullUpfront ? "ادفع عشان الحجز يتأكد" : needDeposit ? "ادفع وأكّد حجزك" : requestStatus === "completed" ? "باقي الحساب" : "الدفع"}</b>
         <span className={"chip " + (p.paid > 0 ? "chip-success" : "chip-warning")}>{p.paid > 0 ? `اتدفع ${money(p.paid)}` : "لسه مادفعتش"}</span>
       </div>
       {needDeposit ? (
         <div className="small">{sessions > 1
-          ? <>الباقة بتتدفع أسبوع بأسبوع: حوّل <b>{money(p.deposit_left)}</b> دلوقتي والممرض بيتأكد بعد ما الفلوس توصل، وهنفكرك قبل الأسبوع اللي بعده.</>
+          ? <>الباقة بتتدفع أسبوع بأسبوع: {verb} <b>{money(p.deposit_left)}</b> دلوقتي والممرض بيتأكد بعد ما الفلوس توصل، وهنفكرك قبل الأسبوع اللي بعده.</>
           : fullUpfront
-          ? <>الشيفتات والرعاية بتتدفع مقدماً: حوّل <b>{money(p.deposit_left)}</b> والممرض بيتأكد بعد ما الفلوس توصل.</>
-          : <>الحجز بيتأكد والممرض بيتحرك بعد ما العربون يوصل. تقدر تدفع المبلغ كامل لو تحب.</>}</div>
+          ? <>الخدمة بتتدفع مقدماً: {verb} <b>{money(p.deposit_left)}</b> والممرض بيتأكد بعد ما الفلوس توصل.</>
+          : <>{verb} <b>{money(p.deposit_left)}</b> والممرض بيتأكد بعد ما الفلوس توصل، والباقي بعد الزيارة. تقدر تدفع المبلغ كامل لو تحب.</>}</div>
       ) : (
-        <div className="small">المتبقي عليك <b>{money(p.left)}</b>{requestStatus === "completed" ? "، حوّله على أي وسيلة من دول." : "، تقدر تدفعه دلوقتي أو بعد الزيارة."}</div>
+        <div className="small">المتبقي عليك <b>{money(p.left)}</b>{p.card ? "." : requestStatus === "completed" ? "، حوّله على أي وسيلة من دول." : "، تقدر تدفعه دلوقتي أو بعد الزيارة."}</div>
       )}
 
       {rejected && pending.length === 0 && (
@@ -80,7 +93,7 @@ export default function PaymentCard({ token, code, p, requestStatus, onDone, ses
         <div className="alert alert-info small">بنراجع تحويل {money(pending.reduce((s, i) => s + Number(i.amount), 0))} دلوقتي، هنأكدلك على واتساب.</div>
       )}
 
-      {(p.instapay || p.wallet) ? (
+      {p.card ? null : (p.instapay || p.wallet) ? (
         <div className="pay-dest">
           {p.instapay && (
             <button type="button" className="pay-line" onClick={() => copy(p.instapay!)}>
@@ -110,7 +123,12 @@ export default function PaymentCard({ token, code, p, requestStatus, onDone, ses
         </div>
       )}
 
-      <details className="pay-form" open={needDeposit && pending.length === 0}>
+      {p.card && <>
+        <button className="btn btn-primary" disabled={busy || !amount} onClick={payByCard}>{busy ? "بنفتح صفحة الدفع..." : `💳 ادفع ${money(amount)} بالفيزا أو ماستركارد`}</button>
+        <div className="small muted">بيانات الكارت بتتكتب عند شركة الدفع، ومابتوصلش لينا.</div>
+      </>}
+
+      {!p.card && <details className="pay-form" open={needDeposit && pending.length === 0}>
         <summary>حوّلت؟ ابعت لنا إثبات التحويل</summary>
         <div className="stack" style={{ marginTop: 10 }}>
           <label className="field">
@@ -132,7 +150,7 @@ export default function PaymentCard({ token, code, p, requestStatus, onDone, ses
           </label>
           <button className="btn btn-primary" disabled={busy || !amount} onClick={send}>{busy ? "بيتبعت..." : "ابعت"}</button>
         </div>
-      </details>
+      </details>}
       {msg && <div className={"alert alert-" + msg.kind}>{msg.text}</div>}
     </div>
   );
