@@ -2,6 +2,7 @@
 auth and storage are answered locally (users come from the JWT the test browser carries)."""
 import base64, json, subprocess, uuid, urllib.request, urllib.error
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from jwt import token
 
 PGRST = "http://127.0.0.1:3010"
 PASS = ["authorization", "prefer", "accept", "content-type", "range", "accept-profile", "content-profile", "range-unit"]
@@ -67,6 +68,12 @@ class H(BaseHTTPRequestHandler):
             if self.command == "PUT":
                 return self.reply(200, {"id": p.rstrip("/").split("/")[-1]})
             return self.reply(200, {"users": []})
+        if p.startswith("/auth/v1/token"):   # password sign-in: any password but "wrong" opens the account with this email
+            b = json.loads(self.body() or b"{}"); email = str(b.get("email") or "")
+            uid = subprocess.run(["psql", "-X", "-tA", "-h", "/tmp/pg", "-p", "5544", "-U", "postgres", "-d", "qareeb_e2e", "-v", "e=" + email], input="select id from auth.users where email = :'e'", capture_output=True, text=True).stdout.strip()
+            if not uid or b.get("password") == "wrong": return self.reply(400, {"error_code": "invalid_credentials", "msg": "Invalid login credentials"})
+            return self.reply(200, {"access_token": token("authenticated", uid, email), "token_type": "bearer", "expires_in": 604800, "refresh_token": "r",
+                                    "user": {"id": uid, "aud": "authenticated", "role": "authenticated", "email": email, "app_metadata": {}, "user_metadata": {}, "created_at": "2026-01-01T00:00:00Z"}})
         if p.startswith("/auth/v1/logout"): return self.reply(204)
         if p.startswith("/auth/v1/"): return self.reply(200, {})
         if p.startswith("/storage/v1/"):

@@ -1,6 +1,6 @@
 import "server-only";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { SITE_URL } from "@/lib/site";
+import { NURSE_URL, SITE_URL } from "@/lib/site";
 import type { BotReply } from "@/lib/bot";
 
 /**
@@ -38,7 +38,7 @@ async function statusFor(phone: string): Promise<string | null> {
   }
   if (["screening", "interview"].includes(a.stage)) L.push(`تختار أو تغيّر الميعاد من هنا: ${SITE_URL}/join/${a.token}`);
   if (a.stage === "orientation") L.push(`تختار الميعاد وتشوف تفاصيله من هنا: ${SITE_URL}/join/${a.token}`, "وجهّز الفيش من دلوقتي عشان بياخد كام يوم.");
-  if (["documents", "accepted"].includes(a.stage)) L.push(`التطبيق: ${SITE_URL}/nurse`);
+  if (["documents", "accepted"].includes(a.stage)) L.push(`التطبيق: ${NURSE_URL}/nurse`);
   return L.filter(Boolean).join("\n");
 }
 

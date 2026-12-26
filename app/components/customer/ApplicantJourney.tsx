@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { durationText, errorText } from "@/lib/format";
 import { STEP_OF } from "@/lib/hiring";
+import { NURSE_URL } from "@/lib/site";
 import StepTrack from "@/components/StepTrack";
 
 type Orientation = { id: string; starts_at: string; minutes: number; mode: string; place: string };
@@ -171,12 +172,12 @@ export default function ApplicantJourney({ token }: { token: string }) {
                     {info.docs_status === "approved" ? "ورقك اتقبل" : info.docs_status === "pending" ? "ورقك وصل وبنراجعه" : info.docs_status === "rejected" ? "ورقك محتاج تعديل" : `ارفع ورقك: ${papers}`}</li>
                   <li className={info.contract ? "ok" : ""}>{info.contract ? "وافقت على العقد" : "وافق على عقد العمل الحر"}</li>
                 </ul>
-                <a className="btn btn-primary" href="/nurse">افتح التطبيق</a>
+                <a className="btn btn-primary" href={`${NURSE_URL}/nurse`}>افتح التطبيق</a>
                 <div className="small muted">ادخل بالرقم والباسورد اللي وصلوك على الواتساب.</div>
               </>
             ))}
         </StepTrack>
-        {doneAll && <a className="btn btn-primary btn-block" style={{ marginTop: 12 }} href="/nurse">افتح التطبيق وسجّل إتاحتك</a>}
+        {doneAll && <a className="btn btn-primary btn-block" style={{ marginTop: 12 }} href={`${NURSE_URL}/nurse`}>افتح التطبيق وسجّل إتاحتك</a>}
       </div>
     </div>
   );

@@ -36,3 +36,6 @@ Never run `run.sh` against the production database: it drops and recreates the d
 - `node --experimental-strip-types tests/bot/brain.test.mjs`: the bot's fixed rules (no database, no model). Runs in CI.
 - `tests/bot/flow.mjs`: whole conversations on the website and WhatsApp against the local stack (see its header).
 - `tests/bot/cases.mjs`: real-life messages for the model itself. `build` them, run them with n8n "Qareeb 09t", then `check`.
+
+## Site addresses
+- `node --experimental-strip-types tests/web/hosts.test.mjs`: which address each page belongs to, and where old links go. Runs in CI.

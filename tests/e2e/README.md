@@ -24,3 +24,4 @@ PostgREST version the server runs, and `gateway.py` standing in for Supabase's l
 
 Screenshots go to `$E2E_OUT` (default `/tmp/qareeb-e2e`). Never point these at the production database.
 5. `python3 apps.py` checks that the three apps install (manifest, icons, install card on Android and iPhone) and pick up a new version.
+11. `python3 separate_sites.py`: the three sites open side by side, refresh, old links, sign-in on the wrong address (needs the build in its header).

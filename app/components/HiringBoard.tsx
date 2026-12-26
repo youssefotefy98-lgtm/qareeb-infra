@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { cairoLocalToIso, dateTime, durationText, errorText, waLink } from "@/lib/format";
 import { CATEGORY_SHORT, INTERVIEW_QUESTIONS, ORIENTATION_TOPICS, PASS_SCORE, STEPS, STEP_OF, interviewResult } from "@/lib/hiring";
-import { SITE_URL } from "@/lib/site";
+import { NURSE_URL, SITE_URL } from "@/lib/site";
 import DocsReview from "@/components/DocsReview";
 import HiringSources from "@/components/HiringSources";
 import { sourceText } from "@/lib/team";
@@ -205,7 +205,7 @@ function ApplicantDetail({ a, next, session, zones, onChanged, onSessions }: { a
   const passOrientation = async (note: string) => {
     if (await run(() => supabase.rpc("decide_orientation", { p_applicant: a.id, p_result: "pass", p_note: note || null }), "عدّى الأورينتيشن.")) await makeAccount();
   };
-  const accountText = account ? `أهلاً ${first} 👋 أهلاً بيك في فريق قريب 💚\nادخل على التطبيق: ${SITE_URL}/nurse\nرقمك: ${account.phone}\nالباسورد: ${account.password}\n\nفاضل عليك حاجتين من التطبيق: ترفع ورقك والفيش، وتوافق على عقد العمل الحر. أول ما نراجعهم حسابك بيتفعل.` : "";
+  const accountText = account ? `أهلاً ${first} 👋 أهلاً بيك في فريق قريب 💚\nادخل على التطبيق: ${NURSE_URL}/nurse\nرقمك: ${account.phone}\nالباسورد: ${account.password}\n\nفاضل عليك حاجتين من التطبيق: ترفع ورقك والفيش، وتوافق على عقد العمل الحر. أول ما نراجعهم حسابك بيتفعل.` : "";
   const remind = (text: string, label: string) => <a className="btn" target="_blank" rel="noreferrer" href={waLink(a.phone, `أهلاً ${first} 👋 معاك قريب. ${text}`) || "#"}>{label}</a>;
   const waive = (
     <button className="btn btn-sm" disabled={busy} onClick={() => run(() => supabase.rpc("waive_criminal_record", { p_nurse: a.nurse_id, p_days: 30 }), "الفيش اتأجل 30 يوم. هيوصله تذكير قبلها، ولو المدة خلصت الطلبات الجديدة هتقف عنه.")}>
@@ -272,8 +272,8 @@ function ApplicantDetail({ a, next, session, zones, onChanged, onSessions }: { a
             </ul>
             <div className="row">
               <button className={"btn" + (next.who === "us" && next.text.startsWith("راجع") ? " btn-primary" : "")} onClick={() => setReviewing(true)}>{n?.docs_status === "pending" || (fish && !fish.verified) ? "راجع الورق" : "افتح الورق"}</button>
-              {a.stage === "documents" && ["missing", "rejected"].includes(n?.docs_status || "") && remind(`فاضل ترفع ورقك والفيش من التطبيق وتبعتهم للمراجعة: ${SITE_URL}/nurse`, "فكّره بالورق")}
-              {a.stage === "documents" && n?.docs_status === "approved" && !n.contract_accepted_at && remind(`ورقك اتقبل، فاضل توافق على عقد العمل الحر من التطبيق عشان حسابك يتفعل: ${SITE_URL}/nurse/contract`, "فكّره بالعقد")}
+              {a.stage === "documents" && ["missing", "rejected"].includes(n?.docs_status || "") && remind(`فاضل ترفع ورقك والفيش من التطبيق وتبعتهم للمراجعة: ${NURSE_URL}/nurse`, "فكّره بالورق")}
+              {a.stage === "documents" && n?.docs_status === "approved" && !n.contract_accepted_at && remind(`ورقك اتقبل، فاضل توافق على عقد العمل الحر من التطبيق عشان حسابك يتفعل: ${NURSE_URL}/nurse/contract`, "فكّره بالعقد")}
               {!fish && waive}
             </div>
             {a.stage === "documents" && <div className="small muted">أول ما الورق يتقبل والعقد يتوافق عليه، الحساب بيتفعل لوحده ويوصله رسالة.</div>}

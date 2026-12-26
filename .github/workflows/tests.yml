@@ -33,3 +33,5 @@ jobs:
         run: sh tests/run.sh
       - name: Bot rules
         run: npx -y node@22 --experimental-strip-types --no-warnings tests/bot/brain.test.mjs
+      - name: Site addresses
+        run: npx -y node@22 --experimental-strip-types --no-warnings tests/web/hosts.test.mjs
