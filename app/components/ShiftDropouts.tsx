@@ -58,7 +58,7 @@ export default function ShiftDropouts() {
         {rows?.length === 0 && <div className="card empty">محدش رجع في شيفت لحد دلوقتي ✓</div>}
         {list.map((d) => (
           <div key={d.id} className="a-row" style={{ cursor: "default" }}>
-            <span><b>{d.nurses?.full_name}</b><small>{KIND[d.kind]} {notice(d)}{d.was_moving ? " وهو في الطريق" : d.was_confirmed ? "، وكان مأكد" : ""}</small></span>
+            <span><b>{d.nurses?.full_name}</b><small>{d.kind === "replaced" && d.was_moving ? "اتبدّل" : KIND[d.kind]} {notice(d)}{d.was_moving ? " وهو في الطريق" : d.was_confirmed ? "، وكان مأكد" : ""}</small></span>
             <span><small>{d.visits ? <Link href={`/admin/requests?r=${d.visits.request_id}`}>#{d.visits.requests?.code} · {d.visits.requests?.patients?.full_name}</Link> : null} · {whenText(d.starts_at)}</small>
               <small>{[d.reason && REASON[d.reason], d.note].filter(Boolean).join("، ") || "من غير سبب مكتوب"}</small></span>
             <span className="a-row-end">

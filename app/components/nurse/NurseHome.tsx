@@ -20,7 +20,7 @@ export type Summary = {
   full_name: string; gender: string | null; points: number; rating: number | null;
   cycle_start: string; cycle_end: string; cycle_earnings: number; cycle_visits: number;
 };
-type NextVisit = { visit_id: string; status: string; service: string; starts_at: string; leave_at: string | null; address: string; district: string | null };
+type NextVisit = { visit_id: string; status: string; service: string; starts_at: string; leave_at: string | null; address: string; district: string | null; problem_kind: string | null };
 const MOVING = ["on_the_way", "arrived", "started", "handed_over"];
 
 export default function NurseHome() {
@@ -68,7 +68,7 @@ export default function NurseHome() {
 
   const open = offers.filter((o) => o.status === "sent" && (!o.expires_at || new Date(o.expires_at).getTime() > Date.now()));
   const waiting = offers.filter((o) => o.status === "accepted");
-  const next = visits.find((v) => MOVING.includes(v.status)) || visits[0];
+  const next = visits.find((v) => MOVING.includes(v.status)) || visits.find((v) => v.problem_kind !== "cannot_go");   // not the one she said she cannot go to
 
   return (
     <>
