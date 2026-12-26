@@ -24,7 +24,8 @@ PostgREST version the server runs, and `gateway.py` standing in for Supabase's l
 
 12. `python3 shift_times.py`: a shift from start to end, closing early, the next day of a package, correcting the times.
 
-13. `python3 choose_provider.py`: the family picks who comes, she says no and they pick again, free now, the repeating week, the experience certificate.
+13. `python3 patient_case.py`: the patient's file from booking to the nurse, and the ID photo.
+14. `python3 choose_provider.py`: the family picks who comes, she says no and they pick again, free now, the repeating week, the experience certificate.
 
 Screenshots go to `$E2E_OUT` (default `/tmp/qareeb-e2e`). Never point these at the production database.
 5. `python3 apps.py` checks that the three apps install (manifest, icons, install card on Android and iPhone) and pick up a new version.

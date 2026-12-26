@@ -51,7 +51,8 @@ with sync_playwright() as p:
             fam.get_by_role("button", name="التالي").click()
             field(fam, "اسم المريض").fill(PATIENT)
             fam.get_by_placeholder("مثلاً: جرح سكر في القدم").fill("جرح سكر في القدم اليمين")
-            fam.get_by_role("button", name="التالي").click()
+            fam.get_by_role("button", name="لا", exact=True).click()                     # no past surgeries
+            fam.get_by_role("button", name="التالي").click(); fam.get_by_role("button", name="التالي").click()   # past the wishes tab
             choose_for_me(fam)
             field(fam, "اسمك").fill("أم اختبار")
             fam.get_by_placeholder("01xxxxxxxxx").fill("0109" + STAMP + "12")

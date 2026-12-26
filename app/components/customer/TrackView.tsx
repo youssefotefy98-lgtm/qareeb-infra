@@ -8,6 +8,7 @@ import { dateTime, errorText, money, waLink } from "@/lib/format";
 import PaymentCard, { type Payment } from "./PaymentCard";
 import CancelBox, { type Quote } from "./CancelBox";
 import SuppliesCard from "./SuppliesCard";
+import CaseCard from "./CaseCard";
 import FamilyReports, { type FamilyReport } from "./FamilyReports";
 import ChosenProvider from "./ChosenProvider";
 import type { SeenProvider } from "@/lib/providers";
@@ -151,6 +152,7 @@ export default function TrackView({ token }: { token: string }) {
         {!cancelled && !booked && !done && !t.nurse_out && (pv || t.can_choose) && <ChosenProvider token={token} seen={pv} canChoose={!!t.can_choose} sessions={Number(t.sessions) || 1} onDone={load} />}
         <SuppliesCard token={token} />
         <FamilyReports reports={t.reports || []} sessions={Number(t.sessions) || 1} />
+        {!cancelled && !done && <CaseCard token={token} filesFailed={params.get("files") === "failed"} />}
         {t.payment && depositFirst && <PaymentCard token={token} code={t.code} p={t.payment} requestStatus={t.status} onDone={load} sessions={Number(t.sessions) || 1} />}
         {cancelled ? (
           <div className="alert alert-danger">
