@@ -56,7 +56,7 @@ export default function NurseAccount() {
             {payouts.map((p) => (
               <div key={p.id} className="row-between" style={{ padding: "8px 0", borderBottom: "1px solid var(--border)" }}>
                 <div className="small">{p.period_start} ← {p.period_end}{Number(p.deductions) > 0 && <div className="muted">{t("اتخصم {deductions} كاش معاك", { deductions: money(p.deductions) })}</div>}</div>
-                <div style={{ textAlign: "left" }}><b>{money(p.net)}</b><div className={"small " + (p.status === "paid" ? "" : "muted")}>{p.status === "paid" ? t("✓ اتقبض") : t("لسه")}</div></div>
+                <div style={{ textAlign: "end" }}><b>{money(p.net)}</b><div className={"small " + (p.status === "paid" ? "" : "muted")}>{p.status === "paid" ? t("✓ اتقبض") : t("لسه")}</div></div>
               </div>
             ))}
           </div>

@@ -37,7 +37,7 @@ ROLES = {
                "/admin/hiring", "/admin/partners", "/admin/supplies", "/admin/marketing", "/admin/marketing?tab=sources", "/admin/marketing?tab=steps", "/admin/finance", "/admin/pricing", "/admin/promos", "/admin/team", "/admin/team-care", "/admin/activity", "/nurse"]),
     "owner": (("00000000-0000-0000-0000-00000000000a", "owner@test"), ["/admin/team", "/admin/activity"]),
 }
-BAD_TEXT = re.compile(r"\bundefined\b|\bNaN\b|\[object Object\]|Invalid Date|\bnull\b(?! *ج)|Application error|Unhandled Runtime Error")
+BAD_TEXT = re.compile(r"\bundefined\b|\bNaN\b|\[object Object\]|Invalid Date|\bnull\b(?! *ج)|Application error|\{\w+\}|Unhandled Runtime Error")
 IGNORE = re.compile(r"realtime|websocket|favicon|Download the React DevTools|serviceWorker|push|/storage/v1/object/public")
 
 def run(only=None):

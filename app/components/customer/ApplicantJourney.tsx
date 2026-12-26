@@ -99,7 +99,7 @@ export default function ApplicantJourney({ token }: { token: string }) {
           </div>
           <div className="slot-grid">
             {slots.filter((s) => dayKey(s.slot) === day).map((s) => (
-              <button key={s.slot} type="button" aria-pressed={pick === s.slot} className={"btn btn-sm" + (pick === s.slot ? " btn-primary" : "")} onClick={() => setPick(s.slot)}>{s.label}</button>
+              <button key={s.slot} type="button" aria-pressed={pick === s.slot} className={"btn btn-sm" + (pick === s.slot ? " btn-primary" : "")} onClick={() => setPick(s.slot)}>{t(s.label)}</button>
             ))}
           </div>
           <button className="btn btn-primary" disabled={!pick || busy} onClick={() => book("book_interview", { p_at: pick })}>{busy ? "..." : t("احجز الميعاد ده")}</button>

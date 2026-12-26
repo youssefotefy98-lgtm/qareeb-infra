@@ -26,6 +26,7 @@ export function translate(lang: Lang, dict: Dict, text: string | null | undefine
   if (!text) return "";   // a label that is not in its list
   let out = text;
   if (lang === "en") {
+    if (/^\d{1,2}:\d\d [صم]$/.test(text)) return text.replace(/^0/, "").replace("ص", "am").replace("م", "pm");   // a time written by the database
     const found = dict[text] ?? dict[text.trim()] ?? dict[text.replaceAll(BRAND.ar, "{brand}")];
     if (found !== undefined) {
       const forms = found.split(" || ");

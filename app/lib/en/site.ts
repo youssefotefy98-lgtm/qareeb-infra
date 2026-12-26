@@ -705,7 +705,7 @@ const site: Dict = {
   "ممرض##wish": "Male nurse",
   "خبرة في حالة زي دي": "Experience with this kind of case",
   "متعود على كبار السن": "Used to caring for older people",
-  "صبور": "Patient",
+  "صبور": "Has patience",
   "هادي": "Calm",
   "بيحب يتكلم ويسلّي": "Talkative and good company",
   "يقدر يشيل المريض ويحركه": "Can lift and move the patient",
