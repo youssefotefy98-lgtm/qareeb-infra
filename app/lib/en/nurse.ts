@@ -399,7 +399,7 @@ const nurse: Dict = {
   "{service}{x}{x2} · طلب #{request_code}": "{service}{x}{x2} · request #{request_code}",
   "أيوه، {x}": "Yes, I'm coming",
   "مش هقدر": "I can't make it",
-  "لو حصل ظرف، لازم {x} قبل": "If something comes up, you must tell us before",
+  "لو حصل ظرف، لازم {x} قبل": "If something comes up, you must tell us before:",
   "تبلّغينا": "tell us",
   "تبلّغنا": "tell us",
   "باقي أقل من {late_hours} ساعة، فالرجوع من غير عذر بيوقف الطلبات الجديدة.": "Less than {late_hours} hours left, so going back without a good reason pauses new requests.",
