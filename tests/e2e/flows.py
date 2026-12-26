@@ -111,7 +111,7 @@ with sync_playwright() as p:
             shot(pg, "4a-nurse-new-offer")
             card.get_by_role("button", name=re.compile("أقدر أروح")).click()
             pg.wait_for_timeout(1500)
-            expect(pg.get_by_text("العميل يدفع العربون")).to_be_visible()   # the waiting steps
+            expect(pg.get_by_text("العميل يدفع العربون").first).to_be_visible()   # the waiting steps; she may be waiting on more than one
             shot(pg, "4-nurse-accepted")
             assert q(f"select count(*) from offers o join requests r on r.id=o.request_id join patients p on p.id=r.patient_id where p.full_name='{PATIENT}' and o.status='accepted'") == "1"
         step("الممرضة توافق على العرض من تطبيقها", nurse_accept)
