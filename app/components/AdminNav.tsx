@@ -16,6 +16,7 @@ const GROUPS: { title?: string; links: NavLink[] }[] = [
     { href: "/admin/live", label: "التتبع المباشر", icon: "live" },
     { href: "/admin/roster", label: "الروستر", icon: "roster" },
     { href: "/admin/availability", label: "إتاحة الممرضين", icon: "availability" },
+    { href: "/admin/supplies", label: "المستلزمات", icon: "supplies" },
   ] },
   { title: "الناس", links: [
     { href: "/admin/customers", label: "العملاء", icon: "customers" },
@@ -76,6 +77,7 @@ function Shell({ name, role, isOwner = false, children }: { name: string; role: 
   const badge: Record<string, number> = {
     "/admin": waiting,
     "/admin/requests": new Set(items.filter((i) => i.request_id && i.level > 1 && i.kind !== "complaint").map((i) => i.request_id)).size,
+    "/admin/supplies": items.filter((i) => i.kind.startsWith("supply_")).length,
     "/admin/nurses": docs, "/admin/hiring": hiring,
     "/admin/customers": items.filter((i) => i.kind === "complaint").length,
   };

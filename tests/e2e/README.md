@@ -20,6 +20,7 @@ PostgREST version the server runs, and `gateway.py` standing in for Supabase's l
 
 9. `python3 team_retention.py`: referral link, monthly question, who needs a call, hiring sources, where we are short.
 10. `python3 marketing.py`: tracked links, where a booking came from, and the marketing page (`PUSH_SECRET=test-secret`).
+11. `python3 pharmacy_supplies.py`: supplies from the visit report to the pharmacy's delivery.
 
 Screenshots go to `$E2E_OUT` (default `/tmp/qareeb-e2e`). Never point these at the production database.
 5. `python3 apps.py` checks that the three apps install (manifest, icons, install card on Android and iPhone) and pick up a new version.

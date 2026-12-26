@@ -42,6 +42,10 @@ export const QUEUE_KIND: Record<string, { label: string; action: string; detail?
   bot_emergency: { label: "طوارئ من الشات", action: "كلّمه واتساب", detail: chatText },
   bot_complaint: { label: "شكوى من الشات", action: "كلّمه واتساب", detail: chatText },
   bot_human: { label: "عايز يكلم حد من الفريق", action: "كلّمه واتساب", detail: chatText },
+  supply_problem: { label: "مشكلة في المستلزمات", action: "افتحها" },
+  supply_pharmacy: { label: "مستلزمات محتاجة صيدلية", action: "اختار صيدلية" },
+  supply_silent: { label: "الصيدلية ماردتش", action: "تابع" },
+  supply_late: { label: "المستلزمات اتأخرت", action: "تابع" },
   complaint: { label: "شكوى مفتوحة", action: "افتح الطلب" },
   docs: { label: "ورق ممرض مستني مراجعة", action: "راجع الورق" },
   interview: { label: "إنترفيو النهارده", action: "التفاصيل" },
@@ -53,6 +57,7 @@ export const fromChat = (i: QueueItem) => i.kind.startsWith("bot_");
 export function queueHref(i: QueueItem) {
   if (fromChat(i)) return waLink(i.phone, "أهلاً بيك 👋 معاك فريق قريب، وصلنا إنك محتاج تكلمنا. نقدر نساعدك في إيه؟") || "";
   if (i.request_id) return `/admin/requests?r=${i.request_id}`;
+  if (i.kind.startsWith("supply_")) return "/admin/supplies";
   if (i.kind === "docs") return `/admin/nurses?docs=${i.ref}`;
   if (i.kind.startsWith("interview")) return "/admin/hiring";
   return "/admin/customers?f=complaints";

@@ -25,9 +25,10 @@ that touches `supabase/` or `tests/` (`.github/workflows/tests.yml`).
 | 83_family_report | what the family reads from the visit report and what they never see, and the urgent-patient alert until it is followed up |
 | 85_team_retention | referral links, which source brings people who stay, who needs a call and why, the monthly question, where we are short |
 | 86_marketing | drafts that cannot go out by mistake, tracked links, where each customer came from, spend per customer, the weekly tool |
+| 87_pharmacy_supplies | supplies from a partner pharmacy: who may ask, the price and discount, approval, what the pharmacy sees and when, the next pharmacy, timers, settling |
 | n8n/messages.test.mjs | no empty texts, no "undefined/null", valid WhatsApp numbers, no leaked address or phone |
 
-`tests/n8n/wf01.js`, `wf02.js`, `wf05.js` are copies of the code nodes in n8n. After changing a message in n8n,
+`tests/n8n/wf01.js`, `wf02.js`, `wf05.js`, `wf11.js` are copies of the code nodes in n8n. After changing a message in n8n,
 copy the node's code here (or the other way round) so the test checks what is live.
 Never run `run.sh` against the production database: it drops and recreates the database it is given (`qareeb_test`).
 

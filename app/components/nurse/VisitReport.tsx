@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText } from "@/lib/format";
 import { CONDITION } from "@/lib/report";
+import SuppliesPicker, { type SupplyItem } from "./SuppliesPicker";
 
 const VITALS: { key: string; label: string; placeholder: string; mode: "text" | "decimal" }[] = [
   { key: "bp", label: "الضغط", placeholder: "120/80", mode: "text" },
@@ -25,9 +26,13 @@ export default function VisitReport({ visitId, isShift, female, onDone, onCancel
   const [privateNote, setPrivateNote] = useState("");
   const [nextTodo, setNextTodo] = useState("");
   const [supplies, setSupplies] = useState("");
+  const [list, setList] = useState<SupplyItem[]>([]);      // empty while ordering supplies is off
+  const [picked, setPicked] = useState<Record<string, number>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const g = (f: string, m: string) => (female ? f : m);
+
+  useEffect(() => { supabase.rpc("supply_list", { p_visit: visitId }).then(({ data }: { data: SupplyItem[] | null }) => setList(data || [])); }, [supabase, visitId]);
 
   // what is typed stays on this phone until the report is saved: opening the camera or a call can close the page
   const key = `qareeb-report-${visitId}`;
@@ -35,13 +40,13 @@ export default function VisitReport({ visitId, isShift, female, onDone, onCancel
   useEffect(() => {
     try {
       const d = JSON.parse(localStorage.getItem(key) || "null");
-      if (d) { setVitals(d.vitals || {}); setMeds(d.meds || ""); setNotes(d.notes || ""); setCondition(d.condition || ""); setPrivateNote(d.privateNote || ""); setNextTodo(d.nextTodo || ""); setSupplies(d.supplies || ""); }
+      if (d) { setVitals(d.vitals || {}); setMeds(d.meds || ""); setNotes(d.notes || ""); setCondition(d.condition || ""); setPrivateNote(d.privateNote || ""); setNextTodo(d.nextTodo || ""); setSupplies(d.supplies || ""); setPicked(d.picked || {}); }
     } catch { /* storage off or unreadable: start empty */ }
   }, [key]);
   useEffect(() => {
     if (!restored.current) { restored.current = true; return; }   // the first run would write the empty form over the draft
-    try { localStorage.setItem(key, JSON.stringify({ vitals, meds, notes, condition, privateNote, nextTodo, supplies })); } catch { /* storage off */ }
-  }, [key, vitals, meds, notes, condition, privateNote, nextTodo, supplies]);
+    try { localStorage.setItem(key, JSON.stringify({ vitals, meds, notes, condition, privateNote, nextTodo, supplies, picked })); } catch { /* storage off */ }
+  }, [key, vitals, meds, notes, condition, privateNote, nextTodo, supplies, picked]);
 
   async function submit() {
     if (!notes.trim() && Object.values(vitals).every((v) => !v)) { setError("اكتب ملاحظة أو قياس واحد على الأقل"); return; }
@@ -49,6 +54,12 @@ export default function VisitReport({ visitId, isShift, female, onDone, onCancel
     if (isShift && !nextTodo.trim()) { setError("اكتب المطلوب من الممرض اللي بعدك"); return; }
     setBusy(true); setError("");
     try {
+      // first, so a refused quantity stops here with nothing saved yet. Sending the same list twice orders once
+      const wanted = list.filter((i) => picked[i.id]);
+      if (wanted.length) {
+        const s = await supabase.rpc("request_supplies", { p_visit: visitId, p_items: wanted.map((i) => ({ id: i.id, qty: picked[i.id] })) });
+        if (s.error) throw s.error;
+      }
       const { data: { user } } = await supabase.auth.getUser();
       const paths: string[] = [];
       for (const f of photos) {
@@ -66,7 +77,7 @@ export default function VisitReport({ visitId, isShift, female, onDone, onCancel
       if (isShift) {
         const h = await supabase.rpc("submit_handover", {
           p_visit: visitId, p_condition: condition, p_next_todo: nextTodo, p_summary: notes || null,
-          p_supplies_low: supplies.split(/[,،\n]/).map((s) => s.trim()).filter(Boolean),
+          p_supplies_low: [...wanted.map((i) => i.name_ar), ...supplies.split(/[,،\n]/).map((s) => s.trim()).filter(Boolean)],
         });
         if (h.error) throw h.error;
       }
@@ -116,12 +127,13 @@ export default function VisitReport({ visitId, isShift, female, onDone, onCancel
           <input type="file" accept="image/*" multiple capture="environment" onChange={(e) => setPhotos(Array.from(e.target.files || []).slice(0, 4))} />
           {photos.length > 0 && <span className="small muted">{photos.length} صورة</span>}
         </div>
+        {list.length > 0 && <SuppliesPicker items={list} picked={picked} onChange={setPicked} female={female} />}
         {isShift && (
           <>
             <h3 className="section-title">تسليم الشيفت</h3>
             <div className="field"><label>المطلوب من الممرض اللي بعدك</label>
               <textarea className="textarea" value={nextTodo} onChange={(e) => setNextTodo(e.target.value)} placeholder="مثلاً: جرعة الأنسولين الساعة 8، قياس سكر قبل الأكل" /></div>
-            <div className="field"><label>مستلزمات قربت تخلص (افصل بفاصلة)</label>
+            <div className="field"><label>{list.length ? "حاجات تانية قربت تخلص، للممرض اللي بعدك" : "مستلزمات قربت تخلص"} (افصل بفاصلة)</label>
               <input className="input" value={supplies} onChange={(e) => setSupplies(e.target.value)} placeholder="شاش، بلاستر، سرنجات" /></div>
           </>
         )}

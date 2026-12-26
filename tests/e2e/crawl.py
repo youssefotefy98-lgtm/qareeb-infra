@@ -34,7 +34,7 @@ ROLES = {
               ["/nurse", "/nurse/visits", "/nurse/availability", "/nurse/account", "/nurse/points", "/nurse/contract", "/admin"]),
     "admin": (("00000000-0000-0000-0000-00000000000d", "admin@test"),
               ["/admin", "/admin/requests", "/admin/roster", "/admin/live", "/admin/customers", "/admin/reports", "/admin/availability", "/admin/nurses", "/admin/reviews",
-               "/admin/hiring", "/admin/partners", "/admin/marketing", "/admin/marketing?tab=sources", "/admin/marketing?tab=steps", "/admin/finance", "/admin/pricing", "/admin/promos", "/admin/team", "/admin/team-care", "/admin/activity", "/nurse"]),
+               "/admin/hiring", "/admin/partners", "/admin/supplies", "/admin/marketing", "/admin/marketing?tab=sources", "/admin/marketing?tab=steps", "/admin/finance", "/admin/pricing", "/admin/promos", "/admin/team", "/admin/team-care", "/admin/activity", "/nurse"]),
     "owner": (("00000000-0000-0000-0000-00000000000a", "owner@test"), ["/admin/team", "/admin/activity"]),
 }
 BAD_TEXT = re.compile(r"\bundefined\b|\bNaN\b|\[object Object\]|Invalid Date|\bnull\b(?! *ج)|Application error|Unhandled Runtime Error")
