@@ -251,6 +251,7 @@ export default function TrackView({ token }: { token: string }) {
           <a className="btn" style={{ width: "100%" }} target="_blank" rel="noreferrer"
              href={waLink(wa, say("بخصوص طلب رقم {code}", { code: t.code }))!}>{say("محتاج حاجة؟ كلمنا على واتساب")}</a>
         )}
+        {!cancelled && <div className="small muted" style={{ textAlign: "center" }}>{say("الحجز والتواصل من خلال {brand} بس. لو حد من الفريق طلب رقمك أو اتفاق برّه، بلّغنا.")}</div>}
 
         {t.can_rate && (
           <div className="m-card stack">

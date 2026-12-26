@@ -122,6 +122,7 @@ switch (e.event) {
     if (p.maps_url) lines.push('الخريطة: ' + p.maps_url);
     // the nurse is never told what the client paid or owes
     lines.push('💰 الدفع لقريب مباشرة. ماتطلبش كاش، ولو الأسرة احتاجت تدفعلك كاش سجّله في التطبيق.');
+    lines.push('🔒 التواصل مع الأسرة من خلال الإدارة بس، وممنوع تبادل الأرقام.');
     lines.push('', 'اضغط "اتحركت" في التطبيق أول ما ' + g('تنزلي', 'تنزل') + '.');
     nurseWa(lines.join('\n'));
     customer('أهلاً ' + (c.name || '') + ' 👋\n' + (Number(r.sessions) > 1 ? 'تم تأكيد ' + (r.package || r.service || '') + '، وأول جلسة يوم ' + (r.scheduled_at || '') + '.\n' : 'تم تأكيد زيارة ' + (r.service || '') + ' يوم ' + (r.scheduled_at || '') + '.\n') + g('الممرضة', 'الممرض') + ': ' + nurseName + '\nهنبلغك لما ' + g('تكون', 'يكون') + ' في الطريق.' + (track ? '\nتابع من هنا: ' + track : '') + '\n— قريب');

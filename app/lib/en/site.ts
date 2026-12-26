@@ -810,5 +810,6 @@ const site: Dict = {
   "اترفعت، والإدارة هتراجعها": "Uploaded, waiting for management to review",
   "اترفعت": "Uploaded",
   "سنين الخبرة اللي في الشهادة": "Years of experience on the certificate",
+  "الحجز والتواصل من خلال {brand} بس. لو حد من الفريق طلب رقمك أو اتفاق برّه، بلّغنا.": "Book and communicate only through {brand}. If anyone on the team asks for your number or a private arrangement, tell us.",
 };
 export default site;

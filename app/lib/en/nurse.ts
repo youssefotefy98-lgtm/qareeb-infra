@@ -520,5 +520,6 @@ const nurse: Dict = {
   "سجّل أيامك": "Add your days",
   "العميل بيشوفك كده:": "This is what customers see:",
   "رقمك واسمك الكامل وعنوانك مش بيظهروا له.": "They don't see your number, full name or address.",
+  "🔒 التواصل مع الأسرة من خلال إدارة {brand} بس. ممنوع تاخد رقمهم أو تديهم رقمك، أو تتفق معاهم برّه المنصة.": "🔒 Contact the family only through {brand} management. Never take their number, give them yours, or make arrangements with them outside the platform.",
 };
 export default nurse;

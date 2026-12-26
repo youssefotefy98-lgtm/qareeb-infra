@@ -127,6 +127,8 @@ export default function VisitCard({ v, female, busy, msg, adminPhone, action, on
       {phase >= 2 && <CashCollect visitId={v.visit_id} collected={Number(v.cash_collected || 0)} onDone={reload} />}
       {phase >= 1 && <EmergencyButton visitId={v.visit_id} adminPhone={adminPhone} />}
 
+      <div className="small muted" style={{ marginTop: 12 }}>{say("🔒 التواصل مع الأسرة من خلال إدارة {brand} بس. ممنوع تاخد رقمهم أو تديهم رقمك، أو تتفق معاهم برّه المنصة.")}</div>
+
       <PatientCase visitId={v.visit_id} />
       <PatientHistory visitId={v.visit_id} />
 
