@@ -42,7 +42,7 @@ with sync_playwright() as p:
         card.get_by_label("التوصيل (جنيه)").fill(fee); card.get_by_label(re.compile("بتستقبل طلبات")).check()
         for it, pr in prices.items(): card.get_by_label(re.compile("^" + it)).fill(pr)
         card.get_by_role("button", name="احفظ الاتفاق والأسعار").click(); expect(card.get_by_text("مايزيدش عن خصم الصيدلية")).to_be_visible()
-        card.get_by_label("منه للعميل %").fill(cus)
+        card.get_by_label("منه للعميل %").fill(cus); expect(card.get_by_text("مايزيدش عن خصم الصيدلية")).to_have_count(0)
         if "النور" in name: shot(adm, "5-admin-terms", True)
         card.get_by_role("button", name="احفظ الاتفاق والأسعار").click(); expect(adm.get_by_text(f"اتحفظ اتفاق {name}", exact=False)).to_be_visible()
         card.get_by_role("button", name="قفل").click()
@@ -60,10 +60,11 @@ with sync_playwright() as p:
     print("PASS the nurse asks for supplies in the report")
 
     # the family
-    fam.goto(f"{BASE}/t/{tok}", wait_until="networkidle"); card = fam.get_by_label("المستلزمات", exact=True)
-    expect(card.get_by_text("الإجمالي عند الاستلام")).to_be_visible(); card.scroll_into_view_if_needed(); shot(fam, "2-family")
-    q("update supply_orders set total = total + 5"); card.get_by_role("button", name=re.compile("^موافق")).click()
+    q("update supply_orders set total = total + 5, delivery_fee = delivery_fee + 5"); fam.goto(f"{BASE}/t/{tok}", wait_until="networkidle"); card = fam.get_by_label("المستلزمات", exact=True)
+    expect(card.get_by_text("الإجمالي عند الاستلام")).to_be_visible()
+    q("update supply_orders set total = total - 5, delivery_fee = delivery_fee - 5"); card.get_by_role("button", name=re.compile("^موافق")).click()
     expect(card.get_by_text("السعر اتغيّر", exact=False)).to_be_visible()      # the screen was old: looks again first
+    expect(card.get_by_role("button", name="بـ 209 ج")).to_be_visible(); fam.reload(wait_until="networkidle"); card.scroll_into_view_if_needed(); shot(fam, "2-family")
     card.get_by_role("button", name=re.compile("^موافق")).click(); expect(card.get_by_text("مستنيين رد الصيدلية")).to_be_visible()
     print("PASS the family approves the price it sees")
 

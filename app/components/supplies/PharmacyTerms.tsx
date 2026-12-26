@@ -82,7 +82,7 @@ function Terms({ p, items, busy, run }: { p: Pharmacy; items: Item[]; busy: bool
     <div className="field"><label htmlFor={p.id + key}>{label}</label><input id={p.id + key} className="input" value={f[key]} onChange={(e) => setF({ ...f, [key]: e.target.value })} {...props} /></div>
   );
   return (
-    <div className="stack" style={{ borderTop: "1px solid var(--border)", paddingTop: 12 }}>
+    <div className="stack" style={{ borderTop: "1px solid var(--border)", paddingTop: 12 }} onChange={() => setError("")}>
       <div className="field"><label htmlFor={p.id + "d"}>المناطق اللي بتوصّلها (افصل بفاصلة)</label>
         <input id={p.id + "d"} className="input" value={f.districts} onChange={(e) => setF({ ...f, districts: e.target.value })} placeholder="التجمع الخامس، الرحاب" />
         {unknown.length > 0 && <span className="small muted">{unknown.join("، ")}: اتأكد إن الاسم مكتوب زي ما العملاء بيكتبوه.</span>}</div>
