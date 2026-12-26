@@ -59,6 +59,7 @@ select t.throws(format('select request_supplies(%L, %L)', :'v1', :'list1'), 'م�
 select t.login(:'mona');
 select t.throws(format('select request_supplies(%L, ''[]'')', :'v1'), 'واحدة على الأقل', 'قايمة فاضية');
 select t.throws(format('select request_supplies(%L, %L)', :'v1', '[{"id":' || :gauze || ',"qty":500}]'), 'مش مقبولة', 'كمية أكبر من المسموح');
+select t.throws(format('select request_supplies(%L, %L)', :'v1', '[{"id":' || :gauze || ',"qty":10},{"id":' || :gauze || ',"qty":10}]'), 'مش مقبولة', 'نفس الصنف مرتين مايعدّيش الحد المسموح');
 select t.throws(format('select request_supplies(%L, ''[{"id":999,"qty":1}]'')', :'v1'), 'مش مقبولة', 'صنف برّه القايمة');
 select t.lives(format('select request_supplies(%L, %L)', :'v1', :'list1'), 'الممرض يطلب');
 select t.lives(format('select request_supplies(%L, %L)', :'v1', :'list1'), 'ولو اتبعت تاني');
@@ -139,6 +140,33 @@ select t.eq((select status from supply_orders where id = :'o3'), 'needs_pharmacy
 select t.eq(jsonb_array_length(public_supplies(:'tok3')), 0, 'والأهل مايشوفوش طلب من غير سعر');
 select t.login(:'admin'); select supply_cancel(:'o3', 'مش متوفر');
 select t.throws(format('select supply_cancel(%L)', :'o3'), 'مقفول خلاص', 'والإلغاء مرة واحدة');
+
+-- management moves an order the pharmacy already has: that pharmacy is told to stop
+select t.anon(); select public_supply_answer(:'tok2', :'o2', true, (select total from supply_orders where id = :'o2'));
+select t.login(:'admin');
+select t.throws(format('select supply_set_pharmacy(%L, (select id from partners where code = ''FARX''))', :'o2'), 'عند الصيدلية دي فعلاً', 'النقل لنفس الصيدلية مالوش معنى');
+select supply_set_pharmacy(:'o2', :'ph1');
+select t.eq(pg_temp.last('supplies_moved') -> 'pharmacy' ->> 'name', 'بعيدة', 'الصيدلية القديمة بتعرف إن الطلب اتنقل');
+select t.ok(pg_temp.last('supplies_moved') -> 'pharmacy' ->> 'token' is null, 'من غير لينك');
+
+-- the request itself is cancelled
+select pg_temp.book('01055550004', 'الحاج سمير') as v5 \gset
+select r.track_token as tok5, r.id as rid5 from requests r join visits v on v.request_id = r.id where v.id = :'v5' \gset
+select t.login(:'mona'); select request_supplies(:'v5', :'list1') as o5 \gset
+begin;
+alter table requests disable trigger requests_cancel_supplies; update requests set status = 'cancelled' where id = :'rid5';
+select t.anon(); select t.throws(format('select public_supply_answer(%L, %L, true, 205)', :'tok5', :'o5'), 'الخدمة اتلغى', 'الأهل مايوافقوش على مستلزمات لطلب ملغي');
+rollback;
+update requests set status = 'cancelled' where id = :'rid5';
+select t.eq((select status from supply_orders where id = :'o5'), 'cancelled', 'إلغاء الطلب بيقفل المستلزمات اللي لسه ماتوافقش عليها');
+select t.eq((select note from supply_order_events where order_id = :'o5' and type = 'supplies_cancelled'), 'waiting_family', 'ومسجل كان واصل لفين');
+select pg_temp.book('01055550005', 'الحاج فتحي') as v6 \gset
+select r.track_token as tok6, r.id as rid6 from requests r join visits v on v.request_id = r.id where v.id = :'v6' \gset
+select t.login(:'mona'); select request_supplies(:'v6', :'list1') as o6 \gset
+select t.anon(); select public_supply_answer(:'tok6', :'o6', true, 205); update requests set status = 'cancelled' where id = :'rid6';
+select t.eq((select status from supply_orders where id = :'o6'), 'sent', 'اللي اتوافق عليه بيفضل مع الإدارة');
+select public_pharmacy_step((select pharmacy_token from supply_orders where id = :'o6'), 'decline', 'closed');
+select t.eq((select status from supply_orders where id = :'o6'), 'cancelled', 'ولو الصيدلية اعتذرت، مابنسألش الأهل تاني');
 
 -- timers
 select t.anon(); select public_supply_answer(:'tok2', :'o2', true, (select total from supply_orders where id = :'o2'));

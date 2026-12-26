@@ -26,7 +26,7 @@ const nextConfig: NextConfig = {
   headers: async () => [
     { source: "/:path*", headers: securityHeaders },
     // follow-up links carry the family's key in the address: never pass it on
-    { source: "/:page(t|join)/:token", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
+    { source: "/:page(t|join|pharmacy)/:token", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
   ],
   output: "standalone",
   poweredByHeader: false,

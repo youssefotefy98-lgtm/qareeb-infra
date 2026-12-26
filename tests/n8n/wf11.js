@@ -61,6 +61,9 @@ switch (e.event) {
   case 'supplies_problem':
     admin('⚠️ مشكلة في ' + head + ' من صيدلية ' + ph.name + '\n"' + (e.note || '-') + '"\nكلّم العميل: ' + (c.name || '-') + ' (' + (c.phone || '-') + ')\nوالصيدلية: ' + (ph.phone || '-'));
     break;
+  case 'supplies_moved':
+    pharmacy('↩️ طلب #' + o.code + ' اتنقل لصيدلية تانية، ماتجهزوش حاجة. شكرًا ليكم.');
+    break;
   case 'supplies_cancelled':
     // e.note is how far the order had gone: only those who knew about it are told
     if (['sent', 'accepted', 'on_the_way'].includes(e.note)) {

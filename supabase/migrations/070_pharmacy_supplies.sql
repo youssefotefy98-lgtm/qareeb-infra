@@ -194,6 +194,12 @@ create or replace function supply_find_pharmacy(p_order uuid, p_why text default
 language plpgsql security definer set search_path = public as $$
 declare pick uuid;
 begin
+  -- the request was cancelled meanwhile: nobody is asked again
+  if exists (select 1 from supply_orders o join requests r on r.id = o.request_id where o.id = p_order and r.status = 'cancelled') then
+    update supply_orders set status = 'cancelled', closed_at = now(), close_reason = 'طلب الخدمة اتلغى' where id = p_order;
+    insert into supply_order_events (order_id, type, note) values (p_order, 'supplies_cancelled', 'needs_pharmacy');
+    return;
+  end if;
   select c.pharmacy_id into pick from supply_candidates(p_order) c join supply_orders o on o.id = p_order
     where c.missing = 0 and not (c.pharmacy_id = any(o.tried))
       and (c.same_district or c.distance_km <= setting_int('supplies_radius_km', 6)) limit 1;
@@ -221,7 +227,7 @@ begin
   if v.status not in ('arrived', 'started', 'handed_over') then raise exception 'المستلزمات بتتطلب وإنت عند المريض'; end if;
   if not supplies_open_for(v.request_id) then raise exception 'طلب المستلزمات مش شغال دلوقتي'; end if;
   if jsonb_typeof(p_items) is distinct from 'array' or jsonb_array_length(p_items) = 0 then raise exception 'اختار حاجة واحدة على الأقل'; end if;
-  select count(*) into n from jsonb_to_recordset(p_items) as x(id int, qty int) join supply_items i on i.id = x.id and i.active and x.qty between 1 and i.max_qty;
+  select count(distinct i.id) into n from jsonb_to_recordset(p_items) as x(id int, qty int) join supply_items i on i.id = x.id and i.active and x.qty between 1 and i.max_qty;
   if n <> jsonb_array_length(p_items) then raise exception 'فيه صنف أو كمية مش مقبولة، راجع المستلزمات'; end if;
 
   select * into o from supply_orders where visit_id = p_visit for update;
@@ -268,6 +274,7 @@ begin
   if o.id is null then raise exception 'الطلب ده مش موجود'; end if;
   if o.status <> 'waiting_family' then raise exception 'الطلب ده اترد عليه خلاص'; end if;
   if p_approve is true then
+    if exists (select 1 from requests where id = o.request_id and status = 'cancelled') then raise exception 'طلب الخدمة اتلغى، فمش هنقدر نطلب المستلزمات'; end if;
     if p_total is distinct from o.total then raise exception 'السعر اتغيّر، راجعه ووافق تاني'; end if;
     update supply_orders set status = 'sent', approved_at = now() where id = o.id;
     insert into supply_order_events (order_id, type) values (o.id, 'supplies_sent');
@@ -344,6 +351,11 @@ begin
   if not is_staff() then raise exception 'Only management'; end if;
   select * into o from supply_orders where id = p_order for update;
   if o.id is null or o.status not in ('needs_pharmacy', 'waiting_family', 'sent') then raise exception 'الطلب ده مابقاش ينفع يتنقل لصيدلية تانية'; end if;
+  if exists (select 1 from requests where id = o.request_id and status = 'cancelled') then raise exception 'طلب الخدمة نفسه ملغي'; end if;
+  if o.status = 'sent' then
+    if o.pharmacy_id = p_pharmacy then raise exception 'الطلب عند الصيدلية دي فعلاً'; end if;
+    insert into supply_order_events (order_id, type) values (o.id, 'supplies_moved');      -- while it is still theirs: they are told to stop
+  end if;
   if not supply_offer(p_order, p_pharmacy) then raise exception 'الصيدلية دي مش عندها كل الأصناف بسعر. كمّل أسعارها الأول'; end if;
 end $$;
 
@@ -357,6 +369,19 @@ begin
   update supply_orders set status = 'cancelled', closed_at = now(), close_reason = nullif(left(trim(p_reason), 200), '') where id = o.id;
   insert into supply_order_events (order_id, type, note) values (o.id, 'supplies_cancelled', o.status);   -- the messages depend on how far it had gone
 end $$;
+
+-- a cancelled request closes the supplies nobody approved yet; an approved order stays with management
+create or replace function supply_request_cancelled() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  with u as (update supply_orders o set status = 'cancelled', closed_at = now(), close_reason = 'طلب الخدمة اتلغى'
+      from supply_orders prev where prev.id = o.id and o.request_id = new.id and o.status in ('needs_pharmacy', 'waiting_family') returning o.id, prev.status as was)
+    insert into supply_order_events (order_id, type, note) select id, 'supplies_cancelled', was from u;
+  return new;
+end $$;
+drop trigger if exists requests_cancel_supplies on requests;
+create trigger requests_cancel_supplies after update of status on requests for each row
+  when (new.status = 'cancelled' and old.status is distinct from new.status) execute function supply_request_cancelled();
 
 create or replace function supply_close_problem(p_order uuid) returns void
 language plpgsql security definer set search_path = public as $$
@@ -496,7 +521,7 @@ end $$;
 
 -- ---------- Who may call what ----------
 revoke all on function supplies_mode(), supplies_open_for(uuid), supply_candidates(uuid), supply_offer(uuid, uuid), supply_find_pharmacy(uuid, text),
-  run_supply_timers(), notify_supply_event() from public, anon, authenticated;
+  run_supply_timers(), notify_supply_event(), supply_request_cancelled() from public, anon, authenticated;
 revoke all on function set_supplies_mode(text), supply_list(uuid), request_supplies(uuid, jsonb), supply_set_pharmacy(uuid, uuid), supply_cancel(uuid, text),
   supply_close_problem(uuid), settle_pharmacy(uuid, numeric), admin_supplies() from public, anon;
 grant execute on function set_supplies_mode(text), supply_list(uuid), request_supplies(uuid, jsonb), supply_set_pharmacy(uuid, uuid), supply_cancel(uuid, text),
