@@ -9,6 +9,7 @@ import SearchBox from "@/components/admin/SearchBox";
 import { QueueProvider, useQueue } from "@/components/admin/QueueContext";
 import { useT } from "@/components/I18n";
 import LangSwitch from "@/components/LangSwitch";
+import { LOGO } from "@/lib/site";
 
 type NavLink = { href: string; label: string; icon: IconName };
 const GROUPS: { title?: string; links: NavLink[] }[] = [
@@ -54,7 +55,7 @@ export default function AdminShell(props: { name: string; role: string; isOwner?
 }
 
 function Shell({ name, role, isOwner = false, children }: { name: string; role: string; isOwner?: boolean; children: React.ReactNode }) {
-  const { t: say, all } = useT();
+  const { t: say, all, lang } = useT();
   const path = usePathname();
   const router = useRouter();
   const { queue } = useQueue();
@@ -112,7 +113,7 @@ function Shell({ name, role, isOwner = false, children }: { name: string; role: 
   return (
     <div className="a-shell">
       <aside className="a-side">
-        <Link href="/admin" className="a-brand"><img src="/logo-mark.svg" alt="" /><b>{say("{brand}")}</b><span>{say("الإدارة")}</span></Link>
+        <Link href="/admin" className="a-brand"><img src={LOGO[lang].white} alt={say("{brand}")} /><span>{say("الإدارة")}</span></Link>
         <button className="a-side-search" onClick={() => setSearch(true)}><Icon name="search" size={16} /><span>{say("دوّر على طلب أو عميل")}</span><kbd>Ctrl K</kbd></button>
         <nav className="a-nav" aria-label={say("القايمة")}>{nav}</nav>
         {user}

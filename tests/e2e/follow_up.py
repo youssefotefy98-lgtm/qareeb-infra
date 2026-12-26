@@ -56,7 +56,7 @@ with sync_playwright() as p:
 
     # ---- readings over the package ----
     q(f"delete from offers where request_id='{req}'; update requests set price_confirmed_at=now(), status='in_progress', total=1400, unit_price=200, payment_status='waived' where id='{req}'")
-    R = [("130/80", 160), ("14/9", 190), ("145/90", 210), ("138/85", 175), ("135/85", 150)]
+    R = [("130/80", 160), ("140/90", 190), ("145/90", 210), ("138/85", 175), ("135/85", 150)]
     for i, (bp, sugar) in enumerate(R):
         v = q(f"insert into visits (request_id,nurse_id,starts_at,ends_at,status,session_no) values ('{req}','{nurse}',now()-interval '{6 - i} days',now()-interval '{6 - i} days'+interval '1 hour','completed',{i + 1}) returning id")
         q(f"insert into shift_reports (visit_id,nurse_id,vitals,medications,notes,condition,photo_paths) values ('{v}','{nurse}','{{\"bp\":\"{bp}\",\"sugar\":{sugar}}}','[]','الحالة كويسة','stable','{{}}')")
@@ -66,7 +66,7 @@ with sync_playwright() as p:
     shot(fam, "4-family-chart", vc)
     box = vc.locator("svg").first.bounding_box(); fam.mouse.move(box["x"] + box["width"] * .1, box["y"] + 40)
     expect(vc.locator(".vc-now").first).to_have_text("130/80")
-    vc.locator("summary").first.click(); expect(vc.get_by_text("140/90")).to_be_visible()                 # 14/9 is 140/90
+    vc.locator("summary").first.click(); expect(vc.get_by_text("140/90")).to_be_visible()
     print("PASS the family sees the chart, touches a point, and reads the table")
 
     # ---- management: limits, alert ----
@@ -76,9 +76,9 @@ with sync_playwright() as p:
     assert q("select value::text from settings where key='vital_limits'") == "{}"
     adm.get_by_label("الدكتور اللي اعتمد الحدود").fill("د. تجربة"); adm.get_by_role("button", name="احفظ وشغّل التنبيه").click()
     expect(adm.get_by_text("شغال، اعتمده", exact=False)).to_be_visible()
-    adm.get_by_label("لينك تقييم قريب على جوجل").fill("https://example.com/x"); adm.get_by_role("button", name="حفظ اللينك").click()
+    adm.get_by_label("لينك تقييم رفيق هوم كير على جوجل").fill("https://example.com/x"); adm.get_by_role("button", name="حفظ اللينك").click()
     expect(adm.get_by_text("لينك تقييم من جوجل ويبدأ", exact=False)).to_be_visible()
-    adm.get_by_label("لينك تقييم قريب على جوجل").fill("https://g.page/r/test/review"); adm.get_by_role("button", name="حفظ اللينك").click()
+    adm.get_by_label("لينك تقييم رفيق هوم كير على جوجل").fill("https://g.page/r/test/review"); adm.get_by_role("button", name="حفظ اللينك").click()
     expect(adm.get_by_text("زرار جوجل هيظهر", exact=False)).to_be_visible()
     shot(adm, "5-limits", adm.locator(".card", has_text="تنبيه القراءات الخارجة"))
     print("PASS the alert stays off until a doctor's name is written")

@@ -3,7 +3,7 @@ import json, os, sys
 from playwright.sync_api import sync_playwright
 BASE = os.environ.get("E2E_BASE", "http://localhost:3100")
 OUT = os.environ.get("E2E_OUT", "/tmp/qareeb-e2e"); os.makedirs(OUT, exist_ok=True)
-APPS = {"customer": ("/", "/", "قريب"), "nurse": ("/nurse/login", "/nurse", "قريب ممرض"), "admin": ("/admin/login", "/admin", "إدارة قريب")}
+APPS = {"customer": ("/", "/", "رفيق هوم كير"), "nurse": ("/nurse/login", "/nurse", "رفيق ممرض"), "admin": ("/admin/login", "/admin", "إدارة رفيق")}
 # Chrome's offer, fired before React is up, which is when the real one usually comes
 OFFER = """document.addEventListener('DOMContentLoaded', () => { const e = new Event('beforeinstallprompt', {cancelable: true});
   e.prompt = async () => { window.__prompted = true }; e.userChoice = Promise.resolve({outcome: 'accepted'}); window.dispatchEvent(e) })"""

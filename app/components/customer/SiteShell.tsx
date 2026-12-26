@@ -5,7 +5,7 @@ import LangSwitch from "@/components/LangSwitch";
 import MobileMenu from "@/components/customer/MobileMenu";
 import { AREAS } from "@/lib/areas";
 import { SERVICE_PAGES } from "@/lib/services-content";
-import { BRAND, NURSE_URL } from "@/lib/site";
+import { BRAND, LOGO, NURSE_URL } from "@/lib/site";
 import { getT } from "@/lib/i18n-server";
 
 const NAV = [
@@ -29,7 +29,7 @@ export default async function SiteShell({ children, bookHref = "/book", bookText
       {jsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(all(jsonLd)).replace(/</g, "\\u003c") }} />}
       <header className="st-head">
         <div className="lp-wrap st-nav">
-          <Link href={keep("/")} className="st-brand"><img src="/logo-mark.svg" alt="" width={36} height={36} /><b>{BRAND[lang]}</b></Link>
+          <Link href={keep("/")} className="st-brand"><img src={LOGO[lang].plain} alt={BRAND[lang]} /></Link>
           <nav className="st-links" aria-label={t("القايمة الرئيسية")}>{nav.map((n) => <Link key={n.href} href={keep(n.href)}>{n.t}</Link>)}</nav>
           <Link href={bookHref} className="btn btn-primary st-head-cta">{bookText ?? t("اطلب ممرض")}</Link>
           <LangSwitch />
@@ -40,7 +40,7 @@ export default async function SiteShell({ children, bookHref = "/book", bookText
       <footer className="st-foot">
         <div className="lp-wrap st-foot-grid">
           <div>
-            <b className="st-foot-brand">{BRAND[lang]}</b>
+            <img className="st-foot-brand" src={LOGO[lang].fullWhite} alt={BRAND[lang]} loading="lazy" />
             <p>{t("تمريض منزلي في القاهرة والجيزة.")}</p>
             <p className="small">{t("{brand} مش خدمة طوارئ. لو المريض في خطر كلم الإسعاف")}{" "}<a href="tel:123">123</a>{" "}{t("فوراً.")}</p>
           </div>

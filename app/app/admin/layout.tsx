@@ -17,7 +17,7 @@ export async function generateMetadata() {
     appleWebApp: { capable: true, title: t("إدارة {brand}"), statusBarStyle: "default" as const },
   };
 }
-export const viewport = { themeColor: "#0A3A32" };
+export const viewport = { themeColor: "#0A3542" };
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const supabase = await supabaseServer();

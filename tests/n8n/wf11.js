@@ -23,7 +23,7 @@ const send = (to, number, text) => { if (number) out.push({ json: { instance: cf
 const admin = (text) => admins.forEach((n) => send('admin', n, text));
 // during the trial nobody outside management gets a message: management sees what would have gone out, and to whom
 const outside = (to, who, phone, text) => (e.trial !== false ? admin('🧪 تجربة. الرسالة دي كانت هتروح ' + who + ':\n\n' + text) : send(to, wa(phone), text));
-const customer = (text) => outside('customer', 'للعميل (' + (c.name || '-') + ')', c.phone, text + '\n— قريب');
+const customer = (text) => outside('customer', 'للعميل (' + (c.name || '-') + ')', c.phone, text + '\n— رفيق هوم كير');
 const pharmacy = (text) => outside('pharmacy', 'للصيدلية (' + (ph.name || '-') + ')', ph.phone, text);
 const link = ph.token ? site + '/pharmacy/' + ph.token : '';
 
@@ -35,7 +35,7 @@ switch (e.event) {
     customer('بنفكّرك: المستلزمات اللي الممرض كتبها لسه مستنية ردك (' + money(o.total) + '). وافق أو قول مش محتاجها من هنا: ' + track);
     break;
   case 'supplies_sent':
-    pharmacy('🛒 طلب مستلزمات جديد من قريب #' + o.code + '\n' + items + '\n\nالمنطقة: ' + (o.district || '-') + '\nالمبلغ من العميل: ' + money(o.total) + '\n\nالعميل وافق ومستني. افتح اللينك واقبل الطلب عشان يظهرلك العنوان: ' + link);
+    pharmacy('🛒 طلب مستلزمات جديد من رفيق هوم كير #' + o.code + '\n' + items + '\n\nالمنطقة: ' + (o.district || '-') + '\nالمبلغ من العميل: ' + money(o.total) + '\n\nالعميل وافق ومستني. افتح اللينك واقبل الطلب عشان يظهرلك العنوان: ' + link);
     break;
   case 'supplies_remind_pharmacy':
     pharmacy('⏳ طلب #' + o.code + ' لسه مستني ردك، والعميل منتظر. اقبله أو اعتذر من هنا: ' + link);

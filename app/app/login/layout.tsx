@@ -5,8 +5,8 @@ import { getT } from "@/lib/i18n-server";
 // /nurse/login and /admin/login show this same page; it carries the manifest of the app it was opened from,
 // so "add to home screen" on the sign-in page installs the right app
 const APPS = {
-  nurse: { manifest: "/nurse.webmanifest", icon: "nurse", title: "{brand} ممرض", color: "#064E42" },
-  admin: { manifest: "/admin.webmanifest", icon: "admin", title: "إدارة {brand}", color: "#0A3A32" },
+  nurse: { manifest: "/nurse.webmanifest", icon: "nurse", title: "{brand} ممرض", color: "#0A3542" },
+  admin: { manifest: "/admin.webmanifest", icon: "admin", title: "إدارة {brand}", color: "#0A3542" },
 } as const;
 
 async function app() {
@@ -25,7 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export async function generateViewport(): Promise<Viewport> {
-  return { themeColor: (await app())?.color || "#087F6B" };
+  return { themeColor: (await app())?.color || "#11566A" };
 }
 
 export default function LoginLayout({ children }: { children: React.ReactNode }) {

@@ -1,4 +1,4 @@
-# قريب: التطبيق (لوحة الإدارة + تطبيق الممرض)
+# رفيق هوم كير: التطبيق (لوحة الإدارة + تطبيق الممرض)
 # Nginx Proxy Manager يوصله باسم qareeb-app:3000، وn8n يبعت الإشعارات على http://qareeb-app:3000/api/push
 # المفاتيح السرية بتتحط في Environment بتاع المشروع في Hostinger، مش هنا.
 name: qareeb-app

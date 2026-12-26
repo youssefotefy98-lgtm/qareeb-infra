@@ -57,7 +57,7 @@ with sync_playwright() as p:
     second = visit(2, 1)
     report("150/90", "290", "محلول ملح 500 مل", "السكر عالي والجرح بدأ يحمر. محتاج يتعرض على الدكتور النهارده.", "عاجلة", name="2-nurse-urgent")
     fam.reload(wait_until="networkidle")
-    expect(fam.get_by_text("فريق قريب عنده خبر", exact=False)).to_be_visible(); expect(fam.get_by_text("تقارير الجلسات اللي فاتت (1)")).to_be_visible()
+    expect(fam.get_by_text("فريق رفيق هوم كير عنده خبر", exact=False)).to_be_visible(); expect(fam.get_by_text("تقارير الجلسات اللي فاتت (1)")).to_be_visible()
     fam.get_by_text("تقارير الجلسات اللي فاتت (1)").click(); fam.screenshot(path=f"{OUT}/3-family.png", full_page=True)
     print("PASS a package shows the last report and the earlier ones")
 
