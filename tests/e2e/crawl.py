@@ -17,6 +17,14 @@ def cookie_for(uid, email):
     val = "base64-" + base64.b64encode(json.dumps(sess).encode()).decode().replace("+", "-").replace("/", "_").rstrip("=")
     return [{"name": "sb-localhost-auth-token", "value": val, "domain": "localhost", "path": "/"}]
 
+def choose_for_me(pg):
+    """The booking step where the family picks a provider: leave it to us, or go on when nobody is free"""
+    pg.get_by_text("بنشوف مين متاح", exact=False).wait_for(state="hidden")
+    me = pg.get_by_role("radio", name=re.compile("اختاروا لي إنتم")); none = pg.get_by_text("محدش مأكد إنه متاح", exact=False)
+    me.or_(none).first.wait_for()
+    if me.count(): me.click()
+    pg.get_by_role("button", name="التالي").click()
+
 track_open = q("select track_token from requests where price_confirmed_at is null and status <> 'cancelled' order by created_at desc limit 1")
 track_pkg = q("select track_token from requests where package_id is not null and status in ('confirmed','in_progress') limit 1")
 track_cancel = q("select track_token from requests where status = 'cancelled' limit 1")

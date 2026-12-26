@@ -3,7 +3,7 @@ Same local setup as flows.py. Screenshots: $E2E_OUT/follow-up."""
 import os, re, subprocess, sys, time
 from playwright.sync_api import sync_playwright, expect
 sys.path.insert(0, os.path.dirname(__file__))
-from crawl import cookie_for, BASE
+from crawl import cookie_for, choose_for_me, BASE
 
 OUT = os.environ.get("E2E_OUT", "/tmp/qareeb-e2e") + "/follow-up"; os.makedirs(OUT, exist_ok=True)
 q = lambda sql: subprocess.check_output(["psql", "-X", "-tAq", "-h", "/tmp/pg", "-p", "5544", "-U", "postgres", "-d", "qareeb_e2e", "-c", sql]).decode().strip()
@@ -42,7 +42,7 @@ with sync_playwright() as p:
     fam.get_by_role("button", name="القاهرة", exact=True).click(); fam.get_by_placeholder(re.compile("مدينة نصر")).fill("الدقي"); fam.get_by_placeholder(re.compile("رقم العمارة")).fill("شارع مصدق عمارة 9")
     assert fam.get_by_role("button", name=re.compile("حدد مكاني")).count() == 0      # their location is not the patient's
     nxt.click()
-    fam.locator("input.input:visible").first.fill("الحاجة سعاد"); nxt.click()
+    fam.locator("input.input:visible").first.fill("الحاجة سعاد"); nxt.click(); choose_for_me(fam)
     expect(fam.get_by_label("أنا برّه مصر")).to_be_checked()
     ins = fam.locator("input.input:visible"); ins.nth(0).fill("سمير"); ins.nth(1).fill("0501234567")
     expect(fam.get_by_text("ابدأ الرقم بعلامة", exact=False)).to_be_visible(); expect(nxt).to_be_disabled()

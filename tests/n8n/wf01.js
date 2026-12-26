@@ -45,7 +45,10 @@ if (price.total != null) {
 lines.push('');
 const auto = r.auto_offers || [];
 const s = r.suggestions || [];
-if (auto.length) {
+if (r.chosen) {
+  lines.push('⭐ العميل اختار بنفسه: ' + r.chosen + (r.chosen_only ? ' (ومش عايز حد غيره)' : ''));
+  lines.push('اتبعتله الطلب، ولو اعتذر ' + (r.chosen_only ? 'العميل هيختار حد تاني.' : 'بنسأل أقرب المتاحين لوحدنا.'));
+} else if (auto.length) {
   lines.push('📲 اتبعت تلقائياً على التطبيق لـ: ' + auto.join('، '));
   lines.push('أول واحد يقول متاح هيوصلك، وانت تأكّد عليه يتحرك.');
 } else if (s.length) {

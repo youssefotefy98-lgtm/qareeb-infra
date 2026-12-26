@@ -50,13 +50,40 @@ const ج = (x) => Number(x || 0).toLocaleString('en-US') + ' ج';
 
 switch (e.event) {
   case 'offer_sent': {
-    push('🔔 طلب جديد: ' + (r.service || ''), (r.scheduled_at || '') + ' · ' + (r.zone || '') + ' · مبلغك ' + (r.nurse_amount ?? '-') + ' ج\nرد ' + g('متاحة', 'متاح') + ' أو لأ' + (o.expires_at ? ' قبل ' + o.expires_at : ''), '/nurse', 'offer-' + r.code);
+    push((e.note === 'chosen' ? '⭐ عميل اختارك بالاسم: ' : '🔔 طلب جديد: ') + (r.service || ''), (r.scheduled_at || '') + ' · ' + (r.zone || '') + ' · مبلغك ' + (r.nurse_amount ?? '-') + ' ج\nرد ' + g('متاحة', 'متاح') + ' أو لأ' + (o.expires_at ? ' قبل ' + o.expires_at : ''), '/nurse', 'offer-' + r.code);
     const lines = offerLines('🔔 طلب جديد من قريب #' + r.code);
-    if (e.note && e.note !== 'auto') lines.push('ملاحظة الإدارة: ' + e.note);
+    if (e.note && !['auto', 'chosen'].includes(e.note)) lines.push('ملاحظة الإدارة: ' + e.note);
     lines.push('', 'افتح تطبيق قريب وقول ' + g('متاحة', 'متاح') + ' أو لأ' + (o.expires_at ? ' قبل الساعة ' + o.expires_at : '') + '.');
     nurseWa(lines.join('\n'));
     break;
   }
+  case 'choice_declined':
+    // the family picked this person by name. "others": the nearest are being asked meanwhile
+    customer('للأسف ' + nurseName.split(' ')[0] + ' مش ' + g('متاحة', 'متاح') + ' في ميعادك (' + (r.scheduled_at || '') + ').\n' + (e.note === 'only' ? 'اختار حد تاني من المتاحين' : 'بنسأل أقرب حد متاح دلوقتي، ولو تحب تختار بنفسك') + (track ? ' من هنا: ' + track : '، ابعتلنا هنا') + '\n— قريب');
+    break;
+  case 'availability_confirm':
+    push('📅 جدولك زي ما هو؟', 'أكّد' + g('ي', '') + ' إتاحتك بضغطة واحدة عشان ' + g('تفضلي ظاهرة', 'تفضل ظاهر') + ' للعملاء', '/nurse', 'availability');
+    break;
+  case 'availability_lapsed':
+    push('👀 العملاء مش شايفينك دلوقتي', 'إتاحتك ماتأكدتش من أسبوع. أكّد' + g('يها', 'ها') + ' بضغطة واحدة', '/nurse', 'availability');
+    nurseWa('أهلاً ' + nurseName.split(' ')[0] + ' 👋\nالعملاء بيختاروا مقدم الخدمة بنفسهم من المتاحين، وإنت' + g('ي', '') + ' مش ' + g('ظاهرة', 'ظاهر') + ' ليهم لأن إتاحتك ماتأكدتش من أسبوع.\nأكّد' + g('يها', 'ها') + ' بضغطة واحدة من التطبيق: ' + site + '/nurse', true);
+    break;
+  case 'availability_empty':
+    push('📅 مفيش إتاحة ليك' + g('ي', '') + ' الأسبوع ده', 'العملاء بيختاروا من المتاحين بس. سجّل' + g('ي', '') + ' أيامك في دقيقة', '/nurse/availability', 'availability');
+    nurseWa('أهلاً ' + nurseName.split(' ')[0] + ' 👋\nمفيش أيام متسجلة ليك' + g('ي', '') + ' الأسبوع ده، والعملاء بيختاروا من المتاحين بس.\nسجّل' + g('ي', '') + ' أيامك، أو ' + g('اعملي', 'اعمل') + ' جدول أسبوعي ثابت مرة واحدة وهو يتكرر لوحده: ' + site + '/nurse/availability', true);
+    break;
+  case 'online_ending':
+    push('⏱️ "متاح دلوقتي" هيتقفل ' + (e.note || ''), 'لسه ' + g('فاضية؟ افتحي', 'فاضي؟ افتح') + ' التطبيق ومدّد' + g('ي', '') + ' الوقت', '/nurse', 'online');
+    break;
+  case 'online_off':
+    push('قفلنا "متاح دلوقتي"', 'طلب #' + (e.note || '') + ' جالك وماردّتش' + g('ي', '') + ' عليه. لو ' + g('فاضية شغّليها', 'فاضي شغّلها') + ' تاني', '/nurse', 'online');
+    break;
+  case 'experience_ok':
+    push('✅ شهادة الخبرة اتراجعت', 'سنين خبرتك بقت ظاهرة للعملاء', '/nurse/account', 'experience');
+    break;
+  case 'experience_rejected':
+    push('شهادة الخبرة محتاجة تعديل', (e.note || '') + '\nارفع' + g('يها', 'ها') + ' تاني من حسابي', '/nurse/account#docs', 'experience');
+    break;
   case 'offer_reminder': {
     push('⏳ لسه مستنيين ردك', (r.service || '') + ' · ' + (r.scheduled_at || '') + '\nرد قبل ' + (e.note || '') + ' بعدها الطلب هيروح لحد تاني', '/nurse', 'offer-' + r.code);
     const lines = offerLines('⏳ لسه مستنيين ردك يا ' + nurseName + ' على طلب #' + r.code);

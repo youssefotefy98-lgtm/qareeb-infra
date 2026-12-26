@@ -87,7 +87,7 @@ export default function PointsBoard() {
 
         <div className="m-card stack">
           <b>صورتك</b>
-          <div className="small muted">بتظهر في الترتيب للزملاء. حط صورة واضحة لوشك.</div>
+          <div className="small muted">بتظهر في الترتيب للزملاء، وللعملاء وهما بيختاروا مقدم الخدمة. حط صورة واضحة لوشك.</div>
           <label className="btn">{uploading ? "بيرفع..." : "📷 غيّر صورتي"}<input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); }} /></label>
           {msg && <div className="alert alert-danger small">{msg}</div>}
         </div>

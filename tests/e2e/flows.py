@@ -14,7 +14,7 @@ os.makedirs(OUT + "/shots", exist_ok=True); os.makedirs(OUT + "/flow", exist_ok=
 import re, time, subprocess, sys
 from playwright.sync_api import sync_playwright, expect
 sys.path.insert(0, __import__("os").path.dirname(__file__))
-from crawl import cookie_for, BASE
+from crawl import cookie_for, choose_for_me, BASE
 
 q = lambda sql: subprocess.check_output(["psql", "-X", "-tA", "-h", "/tmp/pg", "-p", "5544", "-U", "postgres", "-d", "qareeb_e2e", "-c", sql]).decode().strip()
 STAMP = str(int(time.time()))[-5:]
@@ -52,6 +52,7 @@ with sync_playwright() as p:
             field(fam, "اسم المريض").fill(PATIENT)
             fam.get_by_placeholder("مثلاً: جرح سكر في القدم").fill("جرح سكر في القدم اليمين")
             fam.get_by_role("button", name="التالي").click()
+            choose_for_me(fam)
             field(fam, "اسمك").fill("أم اختبار")
             fam.get_by_placeholder("01xxxxxxxxx").fill("0109" + STAMP + "12")
             fam.get_by_role("button", name="التالي").click()

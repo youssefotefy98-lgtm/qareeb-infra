@@ -50,6 +50,7 @@ export const QUEUE_KIND: Record<string, { label: string; action: string; detail?
   supply_late: { label: "المستلزمات اتأخرت", action: "تابع" },
   complaint: { label: "شكوى مفتوحة", action: "افتح الطلب" },
   license: { label: "ترخيص ممرض منتهي أو قرب ينتهي", action: "افتح ورقه", detail: (i) => `بينتهي ${i.detail}` },
+  experience: { label: "شهادة خبرة مستنية مراجعة", action: "راجع الشهادة" },
   docs: { label: "ورق ممرض مستني مراجعة", action: "راجع الورق" },
   interview: { label: "إنترفيو النهارده", action: "التفاصيل" },
   interview_result: { label: "سجّل نتيجة الإنترفيو", action: "سجّلها" },
@@ -61,7 +62,7 @@ export function queueHref(i: QueueItem) {
   if (fromChat(i)) return waLink(i.phone, "أهلاً بيك 👋 معاك فريق قريب، وصلنا إنك محتاج تكلمنا. نقدر نساعدك في إيه؟") || "";
   if (i.request_id) return `/admin/requests?r=${i.request_id}`;
   if (i.kind.startsWith("supply_")) return "/admin/supplies";
-  if (i.kind === "docs" || i.kind === "license") return `/admin/nurses?docs=${i.ref}`;
+  if (i.kind === "docs" || i.kind === "license" || i.kind === "experience") return `/admin/nurses?docs=${i.ref}`;
   if (i.kind.startsWith("interview")) return "/admin/hiring";
   return "/admin/customers?f=complaints";
 }
@@ -72,6 +73,7 @@ export const VISIT_LABEL: Record<string, string> = {
 };
 
 export const EVENT_LABEL: Record<string, string> = {
+  choice_declined: "اللي العميل اختاره مش متاح، والعميل اتبلّغ",
   offer_sent: "الطلب اتبعت لممرض", offer_reminder: "الممرض اتفكّر على واتساب", offer_expired: "الممرض ماردش في الوقت",
   nurse_accepted: "الممرض قال متاح", nurse_declined: "الممرض اعتذر", admin_confirmed: "الإدارة أكدت على الممرض يتحرك",
   visit_reminder: "الممرض اتفكّر بالزيارة", not_moving: "تنبيه: الممرض لسه ماتحركش", on_the_way: "الممرض اتحرك", arrived: "الممرض وصل",

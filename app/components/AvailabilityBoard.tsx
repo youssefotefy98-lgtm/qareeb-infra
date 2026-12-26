@@ -29,6 +29,7 @@ export default function AvailabilityBoard() {
   const [zone, setZone] = useState(0);
   const [kind, setKind] = useState<Kind>("all");
   const [q, setQ] = useState("");
+  const [seen, setSeen] = useState<Record<string, { confirmed_at: string | null; online_until: string | null }>>({});
   const [focus, setFocus] = useState<string | null>(null);
 
   const days = useMemo(() => Array.from({ length: SPAN }, (_, i) => addDays(start, i)), [start]);
@@ -39,6 +40,8 @@ export default function AvailabilityBoard() {
       supabase.from("zones").select("id, name_ar").eq("active", true).order("id"),
       supabase.from("availability").select("nurse_id, day, quick, quick_slots, shift_12, shift_24, submitted_at").gte("day", today).lte("day", lastDayOfNextMonth(today)),
     ]);
+    const { data: pr } = await supabase.from("nurse_presence").select("nurse_id, confirmed_at, online_until");
+    setSeen(Object.fromEntries(((pr as { nurse_id: string; confirmed_at: string | null; online_until: string | null }[]) || []).map((x) => [x.nurse_id, x])));
     setNurses((n.data as Nurse[]) || []);
     setZones((z.data as Zone[]) || []);
     setRows((a.data as Row[]) || []);
@@ -60,6 +63,9 @@ export default function AvailabilityBoard() {
   const list = nurses.filter((n) => (!zone || n.zone_ids.includes(zone)) && (!q || n.full_name.includes(q) || n.phone.includes(q)));
   const weekAhead = Array.from({ length: 7 }, (_, i) => addDays(today, i));
   const missing = list.filter((n) => n.status !== "onboarding" && !weekAhead.some((d) => !isOff(byNurse[n.id]?.[d])));
+  // families only see a schedule the nurse confirmed in the last 7 days (settings: availability_fresh_days)
+  const fresh = (id: string) => !!seen[id]?.confirmed_at && Date.now() - new Date(seen[id].confirmed_at!).getTime() < 7 * 86400000;
+  const online = (id: string) => !!seen[id]?.online_until && new Date(seen[id].online_until!).getTime() > Date.now();
   const lastUpdate = (id: string) => Object.values(byNurse[id] || {}).map((r) => r.submitted_at).sort().pop();
 
   const dayLabel = (d: string) => ({ wd: WEEKDAYS[weekCol(d)], n: Number(d.slice(8)), m: Number(d.slice(5, 7)) });
@@ -119,7 +125,7 @@ export default function AvailabilityBoard() {
                   </th>
                 );
               })}
-              <th>آخر تحديث</th>
+              <th>آخر تأكيد</th>
             </tr>
           </thead>
           <tbody>
@@ -130,6 +136,7 @@ export default function AvailabilityBoard() {
                 <tr key={n.id}>
                   <td className="sticky-col">
                     <b>{n.full_name}</b>
+                    {online(n.id) && <div><span className="chip chip-success">متاح دلوقتي</span></div>}
                     <div className="small muted">{CATEGORY_LABEL[n.category] || n.category}{n.status === "onboarding" ? " · لسه تحت المراجعة" : ""}</div>
                   </td>
                   {days.map((d) => {
@@ -150,7 +157,7 @@ export default function AvailabilityBoard() {
                     );
                   })}
                   <td className="small muted" style={{ whiteSpace: "nowrap" }}>
-                    {upd ? new Date(upd).toLocaleDateString("ar-EG-u-nu-latn", { day: "numeric", month: "short", timeZone: "Africa/Cairo" }) : <a href={waLink(n.phone, n.full_name)} target="_blank" rel="noreferrer">ماسجّلش · فكّره</a>}
+                    {upd && !fresh(n.id) ? <a href={waLink(n.phone, n.full_name)} target="_blank" rel="noreferrer">محتاج تأكيد، مش ظاهر للعملاء</a> : upd ? new Date(seen[n.id].confirmed_at!).toLocaleDateString("ar-EG-u-nu-latn", { day: "numeric", month: "short", timeZone: "Africa/Cairo" }) : <a href={waLink(n.phone, n.full_name)} target="_blank" rel="noreferrer">ماسجّلش · فكّره</a>}
                   </td>
                 </tr>
               );

@@ -23,7 +23,7 @@ const REASONS = [
 ];
 
 /** A new request: everything needed to say yes or no, without the name or the address */
-export function OfferCard({ o, female, busy, onReply }: { o: Offer; female: boolean; busy: boolean; onReply: (yes: boolean, reason?: string) => void }) {
+export function OfferCard({ o, chosen, female, busy, onReply }: { o: Offer; chosen?: boolean; female: boolean; busy: boolean; onReply: (yes: boolean, reason?: string) => void }) {
   const [sure, setSure] = useState(false);
   const many = Number(o.sessions) > 1, quick = o.service_kind === "quick";
   const left = o.expires_at ? (new Date(o.expires_at).getTime() - Date.now()) / 60000 : null;
@@ -39,6 +39,7 @@ export function OfferCard({ o, female, busy, onReply }: { o: Offer; female: bool
           {o.urgent && <span className="chip chip-danger">عاجل</span>}
         </span>
       </div>
+      {chosen && <div className="alert alert-success" style={{ margin: "10px 0" }}><b>⭐ العميل اختارك بالاسم</b><div className="small">شاف ملفك من ضمن المتاحين واختارك إنت{female ? "ي" : ""}.</div></div>}
       <h2 style={{ fontSize: 20, marginTop: 4 }}>{o.package || o.service}</h2>
       <div className="j-when">{many ? "أول يوم: " : ""}{dayText(o.scheduled_at)} الساعة {clock(o.scheduled_at)}{until && <span className="small muted" style={{ fontWeight: 400 }}> · {until}</span>}</div>
       <div className="j-facts">

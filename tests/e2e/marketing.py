@@ -3,7 +3,7 @@ Screenshots: $E2E_OUT/marketing."""
 import json, os, re, subprocess, sys, time, urllib.request, urllib.error
 from playwright.sync_api import sync_playwright, expect
 sys.path.insert(0, os.path.dirname(__file__))
-from crawl import cookie_for, BASE
+from crawl import cookie_for, choose_for_me, BASE
 
 OUT = os.environ.get("E2E_OUT", "/tmp/qareeb-e2e") + "/marketing"; os.makedirs(OUT, exist_ok=True)
 CHROME = {"executable_path": os.environ["E2E_CHROME"]} if os.environ.get("E2E_CHROME") else {"channel": "chrome"}
@@ -62,7 +62,7 @@ with sync_playwright() as p:
         nxt = pg.get_by_role("button", name="التالي")
         pg.get_by_role("button", name=re.compile("غيار")).first.click(); nxt.click()
         pg.get_by_role("button", name="القاهرة", exact=True).click(); pg.get_by_placeholder(re.compile("مدينة نصر")).fill("المعادي"); pg.get_by_placeholder(re.compile("رقم العمارة")).fill("شارع 9 عمارة 12 الدور 3"); nxt.click()
-        pg.locator("input.input:visible").first.fill("الحاج أحمد"); nxt.click()
+        pg.locator("input.input:visible").first.fill("الحاج أحمد"); nxt.click(); choose_for_me(pg)
         ins = pg.locator("input.input:visible"); ins.nth(0).fill("عميل تجربة"); ins.nth(1).fill(num)
         ask = pg.get_by_label("عرفتنا منين؟ (اختياري)"); assert (ask.count() == 1) == asked
         if said: ask.scroll_into_view_if_needed(); ask.select_option(label=said); shot(pg, "1-ask")

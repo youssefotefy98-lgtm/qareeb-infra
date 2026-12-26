@@ -249,6 +249,9 @@ export default function RequestDetail({ r, onClose, onChanged: changed, onDelete
                   {declined.map((x) => <div key={x.id} className="price-row"><span>{x.nurses?.full_name}</span><span className="muted small">{x.decline_reason ? DECLINE_LABEL[x.decline_reason] || "سبب تاني" : "من غير سبب"}</span></div>)}
                 </section>
               )}
+              {r.chosen && canPrice && (
+                <div className="alert alert-info small">⭐ العميل اختار <b>{r.chosen.full_name}</b> بنفسه{r.chosen_only ? "، ومش عايز حد غيره. لو هتبعت لحد تاني كلّمه الأول." : ". لو اعتذر، بنسأل أقرب المتاحين."}</div>
+              )}
               {canOffer && (
                 <section className="stack" style={{ gap: 8 }}>
                   <h3 className="section-title" style={{ margin: 0 }}>{r.status === "offered" ? "ابعت لممرض تاني (العرض بيتلغى عند الباقيين)" : "أنسب الممرضين"}</h3>

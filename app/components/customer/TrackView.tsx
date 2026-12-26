@@ -9,6 +9,9 @@ import PaymentCard, { type Payment } from "./PaymentCard";
 import CancelBox, { type Quote } from "./CancelBox";
 import SuppliesCard from "./SuppliesCard";
 import FamilyReports, { type FamilyReport } from "./FamilyReports";
+import ChosenProvider from "./ChosenProvider";
+import type { SeenProvider } from "@/lib/providers";
+import { visitsText, yearsText } from "@/lib/providers";
 import InstallApp from "@/components/InstallApp";
 import { clock, dayText, endText, shiftNow } from "@/lib/journey";
 
@@ -25,6 +28,7 @@ type Track = {
   price_confirmed?: boolean; price_note?: string | null;
   started_at?: string | null; ended_at?: string | null; due_at?: string | null;
   reports?: FamilyReport[]; nurse_out?: boolean;
+  provider?: SeenProvider | null; can_choose?: boolean;
 };
 
 export default function TrackView({ token }: { token: string }) {
@@ -75,6 +79,8 @@ export default function TrackView({ token }: { token: string }) {
   const when = t.visit_at || t.scheduled_at;
   const upfront = Number(t.sessions) > 1 ? "دفع أول أسبوع" : "العربون";
 
+  const pv = t.provider && t.provider.state !== "confirmed" ? t.provider : null, pvName = pv?.name.split(" ")[0], pvf = pv?.gender === "female";
+
   // one sentence for "where are we now", one for "what happens next"
   const [title, sub] =
     cancelled ? ["الطلب اتلغى", ""]
@@ -88,6 +94,8 @@ export default function TrackView({ token }: { token: string }) {
     : reviewing ? ["بنراجع حالة المريض", "السعر النهائي هيوصلك على واتساب"]
     : depositFirst && pendingPay ? ["بنراجع التحويل", "هنأكدلك أول ما الفلوس توصل"]
     : depositFirst ? [`فاضل ${upfront} ونأكد الحجز`, `المطلوب ${money(t.payment.deposit_left)}`]
+    : pv?.state === "accepted" ? [`${pvName} ${pvf ? "وافقت تيجي لك" : "وافق ييجي لك"}`, "بنأكد الحجز وهنبلغك"]
+    : pv?.state === "asked" ? [`مستنيين رد ${pvName}`, pv.until ? `${pvf ? "هترد" : "هيرد"} قبل ${clock(pv.until)}` : "هنبلغك أول ما يوصلنا الرد"]
     : t.nurse_found ? ["لقينا ممرض مناسب", "بنأكد معاه وهيوصلك اسمه"]
     : ["بندوّر على أقرب ممرض", "هنبلغك أول ما يتحدد"];
   const phase = done ? 4 : inside || vs === "arrived" ? 3 : vs === "on_the_way" ? 2 : 1;
@@ -140,6 +148,7 @@ export default function TrackView({ token }: { token: string }) {
             <div className="row-between"><b>{s.over ? "وقت الشيفت خلص" : `فاضل ${s.left}`}</b><span className="small muted">عدّى {s.done}</span></div>
             <div className="j-bar" role="progressbar" aria-label="وقت الشيفت" aria-valuenow={s.percent} aria-valuemin={0} aria-valuemax={100} style={{ marginBottom: 0 }}><i style={{ width: `${s.percent}%` }} /></div>
           </div>); })()}
+        {!cancelled && !booked && !done && !t.nurse_out && (pv || t.can_choose) && <ChosenProvider token={token} seen={pv} canChoose={!!t.can_choose} sessions={Number(t.sessions) || 1} onDone={load} />}
         <SuppliesCard token={token} />
         <FamilyReports reports={t.reports || []} sessions={Number(t.sessions) || 1} />
         {t.payment && depositFirst && <PaymentCard token={token} code={t.code} p={t.payment} requestStatus={t.status} onDone={load} sessions={Number(t.sessions) || 1} />}
@@ -162,6 +171,7 @@ export default function TrackView({ token }: { token: string }) {
                   <div>
                     <b style={{ fontSize: 16 }}>{t.nurse.name}</b>
                     <div className="small muted">{t.nurse.category === "aide" ? f("مساعدة تمريض", "مساعد تمريض") : t.nurse.category === "specialist" ? f("أخصائية تمريض", "أخصائي تمريض") : f("فنية تمريض", "فني تمريض")}{t.nurse.rating ? ` · ⭐ ${t.nurse.rating} من 5` : ""}</div>
+                    {t.provider && (t.provider.years !== null || t.provider.visits > 0) && <div className="small">{[t.provider.years !== null && yearsText(t.provider.years), t.provider.visits > 0 && visitsText(t.provider.visits)].filter(Boolean).join(" · ")}</div>}
                     <div className="small" style={{ color: "var(--success)" }}>✓ قريب راجع {f("ورقها", "ورقه")}</div>
                   </div>
                 </div>
