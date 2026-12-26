@@ -29,6 +29,7 @@ that touches `supabase/` or `tests/` (`.github/workflows/tests.yml`).
 | 89_review_fixes | one nurse for two patients, expired licences, a nurse who backs out, visits that stay on the list, late transfers, nurse pay counted once, empty readings |
 | 91_shift_times | real start and end, shifts counted from the start, closing early with a reason, carrying on to the next day, corrections |
 | 92_patient_case | medical history, reports and wishes; what the nurse sees and when; the ID photo, who opens it, and that deleting takes the files |
+| 93_sane_numbers | impossible readings, ages, dates and amounts are refused everywhere; high but possible readings are saved; old rows are left alone |
 | n8n/messages.test.mjs | no empty texts, no "undefined/null", valid WhatsApp numbers, no leaked address or phone |
 
 `tests/n8n/wf01.js`, `wf02.js`, `wf05.js`, `wf11.js` are copies of the code nodes in n8n. After changing a message in n8n,
@@ -42,6 +43,7 @@ Never run `run.sh` against the production database: it drops and recreates the d
 
 ## Readings
 - `node --experimental-strip-types tests/web/vitals.test.mjs`: what a nurse types for a reading, Arabic digits included. Runs in CI.
+- `node --experimental-strip-types tests/web/numbers.test.mjs`: which readings, ages and years are refused, and that the app and migration 079 hold the same limits. Runs in CI.
 
 ## Site addresses
 - `node --experimental-strip-types tests/web/hosts.test.mjs`: which address each page belongs to, and where old links go. Runs in CI.

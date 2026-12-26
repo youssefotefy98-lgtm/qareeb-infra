@@ -7,6 +7,7 @@ import { errorText } from "@/lib/format";
 import { DISTRICTS } from "@/lib/districts";
 import { HIRE_CATEGORIES, SKILLS } from "@/lib/hiring";
 import { HIRE_SOURCES } from "@/lib/team";
+import { numberFrom, typedProblem } from "@/lib/numbers";
 
 type Zone = { id: number; name_ar: string };
 
@@ -28,13 +29,13 @@ export default function ApplyForm() {
   // the link they came from; without one, what they tell us
   const ref = params.get("ref"), src = ref ? `referral:${ref}` : params.get("src");
   const nurse = f.category === "technician" || f.category === "specialist";
-  const ok = f.name.trim().length >= 3 && /^(\+?20|0)?1[0125][0-9]{8}$/.test(f.phone.replace(/\s/g, "")) && !!f.category && !!f.gender && f.zones.length > 0;
+  const ok = f.name.trim().length >= 3 && /^(\+?20|0)?1[0125][0-9]{8}$/.test(f.phone.replace(/\s/g, "")) && !!f.category && !!f.gender && f.zones.length > 0 && !typedProblem("experience", f.experience);
 
   async function submit() {
     setBusy(true); setError("");
     const { data, error } = await supabase.rpc("public_apply", {
       p_name: f.name, p_phone: f.phone, p_gender: f.gender, p_category: f.category, p_has_license: nurse ? f.hasLicense : null,
-      p_has_syndicate: nurse ? f.hasSyndicate : null, p_experience: f.experience ? Number(f.experience) : null, p_skills: f.skills,
+      p_has_syndicate: nurse ? f.hasSyndicate : null, p_experience: numberFrom(f.experience), p_skills: f.skills,
       p_zones: f.zones, p_district: f.district, p_days: f.days, p_email: f.email || null, p_source: src || f.heard || null,
       p_has_criminal: f.hasCriminal,
     });
@@ -94,7 +95,8 @@ export default function ApplyForm() {
           </div>
         )}
         <label className="check"><input type="checkbox" checked={f.hasCriminal} onChange={(e) => set("hasCriminal", e.target.checked)} /> معايا فيش وتشبيه حديث (أو أقدر أطلعه)</label>
-        <div className="field"><label>سنين الخبرة</label><input className="input" type="number" inputMode="numeric" min={0} max={45} value={f.experience} onChange={(e) => set("experience", e.target.value)} /></div>
+        <div className="field"><label>سنين الخبرة</label><input className="input" inputMode="numeric" aria-invalid={!!typedProblem("experience", f.experience)} value={f.experience} onChange={(e) => set("experience", e.target.value)} />
+          {typedProblem("experience", f.experience) && <div className="small" role="alert" style={{ color: "var(--danger)" }}>{typedProblem("experience", f.experience)}</div>}</div>
         <div className="field"><label>بتعرف تعمل إيه؟</label>
           <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
             {SKILLS.map((s) => (
