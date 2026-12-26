@@ -85,4 +85,13 @@ with sync_playwright() as p:
     adm.get_by_role("tab", name="الممرض").click(); expect(adm.get_by_text("اللي الأسرة عايزاه في مقدم الخدمة")).to_be_visible(); shot(adm, "7-admin-wishes", False)
     fam.reload(wait_until="networkidle"); expect(fam.get_by_text("اتراجعت ✓")).to_be_visible()
     print("PASS management reads the file, checks the ID, and every opening is recorded")
+
+    # the owner's switch, seen by the family at once
+    own = page("00000000-0000-0000-0000-00000000000a", desk); own.goto(BASE + "/admin/customers", wait_until="networkidle"); box = own.get_by_label("طلب صورة البطاقة", exact=True)
+    expect(box.get_by_role("button", name="شغال")).to_have_attribute("aria-pressed", "true"); shot(own, "8-owner-switch", False)
+    box.get_by_role("button", name="متوقف").click(); expect(box.get_by_text("مش بتتطلب من أي عميل", exact=False)).to_be_visible()
+    fam.reload(wait_until="networkidle"); expect(fam.get_by_text("بيانات المريض وصلت ✓")).to_be_visible(); expect(fam.get_by_text("صورة بطاقة صاحب الطلب")).to_have_count(0)
+    box.get_by_role("button", name="شغال").click(); expect(box.get_by_text("شيفتات 12 و24 ساعة", exact=False)).to_be_visible()
+    adm.goto(BASE + "/admin/customers", wait_until="networkidle"); expect(adm.get_by_label("طلب صورة البطاقة", exact=True).get_by_role("button", name="متوقف")).to_be_disabled()
+    print("PASS the owner turns the ID request off and on, and nobody else can")
     assert not errors, errors
