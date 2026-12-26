@@ -1,7 +1,7 @@
 "use client";
 
 import "@/app/providers.css";
-import Link from "next/link";
+import Link from "@/components/LangLink";
 import { useCallback, useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText } from "@/lib/format";

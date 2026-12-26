@@ -2,7 +2,7 @@
 
 import "@/app/providers.css";
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/LangLink";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText } from "@/lib/format";
 import ProviderCard from "@/components/customer/ProviderCard";

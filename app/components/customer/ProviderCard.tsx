@@ -21,7 +21,7 @@ export default function ProviderCard({ p, sessions = 1 }: { p: Provider; session
     <span className="pv">
       {url && !broken ? <img className="pv-av" src={url} alt="" onError={() => setBroken(true)} /> : <span className="pv-av" aria-hidden>{p.name.slice(0, 1)}</span>}
       <span className="pv-main">
-        <span className="pv-top"><b>{p.name}</b>{p.online && <span className="chip chip-success">{isFemale(p) ? t("متاحة دلوقتي") : t("متاح دلوقتي")}</span>}</span>
+        <span className="pv-top"><b dir="auto">{p.name}</b>{p.online && <span className="chip chip-success">{isFemale(p) ? t("متاحة دلوقتي") : t("متاح دلوقتي")}</span>}</span>
         <span className="pv-role">{roleText(p)}{p.rating ? <> · <span className="pv-star">★</span>{" "}{t("{rating} ({ratings} تقييم)", { rating: p.rating, ratings: p.ratings })}</> : ""}</span>
         {facts.length > 0 && <span className="pv-facts">{facts.map((x) => <span key={x}>{x}</span>)}</span>}
         {p.review && <span className="pv-review">«{p.review}»</span>}

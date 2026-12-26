@@ -1,9 +1,11 @@
+"use client";
+
 import { money } from "@/lib/format";
-import { getT } from "@/lib/i18n-server";
+import { useT } from "@/components/I18n";
 
 /** What comes back when a booking is cancelled. The same rules refund_quote applies */
-export default async function RefundPolicy({ fee, isPackage = false, open = false }: { fee: number | null; isPackage?: boolean; open?: boolean }) {
-  const { t } = await getT();
+export default function RefundPolicy({ fee, isPackage = false, open = false }: { fee: number | null; isPackage?: boolean; open?: boolean }) {
+  const { t } = useT();
   return (
     <details className="m-card j-more" open={open}>
       <summary>{t("لو لغيت، فلوسك بترجع إزاي؟")}</summary>
