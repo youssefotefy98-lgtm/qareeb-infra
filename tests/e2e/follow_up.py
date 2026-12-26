@@ -42,7 +42,7 @@ with sync_playwright() as p:
     fam.get_by_role("button", name="القاهرة", exact=True).click(); fam.get_by_placeholder(re.compile("مدينة نصر")).fill("الدقي"); fam.get_by_placeholder(re.compile("رقم العمارة")).fill("شارع مصدق عمارة 9")
     assert fam.get_by_role("button", name=re.compile("حدد مكاني")).count() == 0      # their location is not the patient's
     nxt.click()
-    fam.locator("input.input:visible").first.fill("الحاجة سعاد"); nxt.click()
+    fam.locator("input.input:visible").first.fill("الحاجة سعاد"); fam.get_by_role("button", name="لا", exact=True).click(); nxt.click(); nxt.click()
     expect(fam.get_by_label("أنا برّه مصر")).to_be_checked()
     ins = fam.locator("input.input:visible"); ins.nth(0).fill("سمير"); ins.nth(1).fill("0501234567")
     expect(fam.get_by_text("ابدأ الرقم بعلامة", exact=False)).to_be_visible(); expect(nxt).to_be_disabled()

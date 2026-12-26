@@ -6,6 +6,7 @@ import { count } from "@/lib/packages";
 import { durationText, money } from "@/lib/format";
 import { clock, dayText, inText, personText } from "@/lib/journey";
 import { useT } from "@/components/I18n";
+import { OfferCase } from "./PatientCase";
 
 export type Offer = {
   offer_id: string; status: "sent" | "accepted"; request_code: number; service: string; service_kind: string; hours: number;
@@ -49,6 +50,7 @@ export function OfferCard({ o, female, busy, onReply }: { o: Offer; female: bool
         {(o.age || o.gender) && <div className={o.diagnosis || o.hours > 1 ? "" : "wide"}><span>{t("المريض")}</span><b>{personText(o.age ?? null, o.gender ?? null)}</b></div>}
         {o.hours > 1 && <div className={o.age || o.gender ? "" : "wide"}><span>{t("المدة")}</span><b>{t("{hours} ساعة", { hours: Number(o.hours) })}</b></div>}
         {o.diagnosis && <div className={o.hours > 1 || !(o.age || o.gender) ? "wide" : ""}><span>{t("التشخيص")}</span><b>{o.diagnosis}</b></div>}
+        <OfferCase offerId={o.offer_id} />
         {many && <div className="wide"><span>{t("الجدول")}</span><b>{t("{x} بنفس الميعاد، {x2} لكل {x3}", { x: Number(o.every_days) > 1 ? t("يوم بعد يوم") : t("كل يوم"), x2: money(Number(o.amount) / Number(o.sessions)), x3: quick ? t("جلسة") : t("يوم") })}</b></div>}
         {o.note && <div className="wide"><span>{t("ملاحظة الإدارة")}</span><b>{o.note}</b></div>}
       </div>

@@ -6,7 +6,7 @@ const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
 const parse = (f) => ts.createSourceFile(f, read(f), ts.ScriptTarget.Latest, true, f.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
 const walk = (d) => fs.readdirSync(path.join(root, d)).flatMap((f) => (fs.statSync(path.join(root, d, f)).isDirectory() ? walk(`${d}/${f}`) : /\.tsx?$/.test(f) ? [`${d}/${f}`] : []));
 // shown to people through all() or t(): every Arabic text in them needs an entry
-const LISTS = ["areas", "districts", "guides", "hiring", "marketing", "origin", "packages", "report", "services-content", "supplies", "contract", "availability", "admin", "team", "format", "journey", "receipts", "marketing-links"];
+const LISTS = ["areas", "districts", "guides", "hiring", "marketing", "origin", "packages", "report", "services-content", "supplies", "contract", "availability", "admin", "team", "format", "journey", "receipts", "marketing-links", "case"];
 // never shown on a screen in English: the chat bot answers in Arabic, and these go to the team or to search engines
 const SKIP = [/^app\/api\//, /llms\.txt/, /^app\/go\//, /^lib\/(bot|hiring-bot|en|request-guard)/];
 const files = [...walk("components"), ...walk("app"), ...walk("lib")].filter((f) => !SKIP.some((s) => s.test(f)));

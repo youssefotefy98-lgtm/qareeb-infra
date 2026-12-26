@@ -674,5 +674,10 @@ const content: Dict = {
   "{title}: القاهرة والجيزة": "{title}: Cairo and Giza",
   "السعر عند {brand} بيوصلك إزاي؟": "How does {brand} pricing work?",
   "عند {brand} الأدوية والمستلزمات بتكون عند المريض بروشتة الطبيب، وبنقولك تجهّز إيه قبل الزيارة.": "At {brand}, medicines and supplies are at the patient's home on a doctor's prescription, and we tell you what to prepare before the visit.",
+  "اسم المريض وسنه ونوعه وعنوانه وحالته وتاريخه المرضي وعملياته وأي حساسية من أدوية، عشان الممرض يقدّم الخدمة بأمان.": "The patient's name, age, sex, address, condition, medical history, surgeries and any medicine allergies, so the nurse can care for them safely.",
+  "في خدمات 12 و24 ساعة: حركة المريض ووزنه، والتقارير الطبية لو رفعتها.": "For 12 and 24-hour services: how the patient moves, their weight, and any medical reports you upload.",
+  "صورة بطاقة صاحب الطلب لو طلبناها، وبعد موافقتك، عشان نتأكد من هويته ونحمي المريض ومقدم الخدمة.": "A photo of the ID of the person who made the request, if we ask for it and after you agree, so we can confirm who they are and protect the patient and the care provider.",
+  "الممرض المكلف بالزيارة، وبيشوف العنوان وبيانات الحالة والتقارير الطبية بعد تأكيد الإدارة بس. قبل كده بيشوف اللي يعرّفه يقدر على الحالة ولا لأ، زي السن والتشخيص والحركة والوزن، من غير اسم ولا عنوان.": "The nurse assigned to the visit, who sees the address, the condition and the medical reports only after our management confirms. Before that, they see only what tells them whether they can handle the case, such as age, diagnosis, mobility and weight, with no name or address.",
+  "صورة البطاقة بتشوفها إدارة {brand} بس، وكل مرة بتتفتح بتتسجل. الممرض وأي حد معاه لينك المتابعة مايقدروش يشوفوها.": "Only {brand} management sees the ID photo, and every time it is opened is recorded. The nurse, and anyone with the tracking link, cannot see it.",
 };
 export default content;

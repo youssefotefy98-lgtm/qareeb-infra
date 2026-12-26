@@ -389,5 +389,8 @@ const nurse: Dict = {
   "تقييمات العملاء والنقاط بتحدد أولويتك في الطلبات. التأخير المتكرر، أو الغياب من غير إبلاغ، أو التقييمات الضعيفة، أو أي مخالفة، ممكن توقف الشغل معاك.": "Customer ratings and points decide your priority for requests. Repeated lateness, absence without notice, low ratings or any violation may stop your work with us.",
   "8. إنهاء الاتفاق": "8. Ending the agreement",
   "أي طرف يقدر ينهي الاتفاق في أي وقت، بشرط تخلّص الزيارات اللي إنت مأكد عليها أو تبلغنا بدري عشان نلاقي بديل، وبتاخد مستحقاتك عن اللي اشتغلته.": "Either party can end the agreement at any time, provided you complete the visits you have confirmed or tell us early enough to find a replacement, and you are paid what you are owed for the work you did.",
+  "تفاصيل": "Details",
+  "افتح التقرير": "Open the report",
+  "أمراض عنده": "Existing conditions",
 };
 export default nurse;
