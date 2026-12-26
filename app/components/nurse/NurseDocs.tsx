@@ -48,8 +48,16 @@ export default function NurseDocs({ compact = false }: { compact?: boolean }) {
   if (!me) return null;
   const st = DOCS_STATUS[me.docs_status] || DOCS_STATUS.missing;
 
+  // same rule as my_license_due(): the last 30 days, or already over
+  const renewing = me.docs_status === "approved" && !!me.license_expires_on && new Date(me.license_expires_on).getTime() <= Date.now() + 30 * 86400000;
+
   if (compact) {
     if (me.docs_status === "approved") {
+      if (renewing) return (
+        <a href="/nurse/account#docs" className="alert alert-danger" style={{ display: "block", color: "inherit" }}>
+          <b>ترخيصك بينتهي {me.license_expires_on}</b><div className="small">ارفع الترخيص الجديد. من غيره الطلبات الجديدة بتقف.</div>
+        </a>
+      );
       if (!me.criminal_waived_until || docs.some((d) => d.kind === "criminal_record")) return null;
       return (
         <a href="/nurse/account#docs" className="alert alert-warning" style={{ display: "block", color: "inherit" }}>
@@ -130,7 +138,7 @@ export default function NurseDocs({ compact = false }: { compact?: boolean }) {
               </div>
             ))}
           </div>
-          {(!locked || (k.key === "criminal_record" && !has(k.key))) && (
+          {(!locked || (k.key === "criminal_record" && !has(k.key)) || (renewing && k.key === "license")) && (
             <label className={"btn btn-sm" + (has(k.key) ? "" : " btn-primary")} style={{ cursor: "pointer" }}>
               {busy === k.key ? "بيرفع..." : has(k.key) ? "ضيف" : "ارفع"}
               <input type="file" accept="image/*,application/pdf" multiple hidden onChange={(e) => upload(k.key, e.target.files)} />
@@ -143,14 +151,20 @@ export default function NurseDocs({ compact = false }: { compact?: boolean }) {
       )}
       {!aide && <div className="grid-2">
         <div className="field"><label>رقم ترخيص المزاولة</label>
-          <input className="input ltr" style={{ display: "block" }} value={lic} disabled={locked} onChange={(e) => setLic(e.target.value)} /></div>
+          <input className="input ltr" style={{ display: "block" }} value={lic} disabled={locked && !renewing} onChange={(e) => setLic(e.target.value)} /></div>
         <div className="field"><label>بينتهي في</label>
-          <input className="input" type="date" value={exp} disabled={locked} onChange={(e) => setExp(e.target.value)} /></div>
+          <input className="input" type="date" value={exp} disabled={locked && !renewing} onChange={(e) => setExp(e.target.value)} /></div>
       </div>}
       {!locked && (
         <button className="btn btn-primary m-btn-main" disabled={busy === "submit" || missing.length > 0} onClick={submit}>
           {me.docs_status === "pending" ? "ابعت التعديل للمراجعة" : "ابعت ورقي للمراجعة"}
         </button>
+      )}
+      {renewing && (
+        <>
+          <div className="alert alert-warning small">ارفع صورة الترخيص الجديد واكتب تاريخه، وبعدين ابعته. الطلبات الجديدة بتستنى لحد ما الإدارة تراجعه.</div>
+          <button className="btn btn-primary m-btn-main" disabled={busy === "submit" || !lic.trim() || !exp || exp <= me.license_expires_on!} onClick={submit}>ابعت التجديد للمراجعة</button>
+        </>
       )}
       {!locked && missing.length > 0 && <div className="small muted">ناقص: {missing.join("، ")}</div>}
       <div className="small muted">الصور بتتحفظ في مكان خاص، والإدارة بس اللي بتشوفها.</div>

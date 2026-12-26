@@ -127,6 +127,20 @@ const DANGER = [
 const PAST = /(من (شهر|شهرين|سنه|سنتين|اسبوع|اسبوعين|فتره|زمان)|قبل كده|كان عنده|كانت عندها)/;
 export function isDanger(s: string) { const t = norm(s); return !PAST.test(t) && DANGER.some((r) => r.test(t)); }
 
+const JOB = /(وظيف|توظيف|اشتغل معاكم|عايز اشتغل|عايزه اشتغل|شغل عندكم|تقديم)/;
+// someone who needs care, even if they once applied for a job
+const CARE = /(عايز|عايزه|عاوز|عاوزه|محتاج|محتاجه|محتاجين) (حد |زياره |شيفت )?(ل?(ممرض|ممرضه|تمريض|جليس|جليسه|مرافق|مرافقه|حقنه|حقن|محلول|غيار|قسطره|رعايه))(?= |$|[،,.!؟?])|(^| )(ل|ل?ال)?(والدي|والدتي|ابويا|امي|ماما|بابا|جدي|جدتي|المريض|المريضه)(?= |$|[،,.!؟?])|احجز|حجز/;
+/**
+ * Does the hiring assistant answer this WhatsApp message? Danger never goes there, and neither does someone asking for care.
+ * `talking`: the booking bot answered this number in the last hours, so the conversation stays with it.
+ */
+export function forHiring(s: string, who: { applicant: boolean; customer: boolean; talking: boolean }): boolean {
+  const t = norm(s);
+  if (isDanger(s)) return false;
+  if (CARE.test(t) && !/(انترفيو|مقابله|اورينتيشن|اورنتيشن)/.test(t)) return false;
+  return JOB.test(t) || (who.applicant && !who.customer && !who.talking);
+}
+
 /** A question, a correction or a request rather than a plain answer to what was asked */
 const TALK = /[?؟]|(^| )(بكام|كام|سعر|السعر|ليه|ازاي|هل|ينفع|ممكن|عايز|عايزه|عاوز|عاوزه|محتاج|محتاجه|امتي|غلط|غير|قصدي|لحظه|استني|شكرا|معلش|الغي|الغاء|كلم|اكلم|مين|فين|لسه|مش|عندكم|بتعملوا|بتيجوا|what|how|need|want|price)(?= |$|[،,.!])/;
 export const isTalk = (s: string) => TALK.test(norm(s).replace(/^و(?=ممكن|ينفع|هل|بكام)/, ""));

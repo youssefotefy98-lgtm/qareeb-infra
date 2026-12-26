@@ -394,7 +394,7 @@ async function statusText(token: string, code: number, channel: string): Promise
   return [`طلب #${code}: ${waiting ? "مختص بيراجع الحالة، والسعر النهائي هيوصلك على واتساب" : STATUS_TEXT[t.status] || "شغالين عليه"}.\nكل التفاصيل هنا: ${SITE_URL}/t/${token}`, ...(pay ? [pay] : [])];
 }
 
-const DANGER_TEXT = "⚠️ لو ده بيحصل دلوقتي، كلّم الإسعاف 123 فوراً أو روح أقرب طوارئ. ماتستناش ممرض. قريب مش خدمة إسعاف.";
+export const DANGER_TEXT = "⚠️ لو ده بيحصل دلوقتي، كلّم الإسعاف 123 فوراً أو روح أقرب طوارئ. ماتستناش ممرض. قريب مش خدمة إسعاف.";
 /** The minutes in which staff wrote to the customer themselves: the bot stays quiet */
 const PAUSED = "paused";
 

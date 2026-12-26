@@ -42,6 +42,14 @@ ok(p && p.set.service_id === 3 && p.action === "none" && p.price_of === 3, "fenc
 for (const t of ["تمام", "اه", "أيوه", "أكّد الطلب", "ماشي.", "OK"]) ok(B.YES.test(B.norm(t)), "yes missed: " + t);
 for (const t of ["تمام بس غير الميعاد", "لأ", "اه بس العنوان غلط"]) ok(!B.YES.test(B.norm(t)), "false yes: " + t);
 
+const who = (applicant, customer = false, talking = false) => ({ applicant, customer, talking });
+for (const t of ["ابويا مش بيتنفس", "ماما فاقدة الوعي الحقوني", "بينزف جامد"]) ok(!B.forHiring(t, who(true)), "emergency went to hiring: " + t);
+for (const t of ["محتاج ممرضة لوالدتي", "عايز ممرض بكرة", "عايزة غيار جرح لبابا", "عايز احجز زيارة"]) ok(!B.forHiring(t, who(true)), "booking went to hiring: " + t);
+for (const t of ["عايز اشتغل معاكم", "عايزة اشتغل ممرضة عندكم", "فيه وظايف؟ عندكم وظيفة فاضية", "ازاي التقديم؟"]) ok(B.forHiring(t, who(false)), "job question missed: " + t);
+for (const t of ["الانترفيو امتى؟", "حالتي وصلت لفين", "تمام", "عايز احجز ميعاد الانترفيو"]) ok(B.forHiring(t, who(true)), "applicant not answered: " + t);
+ok(!B.forHiring("عندها 70 سنة", who(true, false, true)), "an applicant in the middle of a booking was sent to hiring");
+ok(!B.forHiring("بكام الزيارة؟", who(false)) && !B.forHiring("تمام", who(true, true)), "a customer was sent to hiring");
+
 fails.forEach((f) => console.log("FAIL " + f));
 console.log(`bot rules: ${pass} passed, ${fails.length} failed`);
 process.exit(fails.length ? 1 : 0);

@@ -51,7 +51,7 @@ export default function RequestDetail({ r, onClose, onChanged: changed, onDelete
   const canDiscount = canPrice && !r.promo_code && !r.package_id;
   const female = o?.nurses?.gender === "female";
   const visits = [...(r.visits || [])].sort((a, b) => a.starts_at.localeCompare(b.starts_at));
-  const visit = visits.find((v) => ["on_the_way", "arrived", "started"].includes(v.status)) || visits.find((v) => ["scheduled", "confirmed"].includes(v.status));
+  const visit = visits.find((v) => ["on_the_way", "arrived", "started", "handed_over"].includes(v.status)) || visits.find((v) => ["scheduled", "confirmed"].includes(v.status));
   const who = visit ? visit.nurses : o?.nurses;                      // after a swap the visit knows who is really going
   const unit = r.services?.kind === "quick" ? "جلسة" : "يوم";
   const mapsUrl = p?.lat && p?.lng ? `https://maps.google.com/?q=${p.lat},${p.lng}` : null;
@@ -217,7 +217,12 @@ export default function RequestDetail({ r, onClose, onChanged: changed, onDelete
                   <div><b>{who.full_name}</b><span className="muted small">{visit ? VISIT_LABEL[visit.status] : o ? OFFER_LABEL[o.status] : ""}{o?.responded_at ? ` · رد ${timeOnly(o.responded_at)}` : ""}</span></div>
                   <a className="btn btn-sm" href={`tel:${who.phone}`}><Icon name="phone" size={15} />كلمه</a>
                   {Number(r.sessions) <= 1 && visit && ["scheduled", "confirmed"].includes(visit.status) && <button className="btn btn-sm" onClick={() => setSessionOpen(visit)}>بدّل الممرض</button>}
+                  {Number(r.sessions) <= 1 && visit && ["on_the_way", "arrived", "started", "handed_over"].includes(visit.status) && <button className="btn btn-sm" onClick={() => setSessionOpen(visit)}>اقفل الزيارة</button>}
                 </div>
+              )}
+              {r.status === "nurse_accepted" && o?.status === "accepted" && (
+                <button className="btn btn-sm" disabled={busy} style={{ alignSelf: "flex-start" }}
+                  onClick={() => confirm(`${o.nurses?.full_name} اعتذر بعد ما وافق؟ الطلب هيرجع يدوّر على ممرض تاني.`) && recordReply(false, o.id)}>اعتذر بعد ما وافق</button>
               )}
               {r.status === "nurse_accepted" && depositMissing(r) && <div className="small muted">الحركة بتتأكد بعد ما العربون يوصل.</div>}
               {waitingFor.length > 0 && (

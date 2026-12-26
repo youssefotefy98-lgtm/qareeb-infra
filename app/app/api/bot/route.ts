@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
-import { botTurn, staffTookOver } from "@/lib/bot";
+import { DANGER_TEXT, botTurn, staffTookOver } from "@/lib/bot";
+import { forHiring, isDanger } from "@/lib/bot-brain";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { NURSE_URL } from "@/lib/site";
+import { NURSE_URL, SITE_URL } from "@/lib/site";
 import { saveReceipt } from "@/lib/receipts";
 import { hiringTurn } from "@/lib/hiring-bot";
 import { errorText } from "@/lib/format";
@@ -47,6 +48,9 @@ export async function POST(req: Request) {
   if (session.length < 8) return NextResponse.json({ error: "session" }, { status: 400 });
   if (channel === "whatsapp" && b.event === "staff_reply") { await staffTookOver(`wa:${session}`); return NextResponse.json({ messages: [] }); }
   // hiring assistant: the chat on /join
+  if (channel === "web" && b.mode === "hiring" && isDanger(String(b.text || ""))) {
+    return NextResponse.json({ messages: [DANGER_TEXT, `الشات ده للتقديم على الشغل بس. لو محتاج ممرض، احجز أو كلمنا من هنا: ${SITE_URL}`] });
+  }
   if (channel === "web" && b.mode === "hiring") return NextResponse.json(await hiringTurn(String(b.text || "")));
   // a chat opened from a tracked link: remember the link for this number, and hide the code from the bot
   if (channel === "whatsapp" && typeof b.text === "string") {
@@ -65,7 +69,7 @@ export async function POST(req: Request) {
       db.from("profiles").select("full_name, role").eq("phone", local).in("role", ["admin", "ops"]).maybeSingle(),
     ]);
     if (staff) return NextResponse.json({ messages: [] });
-    if (nurse) return NextResponse.json({ messages: [`أهلاً ${nurse.full_name.split(" ")[0]} 👋 الرقم ده للحجز والإشعارات بس. ردك على الطلبات وخطوات الزيارة من تطبيق قريب: ${NURSE_URL}/nurse\nولو محتاج الإدارة كلمنا على طول.`] });
+    if (nurse && !isDanger(String(b.text || ""))) return NextResponse.json({ messages: [`أهلاً ${nurse.full_name.split(" ")[0]} 👋 الرقم ده للحجز والإشعارات بس. ردك على الطلبات وخطوات الزيارة من تطبيق قريب: ${NURSE_URL}/nurse\nولو محتاج الإدارة كلمنا على طول.`] });
   }
   // WhatsApp from someone who applied to work with us, or asks about jobs: the hiring assistant answers
   if (channel === "whatsapp") {
@@ -73,8 +77,9 @@ export async function POST(req: Request) {
     const t = String(b.text || "");
     const { data: applicant } = await supabaseAdmin().from("applicants").select("id").eq("phone", local).limit(1).maybeSingle();
     const { data: customer } = await supabaseAdmin().from("customers").select("id").eq("phone", local).maybeSingle();
-    const jobWords = /(وظيف|توظيف|اشتغل معاكم|عايز اشتغل|عايزة اشتغل|شغل عندكم|تقديم)/.test(t);
-    if ((applicant && !customer) || jobWords) {
+    const { data: chat } = await supabaseAdmin().from("bot_sessions").select("id").eq("id", `wa:${session}`)
+      .gt("updated_at", new Date(Date.now() - 6 * 3600000).toISOString()).maybeSingle();
+    if (forHiring(t, { applicant: !!applicant, customer: !!customer, talking: !!chat })) {
       const r = await hiringTurn(t, local);
       const list = r.options?.length ? `\n\n${r.options.map((o, i) => `${i + 1}. ${o}`).join("\n")}` : "";
       return NextResponse.json({ messages: [...r.messages.slice(0, -1), `${r.messages.at(-1) ?? ""}${list}`] });

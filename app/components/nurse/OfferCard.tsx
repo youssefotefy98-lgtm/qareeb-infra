@@ -84,7 +84,8 @@ export function OfferCard({ o, female, busy, onReply }: { o: Offer; female: bool
 }
 
 /** Accepted: which step everyone is waiting for */
-export function WaitingCard({ o, female }: { o: Offer; female: boolean }) {
+export function WaitingCard({ o, female, busy, onWithdraw }: { o: Offer; female: boolean; busy: boolean; onWithdraw: () => void }) {
+  const [sure, setSure] = useState(false);
   const at = !o.price_confirmed ? 1 : !o.deposit_ok ? 2 : 3;
   const steps = [
     { t: female ? "وافقتي على الطلب" : "وافقت على الطلب" },
@@ -101,6 +102,14 @@ export function WaitingCard({ o, female }: { o: Offer; female: boolean }) {
       <ol className="j-list">
         {steps.map((s, i) => <li key={s.t} className={i < at ? "done" : i === at ? "now" : ""}>{s.t}{i === at && s.now && <small>{s.now}</small>}</li>)}
       </ol>
+      {sure ? (
+        <div className="row" style={{ marginTop: 10 }}>
+          <button className="btn btn-danger btn-sm" disabled={busy} onClick={onWithdraw}>{busy ? "..." : "أيوه، اعتذر عن الطلب"}</button>
+          <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => setSure(false)}>رجوع</button>
+        </div>
+      ) : (
+        <button className="btn btn-ghost btn-sm" style={{ marginTop: 10 }} disabled={busy} onClick={() => setSure(true)}>حصل ظرف ومش هقدر أروح</button>
+      )}
     </div>
   );
 }

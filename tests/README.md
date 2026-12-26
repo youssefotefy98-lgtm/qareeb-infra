@@ -26,6 +26,7 @@ that touches `supabase/` or `tests/` (`.github/workflows/tests.yml`).
 | 85_team_retention | referral links, which source brings people who stay, who needs a call and why, the monthly question, where we are short |
 | 86_marketing | drafts that cannot go out by mistake, tracked links, where each customer came from, spend per customer, the weekly tool |
 | 87_pharmacy_supplies | supplies from a partner pharmacy: who may ask, the price and discount, approval, what the pharmacy sees and when, the next pharmacy, timers, settling |
+| 89_review_fixes | one nurse for two patients, expired licences, a nurse who backs out, visits that stay on the list, late transfers, nurse pay counted once, empty readings |
 | n8n/messages.test.mjs | no empty texts, no "undefined/null", valid WhatsApp numbers, no leaked address or phone |
 
 `tests/n8n/wf01.js`, `wf02.js`, `wf05.js`, `wf11.js` are copies of the code nodes in n8n. After changing a message in n8n,
@@ -36,6 +37,9 @@ Never run `run.sh` against the production database: it drops and recreates the d
 - `node --experimental-strip-types tests/bot/brain.test.mjs`: the bot's fixed rules (no database, no model). Runs in CI.
 - `tests/bot/flow.mjs`: whole conversations on the website and WhatsApp against the local stack (see its header).
 - `tests/bot/cases.mjs`: real-life messages for the model itself. `build` them, run them with n8n "Qareeb 09t", then `check`.
+
+## Readings
+- `node --experimental-strip-types tests/web/vitals.test.mjs`: what a nurse types for a reading, Arabic digits included. Runs in CI.
 
 ## Site addresses
 - `node --experimental-strip-types tests/web/hosts.test.mjs`: which address each page belongs to, and where old links go. Runs in CI.

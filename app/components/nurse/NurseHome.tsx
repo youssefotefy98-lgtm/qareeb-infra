@@ -104,7 +104,7 @@ export default function NurseHome() {
         {open.map((o) => <OfferCard key={o.offer_id} o={o} female={female} busy={busy === o.offer_id} onReply={(yes, why) => respond(o, yes, why)} />)}
 
         {waiting.length > 0 && <h2 className="m-title">{g("وافقتي", "وافقت")} عليها، ومستنية التأكيد</h2>}
-        {waiting.map((o) => <WaitingCard key={o.offer_id} o={o} female={female} />)}
+        {waiting.map((o) => <WaitingCard key={o.offer_id} o={o} female={female} busy={busy === o.offer_id} onWithdraw={() => respond(o, false, "other")} />)}
 
         {/* what stops requests from arriving comes before "no requests" */}
         <ContractBanner />

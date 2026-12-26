@@ -29,6 +29,7 @@ export const QUEUE_KIND: Record<string, { label: string; action: string; detail?
   problem: { label: "الممرض بلّغ عن مشكلة", action: "افتح الطلب" },
   nurse_late: { label: "الممرض هيتأخر", action: "افتح الطلب" },
   not_moving: { label: "الممرض لسه ماتحركش", action: "تابع" },
+  not_closed: { label: "الزيارة خلص وقتها ولسه مفتوحة", action: "تابع واقفلها" },
   no_nurse_session: { label: "زيارة من غير ممرض", action: "حط ممرض" },
   claim: { label: "ممرض عايز ياخد الزيارة", action: "وافق أو ارفض" },
   payment: { label: "تحويل مستني تأكيدك", action: "راجع التحويل", detail: (i) => money(i.detail) },
@@ -47,6 +48,7 @@ export const QUEUE_KIND: Record<string, { label: string; action: string; detail?
   supply_silent: { label: "الصيدلية ماردتش", action: "تابع" },
   supply_late: { label: "المستلزمات اتأخرت", action: "تابع" },
   complaint: { label: "شكوى مفتوحة", action: "افتح الطلب" },
+  license: { label: "ترخيص ممرض منتهي أو قرب ينتهي", action: "افتح ورقه", detail: (i) => `بينتهي ${i.detail}` },
   docs: { label: "ورق ممرض مستني مراجعة", action: "راجع الورق" },
   interview: { label: "إنترفيو النهارده", action: "التفاصيل" },
   interview_result: { label: "سجّل نتيجة الإنترفيو", action: "سجّلها" },
@@ -58,7 +60,7 @@ export function queueHref(i: QueueItem) {
   if (fromChat(i)) return waLink(i.phone, "أهلاً بيك 👋 معاك فريق قريب، وصلنا إنك محتاج تكلمنا. نقدر نساعدك في إيه؟") || "";
   if (i.request_id) return `/admin/requests?r=${i.request_id}`;
   if (i.kind.startsWith("supply_")) return "/admin/supplies";
-  if (i.kind === "docs") return `/admin/nurses?docs=${i.ref}`;
+  if (i.kind === "docs" || i.kind === "license") return `/admin/nurses?docs=${i.ref}`;
   if (i.kind.startsWith("interview")) return "/admin/hiring";
   return "/admin/customers?f=complaints";
 }

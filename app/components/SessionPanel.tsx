@@ -27,6 +27,7 @@ export default function SessionPanel({ s, title, sessions, onClose, onDone }: {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: "danger" | "success"; text: string } | null>(null);
   const editable = ["scheduled", "confirmed"].includes(s.status);
+  const past = !["completed", "cancelled", "no_show"].includes(s.status) && new Date(s.starts_at).getTime() < Date.now();
   const claims = (s.shift_claims || []).filter((c) => c.status === "pending");
 
   useEffect(() => {
@@ -71,6 +72,21 @@ export default function SessionPanel({ s, title, sessions, onClose, onDone }: {
                 </div>
               </div>
             ))}
+          </div>
+        )}
+
+        {past && (
+          <div className="alert alert-warning stack" style={{ gap: 6 }}>
+            <b>الميعاد عدّى والزيارة لسه مفتوحة. كلّم الممرض واسأله حصل إيه.</b>
+            <div className="row">
+              <button className="btn btn-sm btn-primary" disabled={busy} onClick={() => confirm("متأكد إن الزيارة اتعملت؟ هتتحسب للممرض ولو آخر زيارة الفاتورة هتطلع.") &&
+                run(() => supabase.rpc("complete_visit", { p_visit: s.id }), () => "الزيارة اتقفلت واتحسبت للممرض.")}>اتعملت، اقفلها</button>
+              {sessions > 1 && ["scheduled", "confirmed", "on_the_way"].includes(s.status) && (
+                <button className="btn btn-sm" disabled={busy} onClick={() => confirm("الجلسة دي ماحصلتش؟ مش هتتحسب للممرض. فلوس العميل مش بتتعدل لوحدها، فاتفق معاه على تعويض أو استرداد.") &&
+                  run(() => supabase.rpc("mark_visit_missed", { p_visit: s.id }), () => "اتسجل إن الجلسة ماحصلتش.")}>ماحصلتش</button>
+              )}
+            </div>
+            {sessions <= 1 && <div className="small">لو ماحصلتش، الغي الطلب نفسه عشان فلوس العميل تتحسب صح.</div>}
           </div>
         )}
 

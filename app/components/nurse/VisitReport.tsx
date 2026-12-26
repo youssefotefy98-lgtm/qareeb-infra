@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText } from "@/lib/format";
 import { CONDITION } from "@/lib/report";
+import { readVital } from "@/lib/vitals";
 import SuppliesPicker, { type SupplyItem } from "./SuppliesPicker";
 
 const VITALS: { key: string; label: string; placeholder: string; mode: "text" | "decimal" }[] = [
@@ -52,6 +53,15 @@ export default function VisitReport({ visitId, isShift, female, onDone, onCancel
     if (!notes.trim() && Object.values(vitals).every((v) => !v)) { setError("اكتب ملاحظة أو قياس واحد على الأقل"); return; }
     if (!condition) { setError("اختار حالة المريض دلوقتي"); return; }
     if (isShift && !nextTodo.trim()) { setError("اكتب المطلوب من الممرض اللي بعدك"); return; }
+    // a reading that cannot be read stops here, so it is never saved empty
+    const v: Record<string, string | number> = {};
+    for (const x of VITALS) {
+      const typed = vitals[x.key] || "";
+      if (!typed.trim()) continue;
+      const value = readVital(x.key, typed);
+      if (value === null) { setError(`${x.label}: "${typed.trim()}" مش واضح. ${g("اكتبيه", "اكتبه")} بالشكل ده: ${x.placeholder}`); return; }
+      v[x.key] = value;
+    }
     setBusy(true); setError("");
     try {
       // first, so a refused quantity stops here with nothing saved yet. Sending the same list twice orders once
@@ -68,8 +78,6 @@ export default function VisitReport({ visitId, isShift, female, onDone, onCancel
         if (error) throw error;
         paths.push(path);
       }
-      const v: Record<string, string | number> = {};
-      for (const [k, val] of Object.entries(vitals)) if (val.trim()) v[k] = k === "bp" ? val.trim() : Number(val);
       const medications = meds.split("\n").map((m) => m.trim()).filter(Boolean).map((name) => ({ name, given: true }));
       const r = await supabase.rpc("submit_visit_report", { p_visit: visitId, p_vitals: v, p_medications: medications, p_notes: notes || null, p_photos: paths,
         p_condition: condition, p_private_note: privateNote || null });
