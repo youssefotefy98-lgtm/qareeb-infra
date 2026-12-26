@@ -3,7 +3,7 @@ High but possible values are saved, typed with Arabic digits too. Same local set
 import os, re, subprocess, sys, time
 from playwright.sync_api import sync_playwright, expect
 sys.path.insert(0, os.path.dirname(__file__))
-from crawl import cookie_for, BASE
+from crawl import cookie_for, choose_for_me, BASE
 
 OUT = os.environ.get("E2E_OUT", "/tmp/qareeb-e2e") + "/numbers"; os.makedirs(OUT, exist_ok=True)
 q = lambda sql: subprocess.check_output(["psql", "-X", "-tAq", "-h", "/tmp/pg", "-p", "5544", "-U", "postgres", "-d", "qareeb_e2e", "-c", sql]).decode().strip()
@@ -41,7 +41,7 @@ with sync_playwright() as p:
     shot(fam, "1-age")
     field(fam, "السن").fill("٨٢"); expect(fam.get_by_text("السن بيتكتب بالسنين", exact=False)).to_have_count(0); expect(nxt).to_be_enabled()
     # finish the booking: the Arabic digits must reach the database
-    nxt.click(); nxt.click(); field(fam, "اسمك").fill("منى"); fam.get_by_placeholder("01xxxxxxxxx").first.fill("011777" + STAMP); nxt.click()
+    nxt.click(); nxt.click(); choose_for_me(fam); field(fam, "اسمك").fill("منى"); fam.get_by_placeholder("01xxxxxxxxx").first.fill("011777" + STAMP); nxt.click()
     fam.get_by_role("checkbox").last.check(); fam.get_by_role("button", name="ابعت الطلب").click(); fam.wait_for_url(re.compile("/t/"))
     assert q(f"select age from patients p join customers c on c.id=p.customer_id where c.phone='011777{STAMP}'") == "82"
     print("PASS age 555 is refused, ٨٢ is saved as 82")
