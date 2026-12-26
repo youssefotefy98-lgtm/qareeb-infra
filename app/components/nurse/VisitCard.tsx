@@ -1,10 +1,10 @@
 "use client";
 
 import "@/app/journey.css";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText, money } from "@/lib/format";
-import { clock, dayText, inText } from "@/lib/journey";
+import { clock, dayText, endText, inText, shiftNow } from "@/lib/journey";
 import EmergencyButton from "@/components/nurse/EmergencyButton";
 import CashCollect from "@/components/nurse/CashCollect";
 import PatientHistory from "@/components/nurse/PatientHistory";
@@ -17,6 +17,7 @@ export type Visit = {
   customer_left: number; cash_collected: number; session_no: number | null; sessions: number;
   district: string | null; distance_km: number | null; leave_at: string | null; eta_at: string | null; door_code: string | null;
   late_notices: number; problem_kind: string | null; problem_at: string | null;
+  started_at: string | null; ended_at: string | null; due_at: string | null; early_minutes: number; can_continue: boolean;
 };
 
 const PHASES = ["قبل النزول", "في الطريق", "عند الباب", "الزيارة"];
@@ -29,10 +30,10 @@ const PROBLEMS = [
 ];
 
 /** The visit in hand: one phase, one instruction, one main button */
-export default function VisitCard({ v, female, busy, msg, adminPhone, action, onAction, onPhoto, reload }: {
+export default function VisitCard({ v, female, busy, msg, adminPhone, action, onAction, onPhoto, onContinue, reload }: {
   v: Visit; female: boolean; busy: boolean; adminPhone: string | null; action?: string;
   msg: { kind: "danger" | "success"; text: string; far?: boolean } | null;
-  onAction: () => void; onPhoto: () => void; reload: () => void;
+  onAction: () => void; onPhoto: () => void; onContinue: () => void; reload: () => void;
 }) {
   const supabase = supabaseBrowser();
   const [sheet, setSheet] = useState<"late" | "problem" | null>(null);
@@ -43,6 +44,10 @@ export default function VisitCard({ v, female, busy, msg, adminPhone, action, on
   const g = (f: string, m: string) => (female ? f : m);
 
   const phase = PHASE[v.status] ?? 0;
+  // the hours on the card move on their own
+  const [, tick] = useState(0);
+  useEffect(() => { if (phase !== 3) return; const id = setInterval(() => tick((t) => t + 1), 30000); return () => clearInterval(id); }, [phase]);
+  const shift = phase === 3 && v.started_at && v.due_at ? shiftNow(v.started_at, v.due_at, v.early_minutes) : null;
   const place = [v.address, v.district && !v.address.includes(v.district) ? v.district : null, v.zone && !v.address.includes(v.zone) ? v.zone : null].filter(Boolean).join("، ");
   const maps = v.lat && v.lng ? `https://www.google.com/maps/dir/?api=1&destination=${v.lat},${v.lng}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`;
   // pressing "on the way" messages the family, so it opens only near the time
@@ -68,7 +73,11 @@ export default function VisitCard({ v, female, busy, msg, adminPhone, action, on
     <div className="m-card j-focus">
       <div className="j-phases">{PHASES.map((p, i) => <span key={p} className={i < phase ? "done" : i === phase ? "now" : ""}>{p}</span>)}</div>
 
-      {phase === 0 && <>
+      {phase === 0 && v.can_continue && <>
+        <div className="j-do">الشيفت الجديد جاهز</div>
+        <p>{Number(v.sessions) > 1 && v.session_no ? `جلسة ${v.session_no} من ${v.sessions}، ` : ""}ميعادها {clock(v.starts_at)}</p>
+      </>}
+      {phase === 0 && !v.can_continue && <>
         <div className="j-do">{early ? `زيارتك ${dayText(v.starts_at)} الساعة ${clock(v.starts_at)}` : leaveNow ? g("اتحركي دلوقتي", "اتحرك دلوقتي") : v.leave_at ? `${g("انزلي", "انزل")} الساعة ${clock(v.leave_at)}` : `ميعادك الساعة ${clock(v.starts_at)}`}</div>
         <p>{early ? (v.leave_at ? `الأفضل ${g("تنزلي", "تنزل")} الساعة ${clock(v.leave_at)}` : "العنوان والتفاصيل تحت") : `الميعاد ${clock(v.starts_at)}${inText(v.starts_at) ? `، ${inText(v.starts_at)}` : ""}`}</p>
       </>}
@@ -83,7 +92,10 @@ export default function VisitCard({ v, female, busy, msg, adminPhone, action, on
         <div className="small" style={{ textAlign: "center" }}>قبل ما {g("تبدئي، اتأكدي", "تبدأ، اتأكد")} من اسم المريض والحساسية</div>
       </>}
       {phase === 3 && <>
-        <div className="j-do">الزيارة شغالة</div>
+        <div className="j-do">{shift ? (shift.over ? "وقت الشيفت خلص" : `فاضل ${shift.left}`) : "الزيارة شغالة"}</div>
+        {v.started_at && <p>{shift ? <>بدأ {clock(v.started_at)}، وبيخلص <b>{endText(v.due_at!)}</b></> : `بدأت ${clock(v.started_at)}`}</p>}
+        {shift && <div className="j-bar" role="progressbar" aria-label="وقت الشيفت" aria-valuenow={shift.percent} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${shift.percent}%` }} /></div>}
+        {shift?.over && Date.now() - new Date(v.due_at!).getTime() > 60000 && <div className="alert alert-warning" style={{ marginTop: 10 }}>عدّى {shift.left} على نهاية الشيفت. {g("اكتبي التقرير وقفّليه", "اكتب التقرير وقفّله")} عشان وقتك يتسجل صح.</div>}
         <p>لما {g("تخلصي، اكتبي", "تخلص، اكتب")} التقرير عشان مبلغك يتسجل</p>
       </>}
 
@@ -92,8 +104,12 @@ export default function VisitCard({ v, female, busy, msg, adminPhone, action, on
       {msg && !info && <div className={"alert alert-" + msg.kind} style={{ marginTop: 10 }}>{msg.text}</div>}
       {info && <div className={"alert alert-" + info.kind} style={{ marginTop: 10 }}>{info.text}</div>}
 
-      {phase <= 1 && <a className={"btn btn-block"} style={{ marginTop: 12, minHeight: 48 }} href={maps} target="_blank" rel="noreferrer">🗺️ افتح الطريق على الخريطة</a>}
-      {action && <button className="btn btn-primary m-btn-main" disabled={busy || early} onClick={() => { setInfo(null); onAction(); }}>{busy ? "..." : action}</button>}
+      {phase <= 1 && !v.can_continue && <a className={"btn btn-block"} style={{ marginTop: 12, minHeight: 48 }} href={maps} target="_blank" rel="noreferrer">🗺️ افتح الطريق على الخريطة</a>}
+      {v.can_continue && phase === 0 && <>
+        <button className="btn btn-primary m-btn-main" disabled={busy} onClick={() => { setInfo(null); onContinue(); }}>{busy ? "..." : "كمّل الشيفت الجديد"}</button>
+        <div className="j-note" style={{ textAlign: "center", marginTop: 6 }}>لو {g("لسه عند المريض وماخرجتيش", "لسه عند المريض وماخرجتش")}. الشيفت الجديد بيبدأ من نهاية اللي قبله. لو {g("خرجتي وراجعة، دوسي", "خرجت وراجع، دوس")} &quot;اتحركت&quot;.</div>
+      </>}
+      {action && <button className={v.can_continue && phase === 0 ? "btn btn-block" : "btn btn-primary m-btn-main"} style={v.can_continue && phase === 0 ? { marginTop: 8, minHeight: 46 } : undefined} disabled={busy || early} onClick={() => { setInfo(null); onAction(); }}>{busy ? "..." : action}</button>}
       {early && <div className="j-note" style={{ textAlign: "center", marginTop: 6 }}>الزرار بيفتح قبل الميعاد بـ 4 ساعات، لأنه بيبعت للعميل إنك في الطريق.</div>}
       {msg?.far && <button className="btn btn-block" style={{ marginTop: 8 }} disabled={busy} onClick={onPhoto}>📷 صوّر الباب وسجّل الوصول</button>}
 

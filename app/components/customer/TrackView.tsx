@@ -10,7 +10,7 @@ import CancelBox, { type Quote } from "./CancelBox";
 import SuppliesCard from "./SuppliesCard";
 import FamilyReports, { type FamilyReport } from "./FamilyReports";
 import InstallApp from "@/components/InstallApp";
-import { clock, dayText } from "@/lib/journey";
+import { clock, dayText, endText, shiftNow } from "@/lib/journey";
 
 type Track = {
   code: number; status: string; service: string; hours: number; scheduled_at: string; zone: string | null;
@@ -23,6 +23,7 @@ type Track = {
   visit_at?: string | null; session_no?: number | null; received_at?: string; nurse_found?: boolean;
   eta_at?: string | null; late?: boolean; door_code?: string | null;
   price_confirmed?: boolean; price_note?: string | null;
+  started_at?: string | null; ended_at?: string | null; due_at?: string | null;
   reports?: FamilyReport[]; nurse_out?: boolean;
 };
 
@@ -79,7 +80,8 @@ export default function TrackView({ token }: { token: string }) {
     cancelled ? ["الطلب اتلغى", ""]
     : done ? ["الزيارة خلصت", "شكراً لثقتك في قريب"]
     : t.nurse_out ? ["الممرض اعتذر، ونعتذر لك", "بندوّر على بديل دلوقتي وهنبلغك أول ما يتأكد"]
-    : inside ? [`${who} مع المريض دلوقتي`, "التقرير هيظهر هنا أول ما الزيارة تخلص"]
+    : inside && t.started_at && t.due_at ? [`${who} مع المريض دلوقتي`, `الشيفت بدأ ${clock(t.started_at)}، وبيخلص ${endText(t.due_at)}`]
+    : inside ? [`${who} مع المريض دلوقتي`, t.started_at ? `الزيارة بدأت ${clock(t.started_at)}. التقرير هيظهر هنا أول ما تخلص` : "التقرير هيظهر هنا أول ما الزيارة تخلص"]
     : vs === "arrived" ? [`${who} ${f("وصلت", "وصل")} عند الباب`, "طابق كود الأمان قبل ما تفتح"]
     : vs === "on_the_way" ? [`${who} في الطريق ليك`, t.eta_at ? `المتوقع ${f("توصل", "يوصل")} حوالي ${clock(t.eta_at)}` : `الميعاد ${clock(when)}`]
     : booked ? [`${who} ${f("جاية", "جاي")} لك ${dayText(when)}`, t.eta_at ? `المتوقع ${f("توصل", "يوصل")} حوالي ${clock(t.eta_at)}` : `الساعة ${clock(when)}، وهنبلغك أول ما ${f("تتحرك", "يتحرك")}`]
@@ -99,7 +101,8 @@ export default function TrackView({ token }: { token: string }) {
     { label: confirming ? `اتأكد: ${who}` : t.nurse_out ? "اختيار ممرض بديل" : t.nurse_found ? "لقينا ممرض، وبنأكد معاه" : "اختيار أقرب ممرض", done: confirming, at: confirming ? hm(t.steps.admin_confirmed) : null },
     { label: "في الطريق ليك", done: !!t.steps.on_the_way || inside || done, at: hm(t.steps.on_the_way) },
     { label: f("وصلت", "وصل"), done: !!t.steps.arrived || inside || done, at: hm(t.steps.arrived) },
-    { label: "الزيارة خلصت", done, at: hm(t.steps.completed) },
+    { label: t.due_at ? "الشيفت بدأ" : "الزيارة بدأت", done: inside || done, at: t.started_at ? clock(t.started_at) : hm(t.steps.started) },
+    { label: t.due_at ? "الشيفت خلص" : "الزيارة خلصت", done, at: t.ended_at ? clock(t.ended_at) : null },
   ];
   const nowAt = DETAILS.findIndex((d) => !d.done);
   const avatar = t.nurse?.avatar ? supabase.storage.from("avatars").getPublicUrl(t.nurse.avatar).data.publicUrl : null;
@@ -132,6 +135,11 @@ export default function TrackView({ token }: { token: string }) {
             <button className="btn btn-sm" style={{ marginTop: 8 }} onClick={() => { navigator.clipboard.writeText(link); setCopied(true); }}>{copied ? "اتنسخ ✓" : "انسخ اللينك"}</button>
           </div>
         )}
+        {inside && t.started_at && t.due_at && (() => { const s = shiftNow(t.started_at, t.due_at, 0); return (
+          <div className="m-card">
+            <div className="row-between"><b>{s.over ? "وقت الشيفت خلص" : `فاضل ${s.left}`}</b><span className="small muted">عدّى {s.done}</span></div>
+            <div className="j-bar" role="progressbar" aria-label="وقت الشيفت" aria-valuenow={s.percent} aria-valuemin={0} aria-valuemax={100} style={{ marginBottom: 0 }}><i style={{ width: `${s.percent}%` }} /></div>
+          </div>); })()}
         <SuppliesCard token={token} />
         <FamilyReports reports={t.reports || []} sessions={Number(t.sessions) || 1} />
         {t.payment && depositFirst && <PaymentCard token={token} code={t.code} p={t.payment} requestStatus={t.status} onDone={load} sessions={Number(t.sessions) || 1} />}

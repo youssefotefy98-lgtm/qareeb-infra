@@ -65,10 +65,11 @@ export function timeOnly(v: string | null | undefined) {
 /** "45 دقيقة" or "3 ساعات و10 دقايق" */
 export function durationText(mins: number) {
   const m = Math.max(0, Math.round(mins));
-  if (m < 60) return `${m} دقيقة`;
+  const ms = (n: number) => (n === 1 ? "دقيقة" : n === 2 ? "دقيقتين" : n >= 3 && n <= 10 ? `${n} دقايق` : `${n} دقيقة`);
+  if (m < 60) return ms(m);
   const h = Math.floor(m / 60), r = m % 60;
-  const hs = h === 1 ? "ساعة" : h === 2 ? "ساعتين" : `${h} ساعات`;
-  return r ? `${hs} و${r} دقيقة` : hs;
+  const hs = h === 1 ? "ساعة" : h === 2 ? "ساعتين" : h <= 10 ? `${h} ساعات` : `${h} ساعة`;
+  return r ? `${hs} و${ms(r)}` : hs;
 }
 
 /** wa.me link from an Egyptian number in any common form, or a foreign one that starts with + */

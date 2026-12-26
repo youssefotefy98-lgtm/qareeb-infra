@@ -40,7 +40,7 @@ export const SELECT = `id, code, status, urgent, scheduled_at, source, admin_not
   deposit_due, paid_amount, payment_status, deposit_waived_note,
   package_id, sessions, every_days, unit_price, refund_due, refunded_amount, cancelled_by, cancel_reason,
   price_confirmed_at, price_note, estimate_total, track_token, customer_note, local_name, local_phone, updated_at,
-  packages(name_ar), visits(id, status, starts_at, ends_at, session_no, nurse_amount, nurse_id, open_since, urgent_at, urgent_closed_at, reading_alert, reading_alert_at, reading_closed_at, nurse_out_at,
+  packages(name_ar), visits(id, status, starts_at, ends_at, session_no, nurse_amount, nurse_id, open_since, urgent_at, urgent_closed_at, reading_alert, reading_alert_at, reading_closed_at, nurse_out_at, started_at, ended_at, due_at, end_reason, end_note, early_seen_at,
     nurses!visits_nurse_id_fkey(full_name, phone), shift_claims(id, status, created_at, nurses!shift_claims_nurse_id_fkey(full_name, phone))),
   payments(id, amount, method, status, source, reference, receipt_path, note, created_at, collected_by_nurse, kind),
   services(name_ar, kind, hours),

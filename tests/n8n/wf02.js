@@ -125,6 +125,14 @@ switch (e.event) {
     customer('📍 ' + nurseName + ' ' + g('وصلت', 'وصل') + ' عند الباب. قبل ما تفتح، اسأل' + g('ها', 'ه') + ' على كود الأمان وطابقه باللي عندك' + (track ? ' هنا: ' + track : ' في صفحة المتابعة') + '\n— قريب');
     if (Number(v.late_minutes) > 10) admin('⏰ ' + nurseName + ' ' + g('وصلت', 'وصل') + ' متأخر ' + v.late_minutes + ' دقيقة\n' + head);
     break;
+  case 'shift_time_up':
+    // e.note = when the shift started
+    push('⏰ وقت الشيفت خلص', (r.service || '') + '\n' + g('اكتبي', 'اكتب') + ' التقرير و' + g('قفّلي', 'قفّل') + ' الشيفت من التطبيق', '/nurse/visits', 'visit-' + r.code);
+    nurseWa('⏰ وقت الشيفت خلص يا ' + nurseName + ' (طلب #' + r.code + '، بدأ ' + (e.note || '') + ').\n' + g('اكتبي', 'اكتب') + ' التقرير و' + g('قفّلي', 'قفّل') + ' الشيفت من التطبيق عشان وقتك يتسجل صح.');
+    break;
+  case 'shift_early':
+    admin('⏱️ ' + nurseName + ' ' + g('خلّصت', 'خلّص') + ' الشيفت بدري\n' + head + (Number(r.sessions) > 1 && r.session_no ? '\nجلسة ' + r.session_no + ' من ' + r.sessions : '') + '\n' + (e.note || '') + '\n\nمبلغ الممرض وحساب العميل زي ما هما. لو محتاجين يتعدلوا، القرار ليك.');
+    break;
   case 'completed': {
     // the readings stay on the link: WhatsApp messages get forwarded and show on the lock screen
     const report = r.family_report && track;

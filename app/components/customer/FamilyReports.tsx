@@ -1,17 +1,17 @@
 import ReportBody from "@/components/ReportBody";
 import VitalsChart from "@/components/VitalsChart";
 import { CONDITION, CONDITION_CHIP, type Vitals } from "@/lib/report";
-import { clock, dayText } from "@/lib/journey";
+import { clock, dayText, workedText } from "@/lib/journey";
 
 export type FamilyReport = {
-  session_no: number | null; at: string; nurse: string | null; condition: string; vitals: Vitals | null; medications: string[]; notes: string | null;
+  session_no: number | null; at: string; started_at?: string | null; ended_at?: string | null; nurse: string | null; condition: string; vitals: Vitals | null; medications: string[]; notes: string | null;
 };
 
 /** The last visit's report in full, and the earlier sessions of a package folded under it */
 export default function FamilyReports({ reports, sessions }: { reports: FamilyReport[]; sessions: number }) {
   if (!reports.length) return null;
   const [last, ...past] = reports;
-  const when = (r: FamilyReport) => [sessions > 1 && r.session_no ? `جلسة ${r.session_no}` : null, `${dayText(r.at)} ${clock(r.at)}`, r.nurse].filter(Boolean).join(" · ");
+  const when = (r: FamilyReport) => [sessions > 1 && r.session_no ? `جلسة ${r.session_no}` : null, r.started_at && r.ended_at ? `${dayText(r.at)} ${workedText(r.started_at, r.ended_at)}` : `${dayText(r.at)} ${clock(r.at)}`, r.nurse].filter(Boolean).join(" · ");
   const chip = (r: FamilyReport) => <span className={"chip " + (CONDITION_CHIP[r.condition] || "")}>الحالة {CONDITION[r.condition] || r.condition}</span>;
   return (
     <>

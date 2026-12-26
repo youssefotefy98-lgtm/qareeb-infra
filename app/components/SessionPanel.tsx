@@ -2,12 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import { END_REASON, cairoInput, fromCairoInput, workedText } from "@/lib/journey";
 import { dateTime, errorText, money } from "@/lib/format";
 
 export type Session = {
   id: string; status: string; starts_at: string; ends_at: string; session_no: number | null; nurse_id: string | null; open_since: string | null;
   urgent_at?: string | null; urgent_closed_at?: string | null;
   reading_alert?: string | null; reading_alert_at?: string | null; reading_closed_at?: string | null; nurse_out_at?: string | null;
+  started_at?: string | null; ended_at?: string | null; due_at?: string | null; end_reason?: string | null; end_note?: string | null; early_seen_at?: string | null;
   nurse_amount: number | null; nurses: { full_name: string; phone: string } | null;
   shift_claims?: { id: string; status: string; created_at: string; nurses: { full_name: string; phone: string } | null }[];
 };
@@ -24,10 +26,13 @@ export default function SessionPanel({ s, title, sessions, onClose, onDone }: {
   const [pick, setPick] = useState("");
   const [scope, setScope] = useState<"one" | "rest">("one");
   const [note, setNote] = useState("");
+  const [edit, setEdit] = useState<{ start: string; end: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: "danger" | "success"; text: string } | null>(null);
   const editable = ["scheduled", "confirmed"].includes(s.status);
   const past = !["completed", "cancelled", "no_show"].includes(s.status) && new Date(s.starts_at).getTime() < Date.now();
+  const running = ["started", "handed_over"].includes(s.status) && new Date(s.due_at || s.ends_at).getTime() > Date.now();
+  const timed = ["started", "handed_over", "completed"].includes(s.status);
   const claims = (s.shift_claims || []).filter((c) => c.status === "pending");
 
   useEffect(() => {
@@ -60,6 +65,28 @@ export default function SessionPanel({ s, title, sessions, onClose, onDone }: {
         </div>
         {msg && <div className={"alert alert-" + msg.kind}>{msg.text}</div>}
 
+        {timed && (
+          <div className="stack" style={{ gap: 6 }}>
+            <div className="row-between">
+              <span><b>الوقت الفعلي:</b> {workedText(s.started_at, s.ended_at) || "البداية مش متسجلة"}</span>
+              {!edit && <button className="btn btn-sm" onClick={() => setEdit({ start: cairoInput(s.started_at || s.starts_at), end: cairoInput(s.ended_at || s.due_at || s.ends_at) })}>عدّل الوقت</button>}
+            </div>
+            {s.end_reason && <div className="alert alert-warning row-between"><span>خلص قبل وقته: {s.end_reason === "replaced" ? "ممرض تاني استلم" : s.end_reason === "nurse" ? "ظرف عند الممرض" : END_REASON[s.end_reason]}{s.end_note ? `، ${s.end_note}` : ""}</span>
+              {!s.early_seen_at && <button className="btn btn-sm" disabled={busy} onClick={() => run(() => supabase.rpc("close_shift_early", { p_visit: s.id }), () => "اتسجل إنك راجعتها، واتشالت من القايمة.")}>اتابعت</button>}</div>}
+            {edit && <>
+              <div className="grid-2">
+                <div className="field"><label htmlFor="t-start">بدأ</label><input id="t-start" className="input" type="datetime-local" value={edit.start} onChange={(e) => setEdit({ ...edit, start: e.target.value })} /></div>
+                {s.status === "completed" && <div className="field"><label htmlFor="t-end">خلص</label><input id="t-end" className="input" type="datetime-local" value={edit.end} onChange={(e) => setEdit({ ...edit, end: e.target.value })} /></div>}
+              </div>
+              <div className="row">
+                <button className="btn btn-sm btn-primary" disabled={busy || !edit.start || (s.status === "completed" && !edit.end)} onClick={() => run(
+                  () => supabase.rpc("set_visit_times", { p_visit: s.id, p_start: fromCairoInput(edit.start), p_end: s.status === "completed" ? fromCairoInput(edit.end) : null }),
+                  () => { setEdit(null); return "الوقت اتعدّل. القديم محفوظ في السجل."; })}>احفظ الوقت</button>
+                <button className="btn btn-sm btn-ghost" onClick={() => setEdit(null)}>رجوع</button>
+              </div>
+            </>}
+          </div>
+        )}
         {claims.length > 0 && (
           <div className="stack" style={{ gap: 6 }}>
             <b className="small">عايزين ياخدوها ({claims.length})</b>
@@ -76,8 +103,8 @@ export default function SessionPanel({ s, title, sessions, onClose, onDone }: {
         )}
 
         {past && (
-          <div className="alert alert-warning stack" style={{ gap: 6 }}>
-            <b>الميعاد عدّى والزيارة لسه مفتوحة. كلّم الممرض واسأله حصل إيه.</b>
+          <div className={"alert stack " + (running ? "alert-info" : "alert-warning")} style={{ gap: 6 }}>
+            <b>{running ? "الزيارة شغالة وفي وقتها. اقفلها من هنا بس لو الممرض مش قادر يقفلها." : "الميعاد عدّى والزيارة لسه مفتوحة. كلّم الممرض واسأله حصل إيه."}</b>
             <div className="row">
               <button className="btn btn-sm btn-primary" disabled={busy} onClick={() => confirm("متأكد إن الزيارة اتعملت؟ هتتحسب للممرض ولو آخر زيارة الفاتورة هتطلع.") &&
                 run(() => supabase.rpc("complete_visit", { p_visit: s.id }), () => "الزيارة اتقفلت واتحسبت للممرض.")}>اتعملت، اقفلها</button>

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText } from "@/lib/format";
 import { CONDITION } from "@/lib/report";
+import { END_REASON, endText, shiftNow } from "@/lib/journey";
 import { readVital } from "@/lib/vitals";
 import SuppliesPicker, { type SupplyItem } from "./SuppliesPicker";
 
@@ -15,8 +16,8 @@ const VITALS: { key: string; label: string; placeholder: string; mode: "text" | 
   { key: "spo2", label: "الأكسجين %", placeholder: "97", mode: "decimal" },
 ];
 
-export default function VisitReport({ visitId, isShift, female, onDone, onCancel }: {
-  visitId: string; isShift: boolean; female: boolean; onDone: () => void; onCancel: () => void;
+export default function VisitReport({ visitId, shift, isShift, female, onDone, onCancel }: {
+  visitId: string; shift: { start: string; due: string; early: number } | null; isShift: boolean; female: boolean; onDone: () => void; onCancel: () => void;
 }) {
   const supabase = supabaseBrowser();
   const [vitals, setVitals] = useState<Record<string, string>>({});
@@ -29,9 +30,12 @@ export default function VisitReport({ visitId, isShift, female, onDone, onCancel
   const [supplies, setSupplies] = useState("");
   const [list, setList] = useState<SupplyItem[]>([]);      // empty while ordering supplies is off
   const [picked, setPicked] = useState<Record<string, number>>({});
+  const [endReason, setEndReason] = useState("");
+  const [endNote, setEndNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const g = (f: string, m: string) => (female ? f : m);
+  const time = shift && shiftNow(shift.start, shift.due, shift.early);
 
   useEffect(() => { supabase.rpc("supply_list", { p_visit: visitId }).then(({ data }: { data: SupplyItem[] | null }) => setList(data || [])); }, [supabase, visitId]);
 
@@ -50,6 +54,9 @@ export default function VisitReport({ visitId, isShift, female, onDone, onCancel
   }, [key, vitals, meds, notes, condition, privateNote, nextTodo, supplies, picked]);
 
   async function submit() {
+    const early = !!shift && shiftNow(shift.start, shift.due, shift.early).early;   // asked again now: writing takes minutes
+    if (early && !endReason) { setError("اختار سبب إنهاء الشيفت بدري"); return; }
+    if (early && endReason === "other" && !endNote.trim()) { setError("اكتب سبب إنهاء الشيفت بدري"); return; }
     if (!notes.trim() && Object.values(vitals).every((v) => !v)) { setError("اكتب ملاحظة أو قياس واحد على الأقل"); return; }
     if (!condition) { setError("اختار حالة المريض دلوقتي"); return; }
     if (isShift && !nextTodo.trim()) { setError("اكتب المطلوب من الممرض اللي بعدك"); return; }
@@ -89,7 +96,7 @@ export default function VisitReport({ visitId, isShift, female, onDone, onCancel
         });
         if (h.error) throw h.error;
       }
-      const c = await supabase.rpc("complete_visit", { p_visit: visitId });
+      const c = await supabase.rpc("complete_visit", early ? { p_visit: visitId, p_end_reason: endReason, p_end_note: endNote || null } : { p_visit: visitId });
       if (c.error) throw c.error;
       try { localStorage.removeItem(key); } catch { /* storage off */ }
       onDone();
@@ -104,6 +111,16 @@ export default function VisitReport({ visitId, isShift, female, onDone, onCancel
       <div className="card card-pad modal stack" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 520 }}>
         <div className="row-between"><h2>تقرير الزيارة</h2><button className="btn btn-ghost btn-sm" onClick={onCancel}>إغلاق</button></div>
         <div className="alert alert-info">أهل المريض هيقروا التقرير ده. {g("اكتبيه", "اكتبه")} بكلام بسيط وواضح.</div>
+        {time?.early && (
+          <div className="alert alert-warning stack" style={{ gap: 8 }}>
+            <b>الشيفت بيخلص {endText(shift!.due)}، ولسه فاضل {time.left}.</b>
+            <span>لو {g("هتقفليه", "هتقفله")} دلوقتي، {g("اختاري", "اختار")} السبب. الإدارة هيوصلها تنبيه.</span>
+            <div className="row" role="group" aria-label="سبب الإنهاء بدري">
+              {Object.entries(END_REASON).map(([k, l]) => <button key={k} type="button" aria-pressed={endReason === k} className={"btn btn-sm" + (endReason === k ? " btn-primary" : "")} onClick={() => { setEndReason(k); setError(""); }}>{l}</button>)}
+            </div>
+            {endReason && <input className="input" aria-label="تفاصيل السبب" value={endNote} onChange={(e) => setEndNote(e.target.value)} placeholder={endReason === "other" ? "اكتب السبب" : "تفاصيل (اختياري)"} />}
+          </div>
+        )}
         <h3 className="section-title">القياسات</h3>
         <div className="grid-3">
           {VITALS.map((x) => (

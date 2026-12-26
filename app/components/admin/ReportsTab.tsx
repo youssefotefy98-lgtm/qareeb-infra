@@ -5,6 +5,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText } from "@/lib/format";
 import { whenText } from "@/lib/admin";
 import { CONDITION, CONDITION_CHIP, type Vitals } from "@/lib/report";
+import { workedText } from "@/lib/journey";
 import ReportBody from "@/components/ReportBody";
 import VitalsChart, { type Reading } from "@/components/VitalsChart";
 
@@ -13,7 +14,7 @@ type Report = {
   private_note: string | null; photo_paths: string[]; recorded_at: string;
 };
 type Row = {
-  id: string; status: string; session_no: number | null; starts_at: string; nurses: { full_name: string } | null; shift_reports: Report[];
+  id: string; status: string; session_no: number | null; starts_at: string; started_at: string | null; ended_at: string | null; nurses: { full_name: string } | null; shift_reports: Report[];
   handovers: { condition: string; next_nurse_todo: string; supplies_low: string[] } | null;
 };
 
@@ -39,7 +40,7 @@ export default function ReportsTab({ requestId, patientId, sessions, stamp }: { 
 
   useEffect(() => {
     supabase.from("visits")
-      .select("id, status, session_no, starts_at, nurses!visits_nurse_id_fkey(full_name), handovers(condition, next_nurse_todo, supplies_low), shift_reports(id, vitals, medications, notes, condition, private_note, photo_paths, recorded_at)")
+      .select("id, status, session_no, starts_at, started_at, ended_at, nurses!visits_nurse_id_fkey(full_name), handovers(condition, next_nurse_todo, supplies_low), shift_reports(id, vitals, medications, notes, condition, private_note, photo_paths, recorded_at)")
       .eq("request_id", requestId).order("starts_at", { ascending: false })
       .then(async ({ data, error }: { data: unknown; error: unknown }) => {
         if (error) { setError(errorText(error)); return; }
@@ -66,7 +67,7 @@ export default function ReportsTab({ requestId, patientId, sessions, stamp }: { 
         return (
           <section key={v.id} className="a-report">
             <div className="row-between">
-              <div><b>{v.nurses?.full_name || "من غير ممرض"}</b><div className="muted small">{sessions > 1 && v.session_no ? `جلسة ${v.session_no} · ` : ""}{whenText(v.starts_at)}</div></div>
+              <div><b>{v.nurses?.full_name || "من غير ممرض"}</b><div className="muted small">{sessions > 1 && v.session_no ? `جلسة ${v.session_no} · ` : ""}{whenText(v.starts_at)}</div>{v.started_at && <div className="small">{workedText(v.started_at, v.ended_at)}</div>}</div>
               {condition && <span className={"chip " + (CONDITION_CHIP[condition] || "")}>الحالة {CONDITION[condition] || condition}</span>}
             </div>
             {!r ? <div className="muted small">الزيارة اتقفلت من غير تقرير.</div> : <>

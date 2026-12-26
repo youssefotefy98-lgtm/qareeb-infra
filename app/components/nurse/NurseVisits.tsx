@@ -5,7 +5,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { dateTime, errorText, money } from "@/lib/format";
 import VisitReport from "@/components/nurse/VisitReport";
 import VisitCard, { type Visit } from "@/components/nurse/VisitCard";
-import { clock, dayText } from "@/lib/journey";
+import { clock, dayText, workedText } from "@/lib/journey";
 
 
 export const NEXT: Record<string, { step: string; label: string; needsLocation: boolean } | undefined> = {
@@ -100,6 +100,15 @@ export default function NurseVisits() {
     setBusy(null);
   }
 
+  // back-to-back days of a package: the nurse never left
+  async function carryOn(v: Visit) {
+    setBusy(v.visit_id); setMsg(null);
+    const { error } = await supabase.rpc("continue_shift", { p_visit: v.visit_id });
+    setBusy(null);
+    setMsg(error ? { id: v.visit_id, kind: "danger", text: errorText(error) } : { id: v.visit_id, kind: "success", text: "الشيفت الجديد بدأ ✓" });
+    load();
+  }
+
   async function uploadDoorPhoto(file: File) {
     const v = photoFor.current;
     if (!v) return;
@@ -123,7 +132,7 @@ export default function NurseVisits() {
     <>
       <header className="m-head"><h1>زياراتي</h1><div className="sub">{active.length ? "خطوة بخطوة، والزرار الأخضر بيقولك تعمل إيه" : "العنوان وبيانات المريض بيظهروا هنا بعد تأكيد الإدارة"}</div></header>
       {reportFor && (
-        <VisitReport visitId={reportFor.visit_id} isShift={reportFor.service_kind !== "quick"} female={female}
+        <VisitReport visitId={reportFor.visit_id} shift={reportFor.started_at && reportFor.due_at ? { start: reportFor.started_at, due: reportFor.due_at, early: reportFor.early_minutes } : null} isShift={reportFor.service_kind !== "quick"} female={female}
           onCancel={() => setReportFor(null)}
           onDone={() => { setMsg({ id: reportFor.visit_id, kind: "success", text: "شكراً! التقرير اتحفظ، والزيارة اتقفلت ومبلغك اتسجل." }); setReportFor(null); load(); }} />
       )}
@@ -135,7 +144,7 @@ export default function NurseVisits() {
         {!loading && active.length === 0 && <div className="m-card empty">مفيش زيارات مؤكدة دلوقتي.</div>}
         {focus && (
           <VisitCard key={focus.visit_id} v={focus} female={female} busy={busy === focus.visit_id} msg={msg?.id === focus.visit_id ? msg : null} adminPhone={adminPhone}
-            action={NEXT[focus.status]?.label} onAction={() => doStep(focus)} onPhoto={() => { photoFor.current = focus; fileRef.current?.click(); }} reload={load} />
+            action={NEXT[focus.status]?.label} onAction={() => doStep(focus)} onContinue={() => carryOn(focus)} onPhoto={() => { photoFor.current = focus; fileRef.current?.click(); }} reload={load} />
         )}
         {rest.length > 0 && <h2 className="m-title">بعد كده</h2>}
         {rest.map((v) => (
@@ -149,7 +158,7 @@ export default function NurseVisits() {
             <h2 className="m-title">خلصت الأسبوع ده</h2>
             {done.map((v) => (
               <div key={v.visit_id} className="m-card row-between">
-                <div><b>{v.service}</b><div className="small muted">{dateTime(v.starts_at)} · {v.patient_name}</div></div>
+                <div><b>{v.service}</b><div className="small muted">{dateTime(v.starts_at)} · {v.patient_name}</div>{v.started_at && v.ended_at && <div className="small">{workedText(v.started_at, v.ended_at)}</div>}</div>
                 <b>{money(v.amount)}</b>
               </div>
             ))}

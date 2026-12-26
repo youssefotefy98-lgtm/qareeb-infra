@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { CATEGORY_LABEL, OFFER_LABEL, SOURCE_LABEL, STATUS_CHIP, STATUS_LABEL, dateTime, errorText, minutesLeft, money, timeOnly, waLink } from "@/lib/format";
 import { EVENT_LABEL, STAGES, VISIT_LABEL, ago, whenText } from "@/lib/admin";
+import { clock, endText, workedText } from "@/lib/journey";
 import { SITE_URL } from "@/lib/site";
 import PaymentPanel, { depositMissing } from "@/components/PaymentPanel";
 import CancelModal from "@/components/CancelModal";
@@ -145,7 +146,7 @@ export default function RequestDetail({ r, onClose, onChanged: changed, onDelete
       const waiting = !!visit && ["scheduled", "confirmed"].includes(visit.status);
       const risky = waiting && mins !== null && mins <= 30;
       return { alert: risky || !who || !!visit?.nurse_out_at, title: visit?.nurse_out_at ? "الممرض اعتذر، والأسرة اتبلغت" : !who ? "الزيارة الجاية من غير ممرض" : risky ? `${who.full_name} لسه ماتحركش` : waiting ? `الزيارة ${ago(visit!.starts_at)}` : `${who.full_name}: ${VISIT_LABEL[visit?.status || ""] || "شغال"}`,
-        text: visit ? `الميعاد ${whenText(visit.starts_at)}` : "", action: <div className="row">
+        text: visit ? `الميعاد ${whenText(visit.starts_at)}${visit.started_at ? `. بدأ ${clock(visit.started_at)}${visit.due_at ? ` وبيخلص ${endText(visit.due_at)}` : ""}` : ""}` : "", action: <div className="row">
           {who && <a className={"btn" + (risky ? " btn-primary" : "")} href={`tel:${who.phone}`}><Icon name="phone" size={16} />كلم {who.full_name}</a>}
           {visit && waiting && <button className={"btn" + (!who ? " btn-primary" : "")} onClick={() => setSessionOpen(visit)}>{who ? "بدّل الممرض" : "حط ممرض"}</button>}</div> };
     }
@@ -181,6 +182,9 @@ export default function RequestDetail({ r, onClose, onChanged: changed, onDelete
 
           {tab === "info" && (
             <>
+              {Number(r.sessions) <= 1 && visits.filter((v) => v.started_at).map((v) => (
+                <button key={v.id} className="a-session" onClick={() => setSessionOpen(v)}><span><b>الوقت الفعلي</b><span className={v.end_reason ? "a-bad" : ""}>{workedText(v.started_at, v.ended_at)}{v.end_reason ? "، بدري" : ""}</span></span><span className="small">التفاصيل</span></button>
+              ))}
               {p?.allergies && <div className="alert alert-danger"><b>حساسية:</b> {p.allergies}</div>}
               <dl className="kv">
                 {p?.diagnosis && <><dt>التشخيص</dt><dd>{p.diagnosis}</dd></>}
@@ -275,7 +279,7 @@ export default function RequestDetail({ r, onClose, onChanged: changed, onDelete
                     const claims = (v.shift_claims || []).filter((c) => c.status === "pending").length;
                     return (
                       <button key={v.id} className="a-session" onClick={() => setSessionOpen(v)}>
-                        <span><b>{v.session_no ?? "—"}</b>{dateTime(v.starts_at)}<span className={v.nurses ? "muted" : "a-bad"}>{v.nurses?.full_name || (v.open_since ? "معروضة على الممرضين" : "من غير ممرض")}</span></span>
+                        <span><b>{v.session_no ?? "—"}</b>{dateTime(v.starts_at)}<span className={v.nurses ? "muted" : "a-bad"}>{v.nurses?.full_name || (v.open_since ? "معروضة على الممرضين" : "من غير ممرض")}</span>{v.started_at && <span className={v.end_reason ? "a-bad" : ""}>{workedText(v.started_at, v.ended_at)}{v.end_reason ? "، بدري" : ""}</span>}</span>
                         {claims > 0 ? <span className="chip chip-warning">{claims} عايز ياخدها</span> : <span className={"chip " + (v.status === "completed" ? "chip-success" : v.status === "cancelled" ? "chip-danger" : "")}>{VISIT_LABEL[v.status] || v.status}</span>}
                       </button>
                     );
@@ -322,7 +326,7 @@ export default function RequestDetail({ r, onClose, onChanged: changed, onDelete
             <ol className="a-log">
               {!events && <li className="muted">بيحمّل...</li>}
               {events?.map((e) => (
-                <li key={e.id} className={["emergency", "patient_urgent", "reading_alert", "nurse_out", "nurse_problem", "nurse_late", "not_moving", "cancelled", "payment_rejected"].includes(e.type) ? "bad" : ""}>
+                <li key={e.id} className={["emergency", "patient_urgent", "reading_alert", "nurse_out", "nurse_problem", "nurse_late", "not_moving", "shift_early", "cancelled", "payment_rejected"].includes(e.type) ? "bad" : ""}>
                   <b>{EVENT_LABEL[e.type] || "تحديث على الطلب"}</b>
                   <span className="muted small">{whenText(e.at)}{e.profiles?.full_name ? ` · ${e.profiles.full_name}` : ""}</span>
                   {e.note && <span className="small">{/^\d+(\.\d+)?$/.test(e.note) ? money(e.note) : e.note}</span>}

@@ -5,10 +5,11 @@ import Link from "next/link";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText, waLink } from "@/lib/format";
 import { VISIT_LABEL, ago, whenText } from "@/lib/admin";
+import { clock, endText, shiftNow } from "@/lib/journey";
 import Icon from "@/components/admin/icons";
 
 type Live = {
-  id: string; status: string; starts_at: string; late_minutes: number | null;
+  id: string; status: string; starts_at: string; late_minutes: number | null; started_at: string | null; due_at: string | null;
   nurses: { full_name: string; phone: string } | null;
   requests: { id: string; code: number; services: { name_ar: string } | null; patients: { full_name: string; address: string; district: string | null; lat: number | null; lng: number | null; zones: { name_ar: string } | null } | null; customers: { full_name: string; phone: string } | null } | null;
   visit_events: { type: string; at: string; lat: number | null; lng: number | null; note: string | null }[];
@@ -26,6 +27,7 @@ function riskOf(v: Live): string | null {
     if (mins <= 30) return mins >= 0 ? `الميعاد ${ago(v.starts_at)} ولسه ماتحركش` : `الميعاد فات ${ago(v.starts_at)} ولسه ماتحركش`;
   }
   if (v.status === "on_the_way" && mins < -10) return `الميعاد فات ${ago(v.starts_at)} ولسه في الطريق`;
+  if (v.due_at && Date.now() - new Date(v.due_at).getTime() > 30 * 60000) return `الشيفت خلص وقته ${ago(v.due_at)} ولسه مفتوح`;
   return null;
 }
 
@@ -36,9 +38,9 @@ export default function LiveBoard() {
   const [, tick] = useState(0);
 
   const load = useCallback(async () => {
-    const from = new Date(Date.now() - 12 * 3600000).toISOString(), to = new Date(Date.now() + 24 * 3600000).toISOString();
+    const from = new Date(Date.now() - 48 * 3600000).toISOString(), to = new Date(Date.now() + 24 * 3600000).toISOString();
     const { data, error } = await supabase.from("visits")
-      .select("id, status, starts_at, late_minutes, nurses!visits_nurse_id_fkey(full_name, phone), requests(id, code, services(name_ar), patients(full_name, address, district, lat, lng, zones(name_ar)), customers(full_name, phone)), visit_events(type, at, lat, lng, note)")
+      .select("id, status, starts_at, late_minutes, started_at, due_at, nurses!visits_nurse_id_fkey(full_name, phone), requests(id, code, services(name_ar), patients(full_name, address, district, lat, lng, zones(name_ar)), customers(full_name, phone)), visit_events(type, at, lat, lng, note)")
       .in("status", ["scheduled", "confirmed", "on_the_way", "arrived", "started", "handed_over"])
       .gte("starts_at", from).lte("starts_at", to).order("starts_at");
     if (error) setError(errorText(error)); else { setRows((data as unknown as Live[]) || []); setError(""); }
@@ -80,6 +82,7 @@ export default function LiveBoard() {
                 <article key={v.id} className={risk ? "risk" : ""}>
                   <header><Link href={`/admin/requests?r=${v.requests?.id}`}><b>{p?.full_name}</b></Link><span>{whenText(v.starts_at)}</span></header>
                   <p className="muted">#{v.requests?.code} · {v.requests?.services?.name_ar} · {p?.district || p?.zones?.name_ar || "—"}</p>
+                  {v.started_at && (() => { const s = v.due_at ? shiftNow(v.started_at, v.due_at, 0) : null; return <p>بدأ {clock(v.started_at)}{s ? `، وبيخلص ${endText(v.due_at!)}${s.over ? "" : ` (فاضل ${s.left})`}` : ""}</p>; })()}
                   {risk && <p className="a-bad"><b>{risk}</b></p>}
                   <ol className="a-steps four">{STEPS.map((s, i) => <li key={s.key} className={i < step ? "done" : i === step ? "now" : ""}>{s.label}</li>)}</ol>
                   <footer>
