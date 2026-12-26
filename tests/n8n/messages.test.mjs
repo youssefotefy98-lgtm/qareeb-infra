@@ -44,6 +44,8 @@ for (const { url, body } of payloads) {
     if (ev === 'shift_open' && body.patient && ((body.patient.address && text.includes(body.patient.address)) || (body.customer?.phone && text.includes(body.customer.phone)))) { fails.push(`${who} leaks the address/phone to all nurses`); continue; }
     // "transfer to:" must be followed by where to transfer
     if (/(على|ج\)?):\s*\n\s*واكتب في ملاحظة/.test(text)) { fails.push(`${who} says "transfer to:" with no InstaPay/wallet after it`); continue; }
+    // the family and the nurse deal only through us: no number of the family's in anything the nurse gets
+    if (m.to === 'nurse' && [body.customer?.phone, body.customer?.local_phone].some((x) => x && text.includes(x)) || (m.to === 'nurse' && /(^|[^0-9])01[0125][0-9]{8}/.test(text.replace(/https?:\S+/g, '')))) { fails.push(`${who} gives the nurse a phone number: ${text}`); continue; }
     // a nurse is told their own pay (and what is taken off it), never what the client pays, paid or owes
     if (m.to === 'nurse' && wf === '02' && (/المتبقي|دافع|إجمالي/.test(text)
       || (text.replace(/خصم [\d.,]+ ج من مستحقات/g, '').match(/[\d.,]+(?= ج(?![\u0600-\u06ff]))/g) || []).some((x) => ![body.request?.nurse_amount].some((own) => Number(own) === Number(x.replace(/,/g, '')))))) { fails.push(`${who} shows the nurse an amount that is not their own pay: ${text}`); continue; }

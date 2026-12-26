@@ -26,11 +26,14 @@ const base = { instance: cfg.evolutionInstance, event: e.event, code: r.code };
 const sendWa = (to, number, text) => { if (number) out.push({ json: { ...base, channel: 'whatsapp', to, number, text } }); };
 // adminWhatsapp may hold several numbers separated by commas (Yousef, Mohamed)
 const admin = (text) => String(cfg.adminWhatsapp || '').split(',').map((x) => wa(x.trim()) || x.trim()).filter(Boolean).forEach((num) => sendWa('admin', num, text));
+// a number the family typed into the address or a note is hidden from the nurse (links are left alone)
+const PHONE = /((\+|00|٠٠)?[2٢][ .-]?)?[0٠]?[1١][ .-]?[0125٠١٢٥]([ .-]?[0-9٠-٩]){8}(?![0-9٠-٩])|\+?[0-9٠-٩]{8,15}/g;
+const hidePhones = (t) => String(t).split(/(https?:\/\/\S+)/).map((x, i) => i % 2 ? x : x.replace(PHONE, '[رقم مخفي]')).join('');
 // Nurse WhatsApp: always for the 30-min reminder; for other steps only while the switch is on
-const nurseWa = (text, always = false) => { if (cfg.notifyNurses && n && (always || cfg.whatsappOnOfferSent)) sendWa('nurse', wa(n.phone), text); };
+const nurseWa = (text, always = false) => { if (cfg.notifyNurses && n && (always || cfg.whatsappOnOfferSent)) sendWa('nurse', wa(n.phone), hidePhones(text)); };
 const customer = (text) => { if (cfg.notifyCustomers) sendWa('customer', wa(c.phone), text); };
 // App notification to the nurse's phone(s)
-const push = (title, body, url, tag) => { if (n && n.phone) out.push({ json: { ...base, channel: 'push', to: 'nurse', phone: n.phone, title, body, url, tag } }); };
+const push = (title, body, url, tag) => { if (n && n.phone) out.push({ json: { ...base, channel: 'push', to: 'nurse', phone: n.phone, title, body: hidePhones(body), url, tag } }); };
 
 // booked from abroad: the person in Egypt is the one to call on the day
 const cust = (c.name || '-') + (c.phone ? ' (' + c.phone + ')' : '') + (c.local_phone ? '، واللي في مصر: ' + (c.local_name || '-') + ' (' + c.local_phone + ')' : '');
