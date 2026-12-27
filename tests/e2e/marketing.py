@@ -60,7 +60,7 @@ with sync_playwright() as p:
 
     def book(pg, num, said=None, asked=True):
         nxt = pg.get_by_role("button", name="التالي")
-        pg.get_by_role("button", name=re.compile("غيار")).first.click(); nxt.click()
+        pg.get_by_role("button", name=re.compile("^غيار")).first.click(); nxt.click()
         pg.get_by_role("button", name="القاهرة", exact=True).click(); pg.get_by_placeholder(re.compile("مدينة نصر")).fill("المعادي"); pg.get_by_placeholder(re.compile("رقم العمارة")).fill("شارع 9 عمارة 12 الدور 3"); nxt.click()
         pg.locator("input.input:visible").first.fill("الحاج أحمد"); pg.get_by_role("button", name="لا", exact=True).click(); nxt.click(); nxt.click(); choose_for_me(pg)
         ins = pg.locator("input.input:visible"); ins.nth(0).fill("عميل تجربة"); ins.nth(1).fill(num)

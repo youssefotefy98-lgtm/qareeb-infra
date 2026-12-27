@@ -53,6 +53,7 @@ export const QUEUE_KIND: Record<string, { label: string; action: string; detail?
   complaint: { label: "شكوى مفتوحة", action: "افتح الطلب" },
   license: { label: "ترخيص ممرض منتهي أو قرب ينتهي", action: "افتح ورقه", detail: (i) => tr("بينتهي {date}", { date: i.detail }) },
   experience: { label: "شهادة خبرة مستنية مراجعة", action: "راجع الشهادة" },
+  papers: { label: "ورق ممرض محتاج يتجهز للعميل", action: "جهّز الورق" },
   docs: { label: "ورق ممرض مستني مراجعة", action: "راجع الورق" },
   interview: { label: "إنترفيو النهارده", action: "التفاصيل" },
   interview_result: { label: "سجّل نتيجة الإنترفيو", action: "سجّلها" },
@@ -64,7 +65,7 @@ export function queueHref(i: QueueItem) {
   if (fromChat(i)) return waLink(i.phone, inArabic("أهلاً بيك 👋 معاك فريق {brand}، وصلنا إنك محتاج تكلمنا. نقدر نساعدك في إيه؟")) || "";
   if (i.request_id) return `/admin/requests?r=${i.request_id}`;
   if (i.kind.startsWith("supply_")) return "/admin/supplies";
-  if (i.kind === "docs" || i.kind === "license" || i.kind === "experience") return `/admin/nurses?docs=${i.ref}`;
+  if (i.kind === "docs" || i.kind === "license" || i.kind === "experience" || i.kind === "papers") return `/admin/nurses?docs=${i.ref}`;
   if (i.kind.startsWith("interview")) return "/admin/hiring";
   return "/admin/customers?f=complaints";
 }

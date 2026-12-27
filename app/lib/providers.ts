@@ -1,9 +1,14 @@
 import { tr } from "@/lib/i18n";
 
+export type PaperKind = "license" | "syndicate_card" | "qualification";
+/** The papers that prove a nurse is licensed, as the family reads them (license_paper in migration 086) */
+export const PAPERS: Record<PaperKind, string> = { license: "ترخيص مزاولة المهنة", syndicate_card: "كارنيه النقابة", qualification: "المؤهل الدراسي" };
+
 /** A provider as families see them (provider_card in migration 078) */
 export type Provider = {
   id: string; name: string; gender: string | null; category: string; avatar: string | null;
   rating: number | null; ratings: number | null; visits: number; years: number | null; review: string | null;
+  papers?: PaperKind[];
   online?: boolean; near?: boolean; days?: number;
 };
 /** The same person on the tracking page, with where the request stands with them */

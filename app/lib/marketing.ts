@@ -7,7 +7,7 @@ import type { IconName } from "@/components/customer/Icon";
 
 /** What families get with Qareeb, shown up front */
 export const ADVANTAGES: { icon: IconName; t: string; d: string }[] = [
-  { icon: "check", t: "إنت اللي بتختار مين ييجي", d: "شوف المتاحين في ميعادك بصورهم وخبرتهم وتقييمات العملاء، واختار اللي ترتاح له. ولو المريض ماارتاحش، قولنا ونبدّله." },
+  { icon: "check", t: "إنت اللي بتختار مين ييجي", d: "ممرض أو مساعد تمريض على حسب الحالة. شوف المتاحين في ميعادك بصورهم وخبرتهم وتقييمات العملاء، واختار اللي ترتاح له. ولو المريض ماارتاحش، قولنا ونبدّله." },
   { icon: "clock", t: "احجز في دقيقتين", d: "من الموقع أو الشات، من غير مكالمات ولا تسجيل حساب. وبيوصلك لينك تتابع منه طلبك." },
   { icon: "pin", t: "تابع الممرض لحد باب البيت", d: "تعرف مين جاي قبلها، وإمتى اتحرك، وإمتى وصل، وإمتى خلص. من غير ما تتصل تسأل." },
   { icon: "report", t: "تقرير مكتوب بعد كل زيارة", d: "القياسات والعلاج والملاحظات بتتسجل وتوصل للعيلة، والشيفتات بتتسلم لبعض مكتوب." },
@@ -53,12 +53,13 @@ export const DISCHARGE_PREPARE = [
 /**
  * The written guarantee. Each line is enforced by the system (migration 051):
  * 1. review_nurse_docs() refuses without the ID, and the syndicate card for nurses; no approved papers, no requests.
+ *    and since migration 086 the licence and the qualification; the tracking link opens the copies management prepared (papers_to_open).
  * 2. the confirmation message and the tracking page give the name; the door code is on both phones.
  * 3. mark_nurse_out() messages the family at once, and refund_quote() charges no fee while no nurse is set.
  * No number of hours for a replacement, and nothing about the police record, until both are certain.
  */
 export const GUARANTEE = [
-  { t: "ورقه متراجع", d: "راجعنا بطاقة كل واحد بنبعته، ومعاها كارنيه النقابة لو ممرض. ومن غير المراجعة دي مابيوصلوش أي طلب." },
+  { t: "ورقه متراجع", d: "هتشوف معانا جميع الأوراق القانونية للممرض: ترخيص مزاولة المهنة، وكارنيه النقابة، والمؤهل. بتفتحها من لينك المتابعة أول ما يوافق على طلبك. ومساعد التمريض بنراجع بطاقته قبل ما يوصله أي طلب." },
   { t: "تعرفه قبل ما يوصل", d: "اسمه بيوصلك قبل الزيارة، ومعاه كود أمان تطابقه على الباب قبل ما تفتح." },
   { t: "لو اعتذر، مش هنسيبك", d: "هنبلغك فورًا ونعمل أقصى جهدنا نوفرلك بديل. ولو مالقيناش، تختار ميعاد تاني أو تلغي من غير أي رسوم إلغاء." },
 ];

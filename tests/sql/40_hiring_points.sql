@@ -88,7 +88,11 @@ reset role;
 update nurses set category='technician', docs_status='missing' where id='10000000-0000-0000-0000-0000000000c1';
 select t.throws($$select submit_my_docs(null, null)$$, 'النقابة', 'الممرض لازم كارنيه النقابة');
 insert into nurse_documents (nurse_id, kind, file_path) values ('10000000-0000-0000-0000-0000000000c1', 'syndicate_card', 'x/s');
-select t.throws($$select submit_my_docs(null, null)$$, 'ترخيص', 'الممرض لازم رقم الترخيص');
+select t.throws($$select submit_my_docs('123', null)$$, 'صورة ترخيص', 'الممرض لازم صورة الترخيص');
+insert into nurse_documents (nurse_id, kind, file_path) values ('10000000-0000-0000-0000-0000000000c1', 'license', 'x/l');
+select t.throws($$select submit_my_docs('123', null)$$, 'المؤهل', 'والمؤهل');
+insert into nurse_documents (nurse_id, kind, file_path) values ('10000000-0000-0000-0000-0000000000c1', 'qualification', 'x/q');
+select t.throws($$select submit_my_docs(null, null)$$, 'رقم ترخيص', 'الممرض لازم رقم الترخيص');
 select t.throws($$select submit_my_docs('123', current_date - 1)$$, 'منتهي', 'ترخيص منتهي مرفوض');
 update nurses set category='aide' where id='10000000-0000-0000-0000-0000000000c1';
 -- no offers before the contract is accepted

@@ -50,7 +50,7 @@ export default async function SiteShell({ children, bookHref = "/book", bookText
         </div>
         <div className="lp-wrap small st-copy">© {BRAND[lang]} {new Date().getFullYear()}</div>
       </footer>
-      <div className="st-bar"><Link href={bookHref} className="btn btn-primary">{bookText ?? t("اطلب ممرض")}</Link><ChatButton className="btn" text={chatText}>{t("احجز بالشات")}</ChatButton></div>
+      <div className="st-bar"><Link href={bookHref} className="btn btn-primary">{bookText ?? t("اطلب ممرض أو مساعد")}</Link><ChatButton className="btn" text={chatText}>{t("احجز بالشات")}</ChatButton></div>
       <ChatWidget />
     </div>
   );
@@ -68,7 +68,7 @@ export async function CtaBand({ title, text, bookHref = "/book", chatText }: { t
     <section className="lp-wrap st-sec">
       <div className="st-cta">
         <div><h2>{title}</h2><p>{text}</p></div>
-        <div className="st-cta-btns"><Link href={bookHref} className="btn st-light">{t("اطلب ممرض")}</Link><ChatButton className="btn st-line" text={chatText}>{t("احجز بالشات")}</ChatButton></div>
+        <div className="st-cta-btns"><Link href={bookHref} className="btn st-light">{t("اطلب ممرض أو مساعد")}</Link><ChatButton className="btn st-line" text={chatText}>{t("احجز بالشات")}</ChatButton></div>
       </div>
     </section>
   );

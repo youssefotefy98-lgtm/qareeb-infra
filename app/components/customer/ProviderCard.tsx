@@ -3,12 +3,12 @@
 import "@/app/providers.css";
 import { useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { type Provider, isFemale, roleText, visitsText, yearsText } from "@/lib/providers";
+import { PAPERS, type Provider, isFemale, roleText, visitsText, yearsText } from "@/lib/providers";
 import { useT } from "@/components/I18n";
 
 /** Photo, name, and what we checked about a provider. The nurse's own app shows the same card as a preview */
 export default function ProviderCard({ p, sessions = 1 }: { p: Provider; sessions?: number }) {
-  const { t } = useT();
+  const { t, all } = useT();
   const [broken, setBroken] = useState(false);
   const url = p.avatar ? supabaseBrowser().storage.from("avatars").getPublicUrl(p.avatar).data.publicUrl : null;
   const facts = [
@@ -24,6 +24,7 @@ export default function ProviderCard({ p, sessions = 1 }: { p: Provider; session
         <span className="pv-top"><b dir="auto">{p.name}</b>{p.online && <span className="chip chip-success">{isFemale(p) ? t("متاحة دلوقتي") : t("متاح دلوقتي")}</span>}</span>
         <span className="pv-role">{roleText(p)}{p.rating ? <> · <span className="pv-star">★</span>{" "}{t("{rating} ({ratings} تقييم)", { rating: p.rating, ratings: p.ratings })}</> : ""}</span>
         {facts.length > 0 && <span className="pv-facts">{facts.map((x) => <span key={x}>{x}</span>)}</span>}
+        {!!p.papers?.length && <span className="small" style={{ color: "var(--success)" }}>{t("✓ راجعنا: {x}", { x: p.papers.map((k) => all(PAPERS)[k]).join(t("، ")) })}</span>}
         {p.review && <span className="pv-review">«{p.review}»</span>}
       </span>
     </span>

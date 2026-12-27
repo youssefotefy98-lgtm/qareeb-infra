@@ -426,5 +426,15 @@ const common: Dict = {
   "ماقدرناش نبعتله الطلب، جرّب تاني": "We couldn't send them the request. Try again",
   "مفيش شهادة خبرة مرفوعة": "No experience certificate is uploaded",
   "مقدم الخدمة اتحدد خلاص. لو عايز تغيّره كلمنا": "Your care provider is already set. To change them, contact us",
+  "المؤهل الدراسي": "Qualification",
+  "✓ راجعنا: {x}": "✓ Checked: {x}",
+  "ارفع صورة ترخيص مزاولة المهنة": "Upload the practice licence photo",
+  "ارفع صورة المؤهل الدراسي": "Upload the qualification photo",
+  "صورة الترخيص أو المؤهل لسه مش مرفوعة، فمش هينفع توافق على الورق": "The licence or qualification photo is not uploaded, so the papers can't be approved",
+  "الورقة دي مش بتظهر للعميل": "This paper is never shown to customers",
+  "ارفع: {x}": "Upload: {x}",
+  "العملاء بيشوفوا الورق اللي بيثبت ترخيصك، وده بيزوّد ثقتهم فيك.": "Customers see the papers that prove your licence, and this makes them trust you more.",
+  "محتاجة صورة تانية: {x}": "Needs another photo: {x}",
+  "البطاقة والفيش الإدارة بس اللي بتشوفهم. الترخيص والكارنيه والمؤهل بيظهروا للعميل اللي وافقت على طلبه، بعد ما الإدارة تغطي الرقم القومي والعنوان.": "Only management sees the national ID and the criminal record. The licence, syndicate card and qualification are shown to the customer whose request you accepted, after management covers the national ID number and address.",
 };
 export default common;

@@ -25,6 +25,10 @@ const NEEDS: { icon: IconName; t: string; d: string; href: string }[] = [
   { icon: "monitor", t: "على أجهزة في البيت", d: "ممرض رعاية مركزة", href: "/services/icu-at-home" },
   { icon: "lungs", t: "محتاج جلسات بخار", d: "بالدوا اللي الطبيب كاتبه", href: "/services/nebulizer" },
 ];
+const WHO: { icon: IconName; t: string; d: string; who: string }[] = [
+  { icon: "syringe", t: "ممرض", d: "لو محتاج حقن أو محاليل، غيار جرح، قسطرة، أو متابعة أجهزة.", who: "nurse" },
+  { icon: "hands", t: "مساعد تمريض", d: "لو محتاج مساعدة في الحمّام والأكل والحركة، أو حد يفضل مع كبير السن.", who: "aide" },
+];
 const GROUPS = [
   { t: "زيارات تمريض", d: "الممرض بييجي يعمل المطلوب ويمشي", slugs: ["injections-iv", "cannula", "wound-care", "urinary-catheter", "ryle-tube", "nebulizer"] },
   { t: "رعاية بالساعات", d: "حد يفضل مع المريض", slugs: ["patient-care-aide", "elderly-care", "nursing-shifts", "icu-at-home"] },
@@ -63,7 +67,7 @@ export default async function Landing({ services, whatsapp, refCode, packages = 
             <h1>{t("تمريض منزلي تطمّن له، وتتابعه خطوة بخطوة")}</h1>
             <p className="lp-lead">{t("شوف مين متاح في ميعادك واختار بنفسك مين ييجي البيت، ممرض مرخّص أو مساعد تمريض. تعرف السعر قبل ما تدفع، ويوصلك تقرير بعد كل زيارة.")}</p>
             <div className="lp-cta">
-              <Link href={book} className="btn btn-primary lp-big">{t("اطلب ممرض")}</Link>
+              <Link href={book} className="btn btn-primary lp-big">{t("اطلب ممرض أو مساعد")}</Link>
               <ChatButton className="btn lp-big" >{t("احجز بالشات")}</ChatButton>
             </div>
             {waHref && <p className="st-wa">{t("أو")}{" "}<a href={waHref} target="_blank" rel="noreferrer">{t("كلمنا على واتساب")}</a></p>}
@@ -79,6 +83,9 @@ export default async function Landing({ services, whatsapp, refCode, packages = 
       </div></section>
 
       <section className="st-band"><div className="lp-wrap">
+        <h2>{t("اطلب ممرض أو مساعد تمريض، على حسب حالة المريض")}</h2>
+        <div className="st-who">{all(WHO).map((w) => <Link key={w.who} href={`/book?who=${w.who}${refCode ? `&ref=${encodeURIComponent(refCode)}` : ""}`}><span className="st-ic"><Icon name={w.icon} /></span><span><b>{w.t}</b><small>{w.d}</small></span></Link>)}</div>
+        <p className="st-who-help">{t("مش متأكد؟")}{" "}<Link href="/guides/nurse-or-aide"><b>{t("اعرف مين مناسب للحالة")}</b></Link></p>
         <h2>{t("العيلة عارفة كل حاجة، حتى لو مش في البيت")}</h2>
         <div className="st-why">{all(ADVANTAGES).map((x) => <div key={x.t}><span className="st-ic"><Icon name={x.icon} /></span><h3>{x.t}</h3><p>{x.d}</p></div>)}</div>
         <p style={{ marginTop: 22 }}>{t("مسافر وأهلك في مصر؟")}{" "}<Link href="/abroad"><b>{t("احجز لهم وتابع من مكانك")}</b></Link></p>

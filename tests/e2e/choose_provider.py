@@ -1,5 +1,6 @@
 """The family chooses a provider in the browser: the nurse says she is free now, the family picks her, she sees she was chosen and says no,
 the family picks someone else from the tracking page, who accepts. Then the weekly schedule, its confirmation, and the experience certificate.
+And before it, asking for a nurse or a nursing assistant.
 Same local setup as flows.py. Screenshots: $E2E_OUT/choose."""
 import os, re, subprocess, sys, time
 from playwright.sync_api import sync_playwright, expect
@@ -38,6 +39,15 @@ with sync_playwright() as p:
     mona.goto(BASE + "/nurse", wait_until="networkidle"); mona.get_by_role("button", name="4 ساعات").click()
     expect(mona.get_by_text("إنتي متاحة دلوقتي لحد", exact=False)).to_be_visible(); shot(mona, "1-nurse-free-now")
     print("PASS the nurse is free now until a set time")
+
+    # a nurse or a nursing assistant, from the home page to the services each one does
+    fam.goto(BASE + "/", wait_until="networkidle"); fam.locator(".st-who a", has_text="مساعد تمريض").click(); fam.wait_for_url(re.compile("who=aide"))
+    aide, nurse = (fam.locator(".who button").nth(i) for i in (1, 0)); svc = lambda n: fam.get_by_role("button", name=re.compile("^" + n))
+    expect(aide).to_have_attribute("aria-pressed", "true"); expect(svc("مساعد تمريض شيفت 12 ساعة")).to_be_visible(); expect(svc("حقن ومحاليل")).to_have_count(0)
+    svc("مساعد تمريض شيفت 12 ساعة").click(); shot(fam, "0-family-aide", True)
+    nurse.click(); expect(svc("حقن ومحاليل")).to_be_visible(); expect(svc("مساعد تمريض شيفت")).to_have_count(0); expect(fam.get_by_role("button", name="التالي")).to_be_disabled()
+    fam.get_by_role("tab", name=re.compile("باقات")).click(); expect(fam.get_by_text("باقات مساعد تمريض")).to_have_count(0); aide.click(); expect(fam.get_by_text("باقات مساعد تمريض")).to_be_visible(); expect(fam.locator(".pk-pick")).to_have_count(6)
+    print("PASS nurse or nursing assistant: only the services and packages of the one chosen")
 
     # booking: only the free ones, with what we checked
     fam.goto(BASE + "/book", wait_until="networkidle"); nxt = fam.get_by_role("button", name="التالي")

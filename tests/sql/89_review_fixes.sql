@@ -78,7 +78,7 @@ update nurses set license_expires_on = current_date - 1 where id = :'kn';
 select t.ok(not nurse_can_take(:'kn', 1::smallint), 'ترخيص منتهي: مايبدّلش على زيارة');
 select t.ok(not exists (select 1 from suggest_nurses_internal(:'e', 50) s where s.nurse_id = :'kn'), 'ومايظهرش في المرشحين');
 select t.login(:'karim');
-insert into nurse_documents (nurse_id, kind, file_path) select :'kn', k, :'karim' || '/x-' || k from unnest(array['national_id', 'syndicate_card', 'criminal_record']) k;
+insert into nurse_documents (nurse_id, kind, file_path) select :'kn', k, :'karim' || '/x-' || k from unnest(array['national_id', 'syndicate_card', 'criminal_record', 'license', 'qualification']) k;
 select t.throws('select submit_my_docs(''123'', current_date - 5)', 'منتهي', 'مايجددش بتاريخ قديم');
 select submit_my_docs('123', current_date + 400);
 select t.login(:'admin');

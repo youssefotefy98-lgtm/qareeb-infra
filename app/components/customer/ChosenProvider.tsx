@@ -5,13 +5,14 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText } from "@/lib/format";
 import { clock } from "@/lib/journey";
 import ProviderCard from "@/components/customer/ProviderCard";
+import Papers from "@/components/customer/Papers";
 import ProviderPicker from "@/components/customer/ProviderPicker";
-import { type Provider, type SeenProvider, isFemale } from "@/lib/providers";
+import { type PaperKind, type Provider, type SeenProvider, isFemale } from "@/lib/providers";
 import { useT } from "@/components/I18n";
 
 /** Tracking page, until the booking is confirmed: who is being asked, and picking or changing the person */
-export default function ChosenProvider({ token, seen, canChoose, sessions, onDone }: {
-  token: string; seen: SeenProvider | null; canChoose: boolean; sessions: number; onDone: () => void;
+export default function ChosenProvider({ token, seen, papers = [], canChoose, sessions, onDone }: {
+  token: string; seen: SeenProvider | null; papers?: { id: string; kind: PaperKind }[]; canChoose: boolean; sessions: number; onDone: () => void;
 }) {
   const { t } = useT();
   const supabase = supabaseBrowser();
@@ -50,6 +51,7 @@ export default function ChosenProvider({ token, seen, canChoose, sessions, onDon
           {state === "asked" && <div className="small muted">{seen.until ? t(f ? "وصلها طلبك، وهترد قبل {until}." : "وصله طلبك، وهيرد قبل {until}.", { until: clock(seen.until) }) : t(f ? "وصلها طلبك." : "وصله طلبك.")}</div>}
           {state === "declined" && <div className="small muted">{others.length ? (seen.only ? t("اختار حد تاني من المتاحين:") : t("بنسأل أقرب حد متاح دلوقتي. ولو تحب تختار بنفسك:")) : t("بندوّر لك على حد مناسب، وهنبلغك أول ما نلاقيه.")}</div>}
           {state === "accepted" && <div className="small" style={{ color: "var(--success)" }}>{t(f ? "✓ راجعنا ورقها" : "✓ راجعنا ورقه")}</div>}
+          {papers.length > 0 && <Papers token={token} list={papers} />}
         </>
       )}
       {!seen && <b>{t("تحب تختار مين ييجي لك؟")}</b>}

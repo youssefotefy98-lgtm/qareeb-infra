@@ -63,6 +63,12 @@
 .st-needs b, .st-needs small { display: block; line-height: 1.6; }
 .st-needs small { font-size: 14px; color: var(--ink-muted); }
 
+.st-who { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 22px; }
+.st-who a { display: flex; align-items: center; gap: 14px; padding: 18px; border: 1px solid transparent; border-radius: 20px; background: var(--surface-raised); color: var(--ink); transition: border-color .15s; }
+.st-who a:hover { border-color: var(--brand); }
+.st-who b, .st-who small { display: block; line-height: 1.6; }
+.st-who small { font-size: 14px; color: var(--ink-muted); }
+.st-band .st-who-help { margin: 14px 0 46px; }
 .st-band { background: var(--cream); margin-top: 72px; padding: 64px 0; }
 .st-why { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 34px 36px; margin-top: 30px; }
 .st-why h3 { margin: 12px 0 4px; }
@@ -177,6 +183,7 @@
   .st-hero-grid { padding-block: 32px 92px !important; gap: 74px; }
   .st-lift > div { margin-top: -52px; padding: 22px 16px; border-radius: 24px; }
   .st-needs { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .st-who a { flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px; }
   .st-needs a { flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px; }
   .st-band { margin-top: 52px; padding: 46px 0; }
   .st-why { gap: 26px 18px; }

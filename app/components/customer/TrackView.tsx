@@ -12,7 +12,8 @@ import SuppliesCard from "./SuppliesCard";
 import CaseCard from "./CaseCard";
 import FamilyReports, { type FamilyReport } from "./FamilyReports";
 import ChosenProvider from "./ChosenProvider";
-import type { SeenProvider } from "@/lib/providers";
+import Papers from "./Papers";
+import { PAPERS, type PaperKind, type SeenProvider } from "@/lib/providers";
 import { visitsText, yearsText } from "@/lib/providers";
 import InstallApp from "@/components/InstallApp";
 import { clock, dayText, endText, shiftNow } from "@/lib/journey";
@@ -32,7 +33,7 @@ type Track = {
   price_confirmed?: boolean; price_note?: string | null;
   started_at?: string | null; ended_at?: string | null; due_at?: string | null;
   reports?: FamilyReport[]; nurse_out?: boolean;
-  provider?: SeenProvider | null; can_choose?: boolean;
+  provider?: SeenProvider | null; papers?: { id: string; kind: PaperKind }[]; can_choose?: boolean;
 };
 
 export default function TrackView({ token }: { token: string }) {
@@ -158,7 +159,7 @@ export default function TrackView({ token }: { token: string }) {
         {params.get("card") === "done" && <div className="alert alert-success">{say("✓ الدفع تم، شكراً ليك.")}</div>}
         {params.get("card") === "failed" && <div className="alert alert-danger">{say("الدفع ماتمش ومفيش حاجة اتخصمت. جرّب تاني أو استخدم كارت تاني.")}</div>}
         {params.get("card") === "waiting" && Number(t.payment?.left) > 0 && <div className="alert alert-info">{say("لسه مستنيين رد البنك على الدفع. ماتدفعش تاني، وهنبعتلك على واتساب أول ما يتأكد.")}</div>}
-        {!cancelled && !booked && !done && !t.nurse_out && (pv || t.can_choose) && <ChosenProvider token={token} seen={pv} canChoose={!!t.can_choose} sessions={Number(t.sessions) || 1} onDone={load} />}
+        {!cancelled && !booked && !done && !t.nurse_out && (pv || t.can_choose) && <ChosenProvider token={token} seen={pv} papers={t.papers} canChoose={!!t.can_choose} sessions={Number(t.sessions) || 1} onDone={load} />}
         <SuppliesCard token={token} />
         <FamilyReports reports={t.reports || []} sessions={Number(t.sessions) || 1} />
         {!cancelled && !done && <CaseCard token={token} filesFailed={params.get("files") === "failed"} />}
@@ -187,6 +188,7 @@ export default function TrackView({ token }: { token: string }) {
                     <div className="small" style={{ color: "var(--success)" }}>{say("✓ {brand} راجع {x}", { x: f(say("ورقها"), say("ورقه")) })}</div>
                   </div>
                 </div>
+                {!!t.papers?.length && <Papers token={token} list={t.papers} />}
                 {t.door_code && (
                   <div style={{ borderTop: "1px solid var(--border)", marginTop: 12, paddingTop: 12, textAlign: "center" }}>
                     <b>{say("كود الأمان")}</b>

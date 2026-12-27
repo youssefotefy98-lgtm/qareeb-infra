@@ -22,7 +22,9 @@ update nurses set category = 'aide' where id = :'nm';
 select t.lives(format('select review_nurse_docs(%L, true)', :'nm'), 'مساعد التمريض البطاقة تكفيه');
 update nurses set category = :'cat' where id = :'nm';
 insert into nurse_documents (nurse_id, kind, file_path) values (:'nm', 'syndicate_card', 'x/s.jpg');
-select t.lives(format('select review_nurse_docs(%L, true)', :'nm'), 'الممرض بالبطاقة والكارنيه يتوافق عليه');
+select t.throws(format('select review_nurse_docs(%L, true)', :'nm'), 'المؤهل', 'ولا من غير الترخيص والمؤهل');
+insert into nurse_documents (nurse_id, kind, file_path) values (:'nm', 'license', 'x/l.jpg'), (:'nm', 'qualification', 'x/q.jpg');
+select t.lives(format('select review_nurse_docs(%L, true)', :'nm'), 'الممرض بورقه كامل يتوافق عليه');
 delete from nurse_documents where nurse_id = :'nm';
 insert into nurse_documents select * from keep;
 

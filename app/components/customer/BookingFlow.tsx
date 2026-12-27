@@ -22,10 +22,17 @@ import { numberFrom, typedProblem } from "@/lib/numbers";
 import { LOGO } from "@/lib/site";
 
 type Zone = { id: number; name_ar: string };
-type Service = { id: number; name_ar: string; kind: "quick" | "shift_12" | "shift_24"; hours: number; description: string | null };
+type Service = { id: number; name_ar: string; kind: "quick" | "shift_12" | "shift_24"; category: "specialist" | "technician" | "aide"; hours: number; description: string | null };
+
+type Who = "" | "nurse" | "aide";
+/** who the family wants; it filters the services, because the service is what decides who can be sent */
+const WHO: { key: Exclude<Who, "">; title: string; sub: string }[] = [
+  { key: "nurse", title: "ممرض", sub: "حقن ومحاليل، غيار جروح، قسطرة، أو متابعة أجهزة" },
+  { key: "aide", title: "مساعد تمريض", sub: "الحمّام والأكل والحركة، أو مرافقة كبير السن" },
+];
 
 const GROUPS: { kind: Service["kind"] | "shift"; title: string; sub: string }[] = [
-  { kind: "quick", title: "زيارة سريعة", sub: "الممرض بيجيلك، يعمل المطلوب ويمشي" },
+  { kind: "quick", title: "زيارة سريعة", sub: "حد ييجي لك، يعمل المطلوب ويمشي" },
   { kind: "shift", title: "مرافقة بالساعات", sub: "ممرض أو مساعد يفضل مع المريض 12 أو 24 ساعة" },
 ];
 
@@ -80,6 +87,13 @@ export default function BookingFlow() {
   const [packages, setPackages] = useState<PublicPkg[]>([]);
   const [pkgSlug, setPkgSlug] = useState<string>(params.get("package") || "");
   const [mode, setMode] = useState<"single" | "package">(params.get("package") ? "package" : "single");
+  const [who, setWho] = useState<Who>(params.get("who") === "nurse" || params.get("who") === "aide" ? (params.get("who") as Who) : "");
+  const fits = (serviceId: number, w: Who) => { const s = services.find((x) => x.id === serviceId); return !w || !s || (s.category === "aide") === (w === "aide"); };
+  function pickWho(w: Who) {
+    setWho(w);
+    // a service or a package the other one does is dropped, so nothing hidden stays chosen
+    if (f.serviceId && !fits(f.serviceId, w)) { set("serviceId", 0); setPkgSlug(""); }
+  }
   const pkg = packages.find((x) => x.slug === pkgSlug) || null;
   useEffect(() => {
     // no amounts here: the price depends on the case and is sent after management reviews it
@@ -92,7 +106,7 @@ export default function BookingFlow() {
 
   useEffect(() => {
     supabase.from("zones").select("id, name_ar").eq("active", true).order("id").then(({ data }: { data: Zone[] | null }) => setZones(data || []));
-    supabase.from("services").select("id, name_ar, kind, hours, description").eq("active", true).order("id").then(({ data }: { data: Service[] | null }) => setServices(data || []));
+    supabase.from("services").select("id, name_ar, kind, category, hours, description").eq("active", true).order("id").then(({ data }: { data: Service[] | null }) => setServices(data || []));
   }, [supabase]);
 
   const service = services.find((s) => s.id === f.serviceId);
@@ -180,6 +194,17 @@ export default function BookingFlow() {
         {step === 1 && (
           <>
             <h2 className="m-title">{say("محتاج إيه؟")}</h2>
+            <div className="stack" style={{ gap: 8 }}>
+              <b id="who">{say("محتاج ممرض ولا مساعد تمريض؟")}</b>
+              <div className="who" role="group" aria-labelledby="who">
+                {all(WHO).map((w) => (
+                  <button key={w.key} type="button" aria-pressed={who === w.key} className={who === w.key ? "on" : ""} onClick={() => pickWho(who === w.key ? "" : w.key)}>
+                    <b>{w.title}</b><span>{w.sub}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="small muted">{say("مش متأكد؟ اختار الخدمة على طول، ومختص هيراجع الحالة.")}{" "}<a href={lang === "en" ? "/en/guides/nurse-or-aide" : "/guides/nurse-or-aide"} target="_blank">{say("اعرف الفرق")}</a></div>
+            </div>
             {packages.length > 0 && (
               <div className="seg" role="tablist">
                 <button type="button" role="tab" aria-selected={mode === "single"} className={mode === "single" ? "on" : ""} onClick={() => { setMode("single"); setPkgSlug(""); }}>{say("مرة واحدة")}</button>
@@ -189,7 +214,7 @@ export default function BookingFlow() {
               </div>
             )}
             {mode === "single" && all(GROUPS).map((g) => {
-              const list = services.filter((s) => (g.kind === "shift" ? s.kind !== "quick" : s.kind === g.kind));
+              const list = services.filter((s) => (g.kind === "shift" ? s.kind !== "quick" : s.kind === g.kind) && fits(s.id, who));
               if (!list.length) return null;
               return (
                 <div key={g.kind} className="stack" style={{ gap: 8 }}>
@@ -212,7 +237,7 @@ export default function BookingFlow() {
               </button>
             )}
             {mode === "package" && all(PKG_GROUPS).map((g) => {
-              const list = packages.filter((x) => x.grp === g.key);
+              const list = packages.filter((x) => x.grp === g.key && fits(x.service_id, who));
               if (!list.length) return null;
               return (
                 <div key={g.key} className="stack" style={{ gap: 8 }}>

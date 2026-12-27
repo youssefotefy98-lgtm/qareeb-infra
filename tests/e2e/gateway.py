@@ -18,6 +18,16 @@ def claims(h):
 def psql(sql):
     subprocess.run(["psql", "-X", "-q", "-h", "/tmp/pg", "-p", "5544", "-U", "postgres", "-d", "qareeb_e2e", "-c", sql], check=False, capture_output=True)
 
+FILES = {}          # what the tests uploaded, by bucket/path
+
+def one_file(data, ctype):
+    """the file inside an upload: the browser sends a form, the server the bytes themselves"""
+    if "boundary=" not in (ctype or ""): return data
+    for part in data.split(b"--" + ctype.split("boundary=")[1].encode()):
+        head, _, body = part.partition(b"\r\n\r\n")
+        if b"filename=" in head: return body[:-2]
+    return data
+
 class H(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     def log_message(self, *a): pass
@@ -82,6 +92,11 @@ class H(BaseHTTPRequestHandler):
                 return self.reply(200, [{"path": x, "error": None, "signedURL": "/object/public/x.jpg"} for x in json.loads(data)["paths"]])
             if "/object/sign/" in p: return self.reply(200, {"signedURL": "/storage/v1/object/public/x.jpg"})
             if "/object/public/" in p: return self.reply(200, b"", "image/jpeg")
+            name = p.split("/object/")[-1].split("?")[0]
+            if self.command in ("POST", "PUT") and "/object/" in p: FILES[name] = one_file(data or b"", self.headers.get("Content-Type"))
+            if self.command == "GET" and name in FILES: return self.reply(200, FILES[name], "image/jpeg")
+            if self.command == "DELETE":
+                for x in json.loads(data or b"{}").get("prefixes", []): FILES.pop(f"{name}/{x}", None)
             if self.command in ("POST", "PUT"): return self.reply(200, {"Key": p.split("/object/")[-1], "Id": str(uuid.uuid4())})
             return self.reply(200, [])
         return self.reply(404, {"message": "not here"})

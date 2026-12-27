@@ -91,7 +91,12 @@ const site: Dict = {
   "قدّم": "Apply",
   "الشغل معانا بالقطعة (فريلانس): إنت بتحدد أيامك، وبتاخد مبلغك عن كل زيارة.": "This is freelance work: you choose your days and are paid for each visit.",
   "زيارة سريعة": "Quick visit",
-  "الممرض بيجيلك، يعمل المطلوب ويمشي": "The nurse comes, does what is needed and leaves",
+  "حد ييجي لك، يعمل المطلوب ويمشي": "Someone comes, does what is needed and leaves",
+  "حقن ومحاليل، غيار جروح، قسطرة، أو متابعة أجهزة": "Injections and IV fluids, wound dressing, catheters, or care on medical devices",
+  "الحمّام والأكل والحركة، أو مرافقة كبير السن": "Bathing, eating and moving, or staying with an elderly person",
+  "مش متأكد؟ اختار الخدمة على طول، ومختص هيراجع الحالة.": "Not sure? Just choose the service, and a specialist will review the case.",
+  "محتاج ممرض ولا مساعد تمريض؟": "Do you need a nurse or a nursing assistant?",
+  "اعرف الفرق": "See the difference",
   "مرافقة بالساعات": "Care by the hour",
   "ممرض أو مساعد يفضل مع المريض 12 أو 24 ساعة": "A nurse or care assistant stays with the patient for 12 or 24 hours",
   "الموبايل ده مش بيدعم تحديد المكان": "This phone does not support location",
@@ -811,5 +816,9 @@ const site: Dict = {
   "اترفعت": "Uploaded",
   "سنين الخبرة اللي في الشهادة": "Years of experience on the certificate",
   "الحجز والتواصل من خلال {brand} بس. لو حد من الفريق طلب رقمك أو اتفاق برّه، بلّغنا.": "Book and communicate only through {brand}. If anyone on the team asks for your number or a private arrangement, tell us.",
+  "الورق اللي بيثبت الترخيص": "Papers that prove the licence",
+  "شوف الورقة": "View",
+  "غطّينا البيانات الشخصية زي الرقم القومي والعنوان. الورق ليك إنت بس، فماتنشرهوش.": "Personal details such as the national ID number and address are covered. These papers are for you only, so please don't share them.",
+  "الورقة دي مش متاحة دلوقتي. ارجع لصفحة المتابعة وجرّب تاني.": "This paper is not available now. Go back to the tracking page and try again.",
 };
 export default site;

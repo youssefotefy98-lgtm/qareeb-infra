@@ -1,17 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText } from "@/lib/format";
 import { DOC_KINDS, DOCS_STATUS } from "@/components/nurse/NurseDocs";
+import PaperCover from "@/components/PaperCover";
+import { PAPERS } from "@/lib/providers";
 import { useT } from "@/components/I18n";
 
-type Doc = { id: string; kind: string; file_path: string; verified: boolean; url?: string };
+type Doc = { id: string; kind: string; file_path: string; verified: boolean; shown_path: string | null; prepared_at: string | null; fix_note: string | null; url?: string };
 type N = { id: string; full_name: string; docs_status: string; docs_note: string | null; license_number: string | null; license_expires_on: string | null; experience_years: number | null };
 
 /** Management reviews a nurse's licence and ID. Approving unlocks requests for that nurse. */
 export default function DocsReview({ nurseId, onClose, onDone }: { nurseId: string; onClose: () => void; onDone: () => void }) {
-  const { t } = useT();
+  const { t, all } = useT();
+  const [cover, setCover] = useState<Doc | null>(null);
   const supabase = supabaseBrowser();
   const [n, setN] = useState<N | null>(null);
   const [docs, setDocs] = useState<Doc[]>([]);
@@ -20,19 +23,18 @@ export default function DocsReview({ nurseId, onClose, onDone }: { nurseId: stri
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    (async () => {
+  const load = useCallback(async () => {
       const { data } = await supabase.from("nurses").select("id, full_name, docs_status, docs_note, license_number, license_expires_on, experience_years").eq("id", nurseId).single();
       setN(data as N); setNote((data as N)?.docs_note || ""); setYears(String((data as N)?.experience_years ?? ""));
-      const { data: d } = await supabase.from("nurse_documents").select("id, kind, file_path, verified").eq("nurse_id", nurseId).order("uploaded_at");
+      const { data: d } = await supabase.from("nurse_documents").select("id, kind, file_path, verified, shown_path, prepared_at, fix_note").eq("nurse_id", nurseId).order("uploaded_at");
       const list = (d as Doc[]) || [];
       if (list.length) {
         const { data: signed } = await supabase.storage.from("nurse-docs").createSignedUrls(list.map((x) => x.file_path), 600);
         list.forEach((x, i) => { x.url = signed?.[i]?.signedUrl; });
       }
       setDocs(list);
-    })();
   }, [supabase, nurseId]);
+  useEffect(() => { load(); }, [load]);
 
   async function review(approve: boolean) {
     setBusy(true); setError("");
@@ -47,6 +49,14 @@ export default function DocsReview({ nurseId, onClose, onDone }: { nurseId: stri
     setBusy(false);
     if (error) setError(errorText(error)); else { onDone(); onClose(); }
   }
+  async function paper(d: Doc, action: "hide" | "reject") {
+    setBusy(true); setError("");
+    const { data: old, error } = await supabase.rpc("review_paper", { p_doc: d.id, p_action: action, p_note: action === "reject" ? note : null });
+    if (old) await supabase.storage.from("nurse-shown").remove([old as string]);
+    setBusy(false);
+    if (error) setError(errorText(error)); else { if (action === "reject") setNote(""); await load(); onDone(); }
+  }
+  const proof = docs.filter((d) => d.kind in PAPERS);
   // with the first papers it is reviewed together with them
   const newExperience = n?.docs_status === "approved" && docs.some((d) => d.kind === "experience" && !d.verified);
 
@@ -72,6 +82,22 @@ export default function DocsReview({ nurseId, onClose, onDone }: { nurseId: stri
             </a>
           )))}
         </div>
+        {cover ? <PaperCover key={cover.id} doc={cover} label={all(PAPERS)[cover.kind as keyof typeof PAPERS]} onClose={() => setCover(null)} onDone={() => { setCover(null); load(); onDone(); }} /> : proof.length > 0 && (
+          <div>
+            <b>{t("الورق اللي العميل بيشوفه")}</b>
+            <div className="small muted">{t("العميل بيفتح الورق ده من لينك المتابعة، بعد ما مقدم الخدمة يوافق على طلبه ولحد ما الخدمة تخلص. غطّي الرقم القومي والعنوان الأول.")}</div>
+            {proof.map((d) => (
+              <div key={d.id} className="paper-row">
+                <span>{all(PAPERS)[d.kind as keyof typeof PAPERS]}{" "}<span className={"chip " + (d.fix_note ? "chip-danger" : d.shown_path ? "chip-success" : "chip-warning")}>{d.fix_note ? t("مستنيين صورة جديدة") : d.shown_path ? t("ظاهرة للعميل") : d.prepared_at ? t("مخفية") : t("محتاجة تتجهز")}</span></span>
+                <span className="row">
+                  <button type="button" className={"btn btn-sm" + (d.prepared_at ? "" : " btn-primary")} disabled={busy} onClick={() => setCover(d)}>{d.shown_path ? t("عدّل التغطية") : t("جهّزها واعرضها")}</button>
+                  {(d.shown_path || !d.prepared_at) && <button type="button" className="btn btn-sm" disabled={busy} onClick={() => paper(d, "hide")}>{t("ماتعرضهاش")}</button>}
+                  {n?.docs_status === "approved" && !d.shown_path && !d.fix_note && <button type="button" className="btn btn-sm" disabled={busy || !note.trim()} title={t("اكتب السبب في الملاحظة تحت")} onClick={() => paper(d, "reject")}>{t("اطلب صورة تانية")}</button>}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
         {newExperience && (
           <div className="alert alert-info stack" style={{ gap: 8 }}>
             <b>{t("شهادة خبرة جديدة مستنية مراجعتك")}</b>

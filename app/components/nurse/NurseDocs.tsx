@@ -3,16 +3,18 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText } from "@/lib/format";
+import { PAPERS } from "@/lib/providers";
 import { useT } from "@/components/I18n";
 
-type Doc = { id: string; kind: string; file_path: string; uploaded_at: string; verified: boolean };
+type Doc = { id: string; kind: string; file_path: string; uploaded_at: string; verified: boolean; fix_note: string | null };
 type Me = { id: string; category: string; criminal_waived_until: string | null; docs_status: string; docs_note: string | null; license_number: string | null; license_expires_on: string | null; experience_years: number | null };
 
-// `nurseOnly`: not asked from nursing aides, who have no syndicate card or practice license
-export const DOC_KINDS: { key: string; label: string; required: boolean; nurseOnly?: boolean }[] = [
+// `nurseOnly`: not asked from nursing aides, who have no syndicate card or practice license. `aideOptional`: they may add it
+export const DOC_KINDS: { key: string; label: string; required: boolean; nurseOnly?: boolean; aideOptional?: boolean }[] = [
   { key: "syndicate_card", label: "كارنيه النقابة", required: true, nurseOnly: true },
   { key: "national_id", label: "البطاقة (الوش والضهر)", required: true },
-  { key: "license", label: "ترخيص مزاولة المهنة", required: false, nurseOnly: true },
+  { key: "license", label: "ترخيص مزاولة المهنة", required: true, nurseOnly: true },
+  { key: "qualification", label: "المؤهل الدراسي", required: true, aideOptional: true },
   { key: "criminal_record", label: "الفيش والتشبيه", required: true },
   { key: "experience", label: "شهادة الخبرة", required: false },
   { key: "photo", label: "صورة شخصية", required: false },
@@ -44,13 +46,17 @@ export default function NurseDocs({ compact = false }: { compact?: boolean }) {
       setLic((n as Me).license_number || "");
       setExp((n as Me).license_expires_on || "");
       setYears(String((n as Me).experience_years ?? ""));
-      const { data } = await supabase.from("nurse_documents").select("id, kind, file_path, uploaded_at, verified").eq("nurse_id", (n as Me).id).order("uploaded_at");
+      const { data } = await supabase.from("nurse_documents").select("id, kind, file_path, uploaded_at, verified, fix_note").eq("nurse_id", (n as Me).id).order("uploaded_at");
       setDocs((data as Doc[]) || []);
     }
   }, [supabase]);
   useEffect(() => { load(); }, [load]);
 
   if (!me) return null;
+  const has = (k: string) => docs.some((d) => d.kind === k);
+  const aide = me.category === "aide";
+  // the photos families see: still asked for after the approval when one is missing or has to be taken again
+  const wanted = (k: string) => k in PAPERS && !docs.some((d) => d.kind === k && !d.fix_note);
   const st = all(DOCS_STATUS)[me.docs_status] || DOCS_STATUS.missing;
 
   // same rule as my_license_due(): the last 30 days, or already over
@@ -61,6 +67,12 @@ export default function NurseDocs({ compact = false }: { compact?: boolean }) {
       if (renewing) return (
         <a href="/nurse/account#docs" className="alert alert-danger" style={{ display: "block", color: "inherit" }}>
           <b>{t("ترخيصك بينتهي {license_expires_on}", { license_expires_on: me.license_expires_on })}</b><div className="small">{t("ارفع الترخيص الجديد. من غيره الطلبات الجديدة بتقف.")}</div>
+        </a>
+      );
+      const ask = aide ? docs.filter((d) => d.fix_note).map((d) => all(DOC_KINDS).find((k) => k.key === d.kind)?.label) : all(DOC_KINDS).filter((k) => wanted(k.key)).map((k) => k.label);
+      if (ask.length) return (
+        <a href="/nurse/account#docs" className="alert alert-warning" style={{ display: "block", color: "inherit" }}>
+          <b>{t("ارفع: {x}", { x: ask.join(t("، ")) })}</b><div className="small">{t("العملاء بيشوفوا الورق اللي بيثبت ترخيصك، وده بيزوّد ثقتهم فيك.")}</div>
         </a>
       );
       if (!me.criminal_waived_until || docs.some((d) => d.kind === "criminal_record")) return null;
@@ -83,10 +95,8 @@ export default function NurseDocs({ compact = false }: { compact?: boolean }) {
   }
 
   const locked = me.docs_status === "approved";
-  const has = (k: string) => docs.some((d) => d.kind === k);
-  const aide = me.category === "aide";
   const today = new Date().toISOString().slice(0, 10);
-  const kinds = all(DOC_KINDS).filter((k) => !(aide && k.nurseOnly));
+  const kinds = all(DOC_KINDS).filter((k) => !(aide && k.nurseOnly)).map((k) => (aide && k.aideOptional ? { ...k, required: false } : k));
   const waived = !!me.criminal_waived_until && me.criminal_waived_until >= today;
   // what still blocks sending, said in words instead of a greyed-out button
   const missing = [
@@ -146,14 +156,14 @@ export default function NurseDocs({ compact = false }: { compact?: boolean }) {
             {k.key === "experience" && !has(k.key) && <div className="small muted">{t("من مستشفى أو مركز اشتغلت فيه. بعد المراجعة، سنين خبرتك بتظهر للعميل وهو بيختار.")}</div>}
             {docs.filter((d) => d.kind === k.key).map((d) => (
               <div key={d.id} className="small muted">
-                ✓ {k.key === "experience" ? (d.verified ? t("اتراجعت") : t("اترفعت، والإدارة هتراجعها")) : t("اترفعت")} {(!locked || (k.key === "experience" && !d.verified)) && <button className="btn btn-ghost btn-sm" disabled={busy === d.id} onClick={() => remove(d)}>{t("امسح")}</button>}
+                ✓ {k.key === "experience" ? (d.verified ? t("اتراجعت") : t("اترفعت، والإدارة هتراجعها")) : d.fix_note ? <b style={{ color: "var(--danger)" }}>{t("محتاجة صورة تانية: {x}", { x: d.fix_note })}</b> : t("اترفعت")} {(!locked || ((k.key === "experience" || d.fix_note) && !d.verified)) && <button className="btn btn-ghost btn-sm" disabled={busy === d.id} onClick={() => remove(d)}>{t("امسح")}</button>}
               </div>
             ))}
           </div>
-          {(!locked || (k.key === "criminal_record" && !has(k.key)) || (renewing && k.key === "license") || (k.key === "experience" && !docs.some((d) => d.kind === k.key && d.verified))) && (
+          {(!locked || (k.key === "criminal_record" && !has(k.key)) || (renewing && k.key === "license") || wanted(k.key) || (k.key === "experience" && !docs.some((d) => d.kind === k.key && d.verified))) && (
             <label className={"btn btn-sm" + (has(k.key) ? "" : " btn-primary")} style={{ cursor: "pointer" }}>
               {busy === k.key ? t("بيرفع...") : has(k.key) ? t("ضيف") : t("ارفع")}
-              <input type="file" accept="image/*,application/pdf" multiple hidden onChange={(e) => upload(k.key, e.target.files)} />
+              <input type="file" accept={k.key in PAPERS ? "image/*" : "image/*,application/pdf"} multiple hidden onChange={(e) => upload(k.key, e.target.files)} />
             </label>
           )}
         </div>
@@ -183,7 +193,7 @@ export default function NurseDocs({ compact = false }: { compact?: boolean }) {
         </>
       )}
       {!locked && missing.length > 0 && <div className="small muted">{t("ناقص: {x}", { x: missing.join(t("، ")) })}</div>}
-      <div className="small muted">{t("الصور بتتحفظ في مكان خاص، والإدارة بس اللي بتشوفها.")}</div>
+      <div className="small muted">{t("البطاقة والفيش الإدارة بس اللي بتشوفهم. الترخيص والكارنيه والمؤهل بيظهروا للعميل اللي وافقت على طلبه، بعد ما الإدارة تغطي الرقم القومي والعنوان.")}</div>
     </div>
   );
 }
