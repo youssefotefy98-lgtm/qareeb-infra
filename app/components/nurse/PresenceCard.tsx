@@ -7,12 +7,14 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText } from "@/lib/format";
 import { clock, dayText } from "@/lib/journey";
 import type { Provider } from "@/lib/providers";
-import type { Slot } from "@/lib/availability";
+import type { Part, Slot } from "@/lib/availability";
 import { useT } from "@/components/I18n";
 
 export type Presence = {
   card: Provider; online_until: string | null; confirmed_at: string | null; fresh: boolean; fresh_until: string | null; days_next_7: number;
-  weekly: { weekday: number; quick_slots: Slot[]; shift_12: boolean; shift_24: boolean }[];
+  weekly: { weekday: number; quick_slots: Slot[]; custom: string[]; shift_12: boolean; shift_12_part: Part; shift_24: boolean }[];
+  hidden: string[]; license_expires_on: string | null;
+  services: { id: number; name: string; kind: "quick" | "shift_12" | "shift_24"; hours: number; on: boolean }[];
   chosen_offers: string[]; times_chosen: number; years: number | null; experience: "missing" | "pending" | "verified";
   steps: Record<"docs" | "photo" | "experience" | "home" | "schedule", boolean>;
 };
@@ -23,6 +25,30 @@ export function usePresence() {
   const reload = useCallback(async () => { const { data } = await supabase.rpc("my_presence"); setP((data as Presence) || null); }, [supabase]);
   useEffect(() => { reload(); }, [reload]);
   return { p, reload };
+}
+
+// what keeps someone out of the families' list whatever their schedule says
+const BLOCKS = ["docs", "contract", "license", "paused", "zones"];
+export const blocked = (p: Presence) => p.hidden.some((x) => BLOCKS.includes(x));
+
+/** Families do not see this person: the reason, and where to fix it. The home page has its own cards for the papers and the contract */
+export function WhyHidden({ p, home = false }: { p: Presence; home?: boolean }) {
+  const { t } = useT();
+  const why: Record<string, { text: string; href?: string; go?: string }> = {
+    license: { text: t("ترخيصك المسجل انتهى يوم {day}. ارفع الترخيص الجديد بتاريخه، وأول ما الإدارة تراجعه هتظهر.", { day: p.license_expires_on || "" }), href: "/nurse/account#docs", go: t("جدّد الترخيص") },
+    docs: { text: t("ورقك لسه ماتراجعش."), href: "/nurse/account#docs", go: t("شوف ورقك") },
+    contract: { text: t("لسه ماوافقتش على العقد."), href: "/nurse/contract", go: t("افتح العقد") },
+    paused: { text: t("حسابك موقوف مؤقتاً. كلم الإدارة.") },
+    zones: { text: t("مفيش منطقة شغالة متسجلة على حسابك. كلم الإدارة.") },
+  };
+  const list = p.hidden.filter((x) => why[x] && !(home && (x === "docs" || x === "contract")));
+  if (!list.length) return null;
+  return (
+    <div className="alert alert-danger" role="status">
+      <b>{t("العملاء مش شايفينك دلوقتي")}</b>
+      {list.map((x) => <div key={x} className="small">{why[x].text}{why[x].href && <>{" "}<Link href={why[x].href!}><b>{why[x].go}</b></Link></>}</div>)}
+    </div>
+  );
 }
 
 /** "Your schedule is the same this week?": families only see a schedule confirmed in the last days */
@@ -67,7 +93,7 @@ export default function PresenceCard({ p, female, onDone }: { p: Presence; femal
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const g = (a: string, b: string) => (female ? a : b);
-  if (!p.steps.docs) return null;
+  if (blocked(p) || !p.services.some((s) => s.on && s.kind === "quick")) return null;     // the switch would show nobody
   async function set(hours: number) {
     setBusy(true); setError("");
     const { error } = await supabase.rpc("set_my_online", { p_hours: hours });

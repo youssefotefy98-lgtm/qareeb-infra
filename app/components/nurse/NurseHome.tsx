@@ -13,7 +13,7 @@ import NurseDocs from "@/components/nurse/NurseDocs";
 import NurseLocation from "@/components/nurse/NurseLocation";
 import PushCard from "@/components/nurse/PushCard";
 import PulseCard from "@/components/nurse/PulseCard";
-import PresenceCard, { ConfirmSchedule, usePresence } from "@/components/nurse/PresenceCard";
+import PresenceCard, { ConfirmSchedule, WhyHidden, usePresence } from "@/components/nurse/PresenceCard";
 import WeekStrip from "@/components/nurse/WeekStrip";
 import InstallApp from "@/components/InstallApp";
 import { useT } from "@/components/I18n";
@@ -117,6 +117,7 @@ export default function NurseHome() {
         {waiting.length > 0 && <h2 className="m-title">{say("{x} عليها، ومستنية التأكيد", { x: g(say("وافقتي"), say("وافقت")) })}</h2>}
         {waiting.map((o) => <WaitingCard key={o.offer_id} o={o} female={female} busy={busy === o.offer_id} onWithdraw={() => respond(o, false, "other")} />)}
 
+        {presence && <WhyHidden p={presence} home />}
         {presence && <PresenceCard p={presence} female={female} onDone={reloadPresence} />}
         {presence && <ConfirmSchedule p={presence} female={female} onDone={reloadPresence} />}
 

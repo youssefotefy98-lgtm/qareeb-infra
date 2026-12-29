@@ -1540,5 +1540,11 @@ const admin: Dict = {
   "ماتعرضهاش": "Don't show",
   "اطلب صورة تانية": "Ask for another photo",
   "اكتب السبب في الملاحظة تحت": "Write the reason in the note below",
+  "ورقه ماتراجعش": "Papers not checked",
+  "ماوافقش على العقد": "Contract not accepted",
+  "ترخيصه انتهى {day}": "Licence expired {day}",
+  "حسابه موقوف": "Account paused",
+  "مفيش منطقة شغالة على حسابه": "No active area on the account",
+  "مش ظاهر للعملاء": "Not shown to customers",
 };
 export default admin;

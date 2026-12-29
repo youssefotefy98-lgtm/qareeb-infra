@@ -732,7 +732,6 @@ const site: Dict = {
   "بنشوف مين متاح في ميعادك...": "Checking who is free at your time...",
   "دول المتاحين في ميعادك، وكلهم راجعنا ورقهم.": "These people are free at your time, and we have checked all their papers.",
   "محدش مأكد إنه متاح في الميعاد ده": "Nobody has confirmed they are free at this time",
-  "كمّل الطلب وإحنا هنكلم المناسبين ونبلغك، أو ارجع وغيّر الميعاد.": "Finish the request and we will call the right people and let you know, or go back and change the time.",
   "مقدم الخدمة": "Care provider",
   "أنسب المتاحين": "The best available",
   " والدفع بالفيزا من لينك المتابعة، بعد ما توافق على السعر.": " You pay by card from the tracking link, after you agree to the price.",
@@ -820,5 +819,9 @@ const site: Dict = {
   "شوف الورقة": "View",
   "غطّينا البيانات الشخصية زي الرقم القومي والعنوان. الورق ليك إنت بس، فماتنشرهوش.": "Personal details such as the national ID number and address are covered. These papers are for you only, so please don't share them.",
   "الورقة دي مش متاحة دلوقتي. ارجع لصفحة المتابعة وجرّب تاني.": "This paper is not available now. Go back to the tracking page and try again.",
+  "ماقدرناش نجيب المتاحين دلوقتي": "We couldn't load who is available right now",
+  "جرّب تاني": "Try again",
+  "أقرب مواعيد فيها حد متاح:": "Nearest times with someone available:",
+  "أو كمّل الطلب بميعادك، وإحنا هنكلم المناسبين ونبلغك.": "Or continue with your own time, and we'll contact suitable people and let you know.",
 };
 export default site;

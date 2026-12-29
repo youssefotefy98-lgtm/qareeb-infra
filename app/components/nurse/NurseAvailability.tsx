@@ -2,17 +2,20 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { errorText } from "@/lib/format";
-import { ConfirmSchedule, usePresence } from "@/components/nurse/PresenceCard";
+import { durationText, errorText } from "@/lib/format";
+import { ConfirmSchedule, WhyHidden, usePresence } from "@/components/nurse/PresenceCard";
 import {
-  type Avail, type Slot, SLOTS, WEEKDAYS, addDays, availText, cairoToday, dayTitle, isOff,
-  lastDayOfNextMonth, monthDays, monthTitle, weekCol,
+  AVAIL_COLUMNS, type Avail, type Part, type Slot, SLOTS, WEEKDAYS, addDays, availText, cairoToday, dayTitle, isOff,
+  lastDayOfNextMonth, monthDays, monthTitle, weekCol, windowMinutes, windowText,
 } from "@/lib/availability";
 import { useT } from "@/components/I18n";
 import { localeOf, pageLang } from "@/lib/i18n";
 
-type Choice = { slots: Slot[]; shift_12: boolean; shift_24: boolean };
-const noChoice: Choice = { slots: [], shift_12: false, shift_24: false };
+type Choice = { slots: Slot[]; custom: string[]; shift_12: boolean; part: Part; shift_24: boolean };
+const noChoice: Choice = { slots: [], custom: [], shift_12: false, part: "any", shift_24: false };
+const PARTS: { key: Part; label: string }[] = [{ key: "any", label: "أي وقت" }, { key: "day", label: "نهاري بس" }, { key: "night", label: "ليلي بس" }];
+const nothing = (c: Choice) => !c.slots.length && !c.custom.length && !c.shift_12 && !c.shift_24;
+const asDay = (c: Choice): Avail => ({ day: "", quick: c.slots.length + c.custom.length > 0, quick_slots: c.slots, custom: c.custom, shift_12: c.shift_12, shift_12_part: c.part, shift_24: c.shift_24 });
 
 export default function NurseAvailability() {
   const { t: say, all } = useT();
@@ -25,7 +28,6 @@ export default function NurseAvailability() {
 
   const [monthIdx, setMonthIdx] = useState(0);
   const [map, setMap] = useState<Record<string, Avail>>({});
-  const [nurseId, setNurseId] = useState<string | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [multi, setMulti] = useState(false);
   const [visits, setVisits] = useState<Record<string, { service: string; time: string; status: string }[]>>({});
@@ -36,12 +38,11 @@ export default function NurseAvailability() {
   const [toast, setToast] = useState<{ kind: "danger" | "success"; text: string } | null>(null);
 
   const load = useCallback(async () => {
-    const { data: { user } } = await supabase.auth.getUser();
-    const { data: n } = await supabase.from("nurses").select("id").eq("profile_id", user?.id).single();
-    setNurseId(n?.id ?? null);
-    const { data } = await supabase.from("availability").select("day, quick, quick_slots, shift_12, shift_24").gte("day", today).lte("day", lastDay);
+    const [{ data }, { data: vs }] = await Promise.all([
+      supabase.from("availability").select(AVAIL_COLUMNS).gte("day", today).lte("day", lastDay),
+      supabase.rpc("my_visits", { p_include_recent: false }),
+    ]);
     setMap(Object.fromEntries(((data as Avail[] | null) || []).map((d) => [d.day, d])));
-    const { data: vs } = await supabase.rpc("my_visits", { p_include_recent: false });
     const byDay: Record<string, { service: string; time: string; status: string }[]> = {};
     for (const v of (vs as { starts_at: string; service: string; status: string }[] | null) || []) {
       const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(new Date(v.starts_at));
@@ -66,23 +67,17 @@ export default function NurseAvailability() {
     setSelected((s) => (s.includes(d) ? s.filter((x) => x !== d) : [...s, d]));
   }
   function openDaySheet(dates: string[] = selected) {
-    setSelected(dates);
+    setSelected(dates); setOwn(null);
     const first = map[dates[0]];
-    setChoice(dates.length === 1 && first ? { slots: first.quick ? (first.quick_slots.length ? first.quick_slots : ["morning", "evening", "night"]) : [], shift_12: first.shift_12, shift_24: first.shift_24 } : noChoice);
+    setChoice(dates.length === 1 && first ? { slots: first.quick && !first.quick_slots.length && !first.custom.length ? ["morning", "evening", "night"] : first.quick_slots, custom: first.custom, shift_12: first.shift_12, part: first.shift_12_part, shift_24: first.shift_24 } : noChoice);
     setSheet("day");
   }
 
   async function apply(dates: string[], c: Choice) {
-    if (!nurseId || dates.length === 0) return;
+    if (dates.length === 0) return;
     setBusy(true);
-    const off = c.slots.length === 0 && !c.shift_12 && !c.shift_24;
-    let error;
-    if (off) {
-      ({ error } = await supabase.from("availability").delete().eq("nurse_id", nurseId).in("day", dates));
-    } else {
-      const rows = dates.map((day) => ({ nurse_id: nurseId, day, quick: c.slots.length > 0, quick_slots: c.slots, shift_12: c.shift_12, shift_24: c.shift_24, submitted_at: new Date().toISOString() }));
-      ({ error } = await supabase.from("availability").upsert(rows, { onConflict: "nurse_id,day" }));
-    }
+    const off = nothing(c);
+    const { error } = await supabase.rpc("save_my_days", { p_days: dates, p_slots: c.slots, p_custom: c.custom, p_shift_12: c.shift_12, p_shift_24: c.shift_24, p_part: c.part });
     setBusy(false);
     if (error) { setToast({ kind: "danger", text: errorText(error) }); return; }
     setToast({ kind: "success", text: off ? say("اتشال {length} يوم من إتاحتك", { length: dates.length }) : say("اتحفظ ✓ {length} يوم", { length: dates.length }) });
@@ -93,7 +88,7 @@ export default function NurseAvailability() {
   // kept as a repeating schedule: the months after this one fill by themselves
   async function saveWeekly(days: number[], c: Choice) {
     setBusy(true);
-    const { data, error } = await supabase.rpc("save_my_weekly", { p_days: days, p_slots: c.slots, p_shift_12: c.shift_12, p_shift_24: c.shift_24 });
+    const { data, error } = await supabase.rpc("save_my_weekly", { p_days: days, p_slots: c.slots, p_shift_12: c.shift_12, p_shift_24: c.shift_24, p_custom: c.custom, p_part: c.part });
     setBusy(false);
     if (error) { setToast({ kind: "danger", text: errorText(error) }); return; }
     setToast({ kind: "success", text: data ? say("اتحفظ ✓ {data} يوم، وهيتكرر لوحده", { data }) : say("التكرار وقف. الأيام المتسجلة فضلت زي ما هي") });
@@ -102,7 +97,31 @@ export default function NurseAvailability() {
   }
 
   const toggleSlot = (s: Slot) => setChoice((c) => ({ ...c, slots: c.slots.includes(s) ? c.slots.filter((x) => x !== s) : [...c.slots, s] }));
-  const choiceEmpty = choice.slots.length === 0 && !choice.shift_12 && !choice.shift_24;
+  const choiceEmpty = nothing(choice);
+
+  // only the services this person does: nursing for nurses, assistant services for assistants
+  const services = presence?.services || [];
+  const [savingService, setSavingService] = useState(0);
+  const does = (k: string) => !presence || services.some((x) => x.kind === k && x.on);
+  const namesOf = (k: string) => services.filter((x) => x.kind === k && x.on).map((x) => say(x.name)).join(say("، "));
+  const shortest = Math.min(...services.filter((x) => x.kind === "quick" && x.on).map((x) => Number(x.hours)), 24);
+  async function toggleService(id: number) {
+    setSavingService(id);
+    const { error } = await supabase.rpc("set_my_services", { p_off: services.filter((x) => (x.id === id ? x.on : !x.on)).map((x) => x.id) });
+    if (error) setToast({ kind: "danger", text: errorText(error) });
+    await reloadPresence();
+    setSavingService(0);
+  }
+
+  // a time outside the three periods
+  const [own, setOwn] = useState<{ from: string; to: string } | null>(null);
+  const ownText = own && own.from && own.to && own.from !== own.to ? `${own.from}-${own.to}` : "";
+  const tooShort = !!ownText && shortest < 24 && windowMinutes(ownText) < shortest * 60;
+  function addOwn() {
+    if (!ownText || tooShort) return;
+    setChoice((c) => ({ ...c, custom: c.custom.includes(ownText) ? c.custom : [...c.custom, ownText].sort() }));
+    setOwn(null);
+  }
 
   return (
     <>
@@ -119,6 +138,7 @@ export default function NurseAvailability() {
         {!nextWeekFilled && (
           <div className="alert alert-warning small">{say("مفيش إتاحة الأسبوع ده. لو مش مسجّل، مش هتوصلك طلبات ومش هتظهر للعملاء.")}</div>
         )}
+        {presence && <WhyHidden p={presence} />}
         {presence && nextWeekFilled && <ConfirmSchedule p={presence} female={presence.card.gender === "female"} onDone={reloadPresence} />}
 
         <div className="m-card" style={{ padding: 12 }}>
@@ -183,10 +203,21 @@ export default function NurseAvailability() {
             <div className="row-between"><b>{say("🔁 جدولك الثابت")}</b><button className="btn btn-sm" disabled={busy} onClick={() => saveWeekly(presence.weekly.map((w) => w.weekday), noChoice)}>{say("وقّف التكرار")}</button></div>
             {presence.weekly.map((w) => (
               <div key={w.weekday} className="sched-row" style={{ cursor: "default" }}>
-                <b>{say("كل {day}", { day: say(WEEKDAYS[w.weekday]) })}</b><span className="small">{availText({ day: "", quick: w.quick_slots.length > 0, quick_slots: w.quick_slots, shift_12: w.shift_12, shift_24: w.shift_24 })}</span>
+                <b>{say("كل {day}", { day: say(WEEKDAYS[w.weekday]) })}</b><span className="small">{availText({ ...w, day: "", quick: w.quick_slots.length + w.custom.length > 0 })}</span>
               </div>
             ))}
             <div className="small muted" style={{ marginTop: 6 }}>{say("الشهور الجاية بتتملي لوحدها. ولو يوم مش هينفع، اضغط عليه في التقويم وشيله.")}</div>
+          </div>
+        )}
+
+        {services.length > 0 && (
+          <div className="m-card stack" style={{ gap: 10 }}>
+            <div><b>{say("خدماتك")}</b><div className="small muted">{say("هتوصلك طلبات الخدمات دي بس. اقفل أي خدمة مش بتعملها.")}</div></div>
+            {services.map((x) => (
+              <label key={x.id} className="check" style={{ gap: 10 }}>
+                <input type="checkbox" checked={savingService === x.id ? !x.on : x.on} disabled={!!savingService} onChange={() => toggleService(x.id)} /><span>{say(x.name)}</span>
+              </label>
+            ))}
           </div>
         )}
 
@@ -220,14 +251,14 @@ export default function NurseAvailability() {
       {toast && <div className={"toast alert alert-" + toast.kind}>{toast.text}</div>}
 
       {sheet && (
-        <div className="backdrop sheet-wrap" onClick={() => { setSheet(null); if (!multi) setSelected([]); }}>
+        <div className="backdrop sheet-wrap" onClick={() => { setSheet(null); setOwn(null); if (!multi) setSelected([]); }}>
           <div className="sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={say("تحديد الإتاحة")}>
             <div className="sheet-grip" />
             <div className="row-between">
               <h2 style={{ fontSize: 17 }}>
                 {sheet === "weekly" ? say("جدول أسبوعي ثابت") : selected.length === 1 ? dayTitle(selected[0], today) : say("{length} أيام", { length: selected.length })}
               </h2>
-              <button className="btn btn-sm btn-ghost" onClick={() => { setSheet(null); if (!multi) setSelected([]); }}>{say("إغلاق")}</button>
+              <button className="btn btn-sm btn-ghost" onClick={() => { setSheet(null); setOwn(null); if (!multi) setSelected([]); }}>{say("إغلاق")}</button>
             </div>
             {sheet === "day" && selected.length === 1 && map[selected[0]] && !isOff(map[selected[0]]) && (
               <div className="alert alert-success small" style={{ margin: 0 }}>{say("دلوقتي: {x}", { x: availText(map[selected[0]]) })}</div>
@@ -247,8 +278,8 @@ export default function NurseAvailability() {
               </>
             )}
 
-            <div className="opt-group">
-              <div className="opt-head"><b>{say("⚡ خدمات سريعة")}</b><span className="small muted">{say("حقن، غيار، كانيولا... زيارة ساعة تقريباً")}</span></div>
+            {does("quick") && <div className="opt-group">
+              <div className="opt-head"><b>{say("⚡ زيارات")}</b><span className="small muted">{namesOf("quick")}</span></div>
               <div className="slot-pick">
                 {all(SLOTS).map((s) => (
                   <button key={s.key} type="button" aria-pressed={choice.slots.includes(s.key)} className={choice.slots.includes(s.key) ? "on" : ""} onClick={() => toggleSlot(s.key)}>
@@ -256,25 +287,48 @@ export default function NurseAvailability() {
                   </button>
                 ))}
               </div>
-            </div>
+              {choice.custom.map((w) => (
+                <div key={w} className="row-between own-time"><b>🕐 {windowText(w)}</b>
+                  <button type="button" className="btn btn-sm btn-ghost" onClick={() => setChoice((c) => ({ ...c, custom: c.custom.filter((x) => x !== w) }))}>{say("شيله")}</button></div>
+              ))}
+              {own ? (
+                <div className="stack" style={{ gap: 8 }}>
+                  <div className="grid-2">
+                    <div className="field"><label htmlFor="own-from">{say("من الساعة")}</label><input id="own-from" className="input" type="time" value={own.from} onChange={(e) => setOwn({ ...own, from: e.target.value })} /></div>
+                    <div className="field"><label htmlFor="own-to">{say("لحد الساعة")}</label><input id="own-to" className="input" type="time" value={own.to} onChange={(e) => setOwn({ ...own, to: e.target.value })} /></div>
+                  </div>
+                  {tooShort ? <div className="small" role="alert" style={{ color: "var(--danger)" }}>{say("أقصر خدمة عندك مدتها {time}. خلي الوقت قدها أو أكتر.", { time: durationText(shortest * 60) })}</div>
+                    : ownText && own.to < own.from ? <div className="small muted">{say("هيخلص تاني يوم الصبح.")}</div> : null}
+                  <div className="grid-2">
+                    <button type="button" className="btn btn-sm" onClick={() => setOwn(null)}>{say("إلغاء")}</button>
+                    <button type="button" className="btn btn-sm btn-primary" disabled={!ownText || tooShort} onClick={addOwn}>{say("ضيف الوقت")}</button>
+                  </div>
+                </div>
+              ) : choice.custom.length < 4 && <button type="button" className="btn btn-sm" onClick={() => setOwn({ from: "", to: "" })}>{say("+ وقت معين")}</button>}
+            </div>}
 
-            <div className="opt-group">
+            {(does("shift_12") || does("shift_24")) && <div className="opt-group">
               <div className="opt-head"><b>{say("🏠 شيفت مرافقة")}</b><span className="small muted">{say("تفضل مع المريض طول الشيفت")}</span></div>
-              <div className="grid-2">
-                <button type="button" className={"opt-toggle" + (choice.shift_12 ? " on" : "")} aria-pressed={choice.shift_12} onClick={() => setChoice((c) => ({ ...c, shift_12: !c.shift_12 }))}>{say("12 ساعة")}</button>
-                <button type="button" className={"opt-toggle" + (choice.shift_24 ? " on" : "")} aria-pressed={choice.shift_24} onClick={() => setChoice((c) => ({ ...c, shift_24: !c.shift_24 }))}>{say("24 ساعة")}</button>
+              <div className={does("shift_12") && does("shift_24") ? "grid-2" : "stack"}>
+                {does("shift_12") && <button type="button" className={"opt-toggle" + (choice.shift_12 ? " on" : "")} aria-pressed={choice.shift_12} onClick={() => setChoice((c) => ({ ...c, shift_12: !c.shift_12, part: "any" }))}>{say("12 ساعة")}</button>}
+                {does("shift_24") && <button type="button" className={"opt-toggle" + (choice.shift_24 ? " on" : "")} aria-pressed={choice.shift_24} onClick={() => setChoice((c) => ({ ...c, shift_24: !c.shift_24 }))}>{say("24 ساعة")}</button>}
               </div>
-            </div>
+              {choice.shift_12 && (
+                <div className="seg" role="group" aria-label={say("وقت شيفت 12 ساعة")} style={{ gridTemplateColumns: "repeat(3, 1fr)", margin: 0 }}>
+                  {all(PARTS).map((x) => <button key={x.key} type="button" aria-pressed={choice.part === x.key} className={choice.part === x.key ? "on" : ""} onClick={() => setChoice((c) => ({ ...c, part: x.key }))}>{x.label}</button>)}
+                </div>
+              )}
+            </div>}
 
             <div className="small" style={{ minHeight: 20, color: choiceEmpty ? "var(--danger)" : "var(--brand-deep)" }}>
-              {choiceEmpty ? say("مش متاح في الأيام دي") : say("هتبقى متاح: ") + availText({ day: "", quick: choice.slots.length > 0, quick_slots: choice.slots, shift_12: choice.shift_12, shift_24: choice.shift_24 })}
+              {choiceEmpty ? say("مش متاح في الأيام دي") : say("هتبقى متاح: ") + availText(asDay(choice))}
             </div>
 
             <div className="grid-2">
               {sheet === "day"
                 ? <button className="btn" disabled={busy} onClick={() => apply(selected, noChoice)}>{say("مش متاح")}</button>
                 : <button className="btn" onClick={() => setSheet(null)}>{say("رجوع")}</button>}
-              <button className="btn btn-primary" disabled={busy || (sheet === "weekly" && (weekdays.length === 0 || choiceEmpty)) || (sheet === "day" && choiceEmpty)}
+              <button className="btn btn-primary" disabled={busy || !!own || (sheet === "weekly" && (weekdays.length === 0 || choiceEmpty)) || (sheet === "day" && choiceEmpty)}
                 onClick={() => (sheet === "weekly" ? saveWeekly(weekdays, choice) : apply(selected, choice))}>
                 {busy ? say("بيحفظ...") : say("احفظ")}
               </button>

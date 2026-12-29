@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "@/components/LangLink";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { SAID, cameByLink, sendOrigin } from "@/lib/origin";
 import { cairoLocalToIso, errorText } from "@/lib/format";
+import { clock, dayText } from "@/lib/journey";
 import { DISTRICTS, districtInArabic } from "@/lib/districts";
 import { PKG_GROUPS, cadence, pct } from "@/lib/packages";
 import RefundPolicy from "@/components/customer/RefundPolicy";
@@ -119,19 +120,32 @@ export default function BookingFlow() {
   const [onlyThis, setOnlyThis] = useState(false);
   const chosen = providers?.find((p) => p.id === providerId);
   const visitAt = () => (f.when === "asap" ? new Date(Date.now() + 60 * 60000).toISOString() : cairoLocalToIso(f.at));
+  const [times, setTimes] = useState<string[]>([]);      // nobody at the family's time: the nearest times with somebody
+  const [failed, setFailed] = useState(false);
+  const asked = useRef(0);
+  async function findProviders(at: string) {
+    const me = ++asked.current;
+    const p_package = mode === "package" && pkg ? pkg.id : null;
+    setProviders(null); setTimes([]); setFailed(false);
+    const { data, error } = await supabase.rpc("public_providers", { p_service: f.serviceId, p_zone: f.zoneId, p_at: at, p_package, p_district: f.district || null,
+      p_lat: f.abroad ? null : f.lat, p_lng: f.abroad ? null : f.lng });
+    if (me !== asked.current) return;
+    const list = (data as Provider[]) || [];
+    setProviders(list); setFailed(!!error);
+    // someone picked before the time or the place changed may not be free any more; with nobody to pick, we look for them
+    setProviderId((id) => (!list.length ? null : id && !list.some((p) => p.id === id) ? undefined : id));
+    if (error || list.length) return;
+    const near = await supabase.rpc("public_next_times", { p_service: f.serviceId, p_zone: f.zoneId, p_at: at, p_package });
+    if (me === asked.current) setTimes((near.data as string[]) || []);
+  }
+  function moveTo(iso: string) {
+    setF((s) => ({ ...s, when: "later", at: localNowPlus((new Date(iso).getTime() - Date.now()) / 60000) }));
+    setProviderId(undefined);
+    findProviders(iso);
+  }
   useEffect(() => {
-    if (step !== 4) return;
-    let live = true;
-    setProviders(null);
-    supabase.rpc("public_providers", { p_service: f.serviceId, p_zone: f.zoneId, p_at: visitAt(), p_package: mode === "package" && pkg ? pkg.id : null, p_district: f.district || null,
-      p_lat: f.abroad ? null : f.lat, p_lng: f.abroad ? null : f.lng }).then(({ data }: { data: Provider[] | null }) => {
-      if (!live) return;
-      const list = data || [];
-      setProviders(list);
-      // someone picked before the time or the place changed may not be free any more; with nobody to pick, we look for them
-      setProviderId((id) => (!list.length ? null : id && !list.some((p) => p.id === id) ? undefined : id));
-    });
-    return () => { live = false; };
+    if (step === 4) findProviders(visitAt());
+    return () => { asked.current++; };
   }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const canNext = useMemo(() => {
@@ -333,8 +347,17 @@ export default function BookingFlow() {
                 <ProviderPicker list={providers} wish={wishes.gender} value={providerId} onPick={setProviderId} only={onlyThis} onOnly={setOnlyThis} sessions={mode === "package" && pkg ? pkg.sessions : 1} />
               </>
             ) : (
-              <div className="m-card"><b>{say("محدش مأكد إنه متاح في الميعاد ده")}</b>
-                <p className="small muted" style={{ margin: "6px 0 0" }}>{say("كمّل الطلب وإحنا هنكلم المناسبين ونبلغك، أو ارجع وغيّر الميعاد.")}</p></div>
+              <div className="m-card stack" style={{ gap: 10 }}>
+                {failed ? <>
+                  <b>{say("ماقدرناش نجيب المتاحين دلوقتي")}</b>
+                  <button type="button" className="btn" onClick={() => findProviders(visitAt())}>{say("جرّب تاني")}</button>
+                </> : <b>{say("محدش مأكد إنه متاح في الميعاد ده")}</b>}
+                {times.length > 0 && <>
+                  <div className="small">{say("أقرب مواعيد فيها حد متاح:")}</div>
+                  <div className="grid-2">{times.map((x) => <button key={x} type="button" className="btn" onClick={() => moveTo(x)}>{dayText(x)}{" "}{clock(x)}</button>)}</div>
+                </>}
+                <p className="small muted" style={{ margin: 0 }}>{say("أو كمّل الطلب بميعادك، وإحنا هنكلم المناسبين ونبلغك.")}</p>
+              </div>
             )}
           </>
         )}

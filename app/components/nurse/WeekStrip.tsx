@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "@/components/LangLink";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { type Avail, WEEKDAYS, addDays, cairoToday, isOff, weekCol } from "@/lib/availability";
+import { AVAIL_COLUMNS, type Avail, WEEKDAYS, addDays, cairoToday, isOff, weekCol } from "@/lib/availability";
 import { useT } from "@/components/I18n";
 
 // "إتاحتك الأسبوع ده" on the nurse home: 7 days at a glance, tap to edit.
@@ -15,7 +15,7 @@ export default function WeekStrip() {
   const days = Array.from({ length: 7 }, (_, i) => addDays(today, i));
 
   useEffect(() => {
-    supabase.from("availability").select("day, quick, quick_slots, shift_12, shift_24").gte("day", days[0]).lte("day", days[6])
+    supabase.from("availability").select(AVAIL_COLUMNS).gte("day", days[0]).lte("day", days[6])
       .then(({ data }: { data: Avail[] | null }) => setMap(Object.fromEntries((data || []).map((d) => [d.day, d]))));
   }, [supabase]); // eslint-disable-line react-hooks/exhaustive-deps
 

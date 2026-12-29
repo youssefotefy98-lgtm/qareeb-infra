@@ -436,5 +436,8 @@ const common: Dict = {
   "العملاء بيشوفوا الورق اللي بيثبت ترخيصك، وده بيزوّد ثقتهم فيك.": "Customers see the papers that prove your licence, and this makes them trust you more.",
   "محتاجة صورة تانية: {x}": "Needs another photo: {x}",
   "البطاقة والفيش الإدارة بس اللي بتشوفهم. الترخيص والكارنيه والمؤهل بيظهروا للعميل اللي وافقت على طلبه، بعد ما الإدارة تغطي الرقم القومي والعنوان.": "Only management sees the national ID and the criminal record. The licence, syndicate card and qualification are shown to the customer whose request you accepted, after management covers the national ID number and address.",
+  "{from} لحد {to}": "{from} to {to}",
+  "شيفت 12 ساعة نهاري": "12-hour day shift",
+  "شيفت 12 ساعة ليلي": "12-hour night shift",
 };
 export default common;

@@ -271,6 +271,7 @@ h3 { font-size: 15px; font-weight: 600; }
 .slot-pick .h { font-size: 11px; color: var(--ink-muted); }
 .slot-pick button.on, .opt-toggle.on { border-color: var(--brand); background: var(--brand-tint); color: var(--brand-deep); }
 .opt-toggle { min-height: 48px; font-weight: 700; justify-content: center; }
+.own-time { border: 1.5px solid var(--brand); background: var(--brand-tint); color: var(--brand-deep); border-radius: 12px; padding: 4px 12px; }
 .wd-pick { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .wd-pick button { border: 1.5px solid var(--border); background: var(--surface-raised); border-radius: 10px; padding: 9px 0; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; color: var(--ink); }
 .wd-pick button.on { background: var(--brand); border-color: var(--brand); color: #fff; }

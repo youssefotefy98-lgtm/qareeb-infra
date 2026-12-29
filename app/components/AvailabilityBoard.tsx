@@ -3,16 +3,19 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { CATEGORY_LABEL } from "@/lib/format";
-import { type Avail, SLOTS, addDays, availText, cairoToday, isOff, lastDayOfNextMonth, weekCol, WEEKDAYS } from "@/lib/availability";
+import { AVAIL_COLUMNS, type Avail, SLOTS, addDays, availText, cairoToday, isOff, lastDayOfNextMonth, weekCol, WEEKDAYS } from "@/lib/availability";
 import { useT } from "@/components/I18n";
 import { tr, localeOf, pageLang, inArabic } from "@/lib/i18n";
 
 type Nurse = { id: string; code: number; full_name: string; phone: string; category: string; status: string; zone_ids: number[] };
 type Row = Avail & { nurse_id: string; submitted_at: string };
 type Zone = { id: number; name_ar: string };
+type Hidden = { nurse_id: string; reasons: string[]; license_expires_on: string | null };
 type Kind = "all" | "quick" | "shift_12" | "shift_24";
 
 const SPAN = 14;
+// what hides someone from families whatever their schedule says; the schedule itself is in the last column
+const WHY: Record<string, string> = { docs: "ورقه ماتراجعش", contract: "ماوافقش على العقد", license: "ترخيصه انتهى {day}", paused: "حسابه موقوف", zones: "مفيش منطقة شغالة على حسابه" };
 
 function waLink(phone: string, name: string) {
   const p = phone.replace(/\D/g, "").replace(/^0/, "20");
@@ -33,17 +36,20 @@ export default function AvailabilityBoard() {
   const [kind, setKind] = useState<Kind>("all");
   const [q, setQ] = useState("");
   const [seen, setSeen] = useState<Record<string, { confirmed_at: string | null; online_until: string | null }>>({});
+  const [hidden, setHidden] = useState<Record<string, Hidden>>({});
   const [focus, setFocus] = useState<string | null>(null);
 
   const days = useMemo(() => Array.from({ length: SPAN }, (_, i) => addDays(start, i)), [start]);
 
   const load = useCallback(async () => {
-    const [n, z, a] = await Promise.all([
+    const [n, z, a, { data: pr }, { data: hid }] = await Promise.all([
       supabase.from("nurses").select("id, code, full_name, phone, category, status, zone_ids").in("status", ["approved", "due_payment", "onboarding"]).order("code"),
       supabase.from("zones").select("id, name_ar").eq("active", true).order("id"),
-      supabase.from("availability").select("nurse_id, day, quick, quick_slots, shift_12, shift_24, submitted_at").gte("day", today).lte("day", lastDayOfNextMonth(today)),
+      supabase.from("availability").select("nurse_id, submitted_at, " + AVAIL_COLUMNS).gte("day", today).lte("day", lastDayOfNextMonth(today)),
+      supabase.from("nurse_presence").select("nurse_id, confirmed_at, online_until"),
+      supabase.rpc("providers_hidden"),
     ]);
-    const { data: pr } = await supabase.from("nurse_presence").select("nurse_id, confirmed_at, online_until");
+    setHidden(Object.fromEntries(((hid as Hidden[]) || []).map((x) => [x.nurse_id, x])));
     setSeen(Object.fromEntries(((pr as { nurse_id: string; confirmed_at: string | null; online_until: string | null }[]) || []).map((x) => [x.nurse_id, x])));
     setNurses((n.data as Nurse[]) || []);
     setZones((z.data as Zone[]) || []);
@@ -140,6 +146,7 @@ export default function AvailabilityBoard() {
                   <td className="sticky-col">
                     <b>{n.full_name}</b>
                     {online(n.id) && <div><span className="chip chip-success">{t("متاح دلوقتي")}</span></div>}
+                    {hidden[n.id]?.reasons.filter((x) => WHY[x]).map((x) => <div key={x}><span className="chip chip-danger" title={t("مش ظاهر للعملاء")}>{t(WHY[x], { day: hidden[n.id].license_expires_on || "" })}</span></div>)}
                     <div className="small muted">{all(CATEGORY_LABEL)[n.category] || n.category}{n.status === "onboarding" ? t(" · لسه تحت المراجعة") : ""}</div>
                   </td>
                   {days.map((d) => {
@@ -150,7 +157,7 @@ export default function AvailabilityBoard() {
                         {show && (
                           <div className="marks">
                             {a!.quick && (kind === "all" || kind === "quick") && (
-                              <i className="mk q">{a!.quick_slots.length === 0 || a!.quick_slots.length === 3 ? "⚡" : all(SLOTS).filter((s) => a!.quick_slots.includes(s.key)).map((s) => s.label.slice(0, 1)).join("")}</i>
+                              <i className="mk q">{a!.quick_slots.length === 3 || (!a!.quick_slots.length && !a!.custom.length) ? "⚡" : all(SLOTS).filter((s) => a!.quick_slots.includes(s.key)).map((s) => s.label.slice(0, 1)).join("") + (a!.custom.length ? "🕐" : "")}</i>
                             )}
                             {a!.shift_12 && (kind === "all" || kind === "shift_12") && <i className="mk s12">12</i>}
                             {a!.shift_24 && (kind === "all" || kind === "shift_24") && <i className="mk s24">24</i>}

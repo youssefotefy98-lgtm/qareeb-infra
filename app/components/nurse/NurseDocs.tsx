@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText } from "@/lib/format";
 import { PAPERS } from "@/lib/providers";
+import { cairoToday } from "@/lib/availability";
 import { useT } from "@/components/I18n";
 
 type Doc = { id: string; kind: string; file_path: string; uploaded_at: string; verified: boolean; fix_note: string | null };
@@ -64,6 +65,7 @@ export default function NurseDocs({ compact = false }: { compact?: boolean }) {
 
   if (compact) {
     if (me.docs_status === "approved") {
+      if (renewing && me.license_expires_on! < cairoToday()) return null;       // WhyHidden says it, with the date
       if (renewing) return (
         <a href="/nurse/account#docs" className="alert alert-danger" style={{ display: "block", color: "inherit" }}>
           <b>{t("ترخيصك بينتهي {license_expires_on}", { license_expires_on: me.license_expires_on })}</b><div className="small">{t("ارفع الترخيص الجديد. من غيره الطلبات الجديدة بتقف.")}</div>
