@@ -52,7 +52,7 @@ export async function paymentText(token: string, code: number, channel: string):
   const { data } = await supabaseAdmin().rpc("public_track", { p_token: token });
   const t = data as { payment?: PayInfo; sessions?: number; price_confirmed?: boolean } | null;
   const p = t?.payment;
-  // the final price is set by management after reviewing the case; nothing is asked for before that
+  // the price is not final yet: it waits for the patient's details, or for management. Nothing is asked for before that
   if (t?.price_confirmed === false) return null;
   if (!p || !p.required || Number(p.deposit_left) <= 0 || p.status === "waived") return null;
   const what = Number(t?.sessions) > 1 ? (Number(p.deposit_left) >= Number(p.left) ? "قيمة الباقة" : "أول أسبوع من الباقة")
@@ -143,10 +143,10 @@ async function startingPrice(service: number, zone?: number, urgent = false) {
 /** The only place a price for a question comes from: the pricing page, never the model */
 async function priceLine(service: { id: number; name_ar: string }, zone?: number): Promise<string> {
   const one = await startingPrice(service.id, zone);
-  if (!one) return "السعر بيتحدد بعد ما مختص يراجع الحالة، وهيوصلك قبل أي دفع.";
+  if (!one) return "السعر بيتحدد من بيانات المريض، وهيوصلك قبل أي دفع.";
   const pk = await packagesFor(service.id);
   return [`💰 ${service.name_ar}: السعر المبدئي من ${egp(one)}.`, ...pk.map((p) => `• ${pkgLabel(p)}`),
-    "السعر النهائي بتحدده الإدارة على حسب حالة المريض، وبيوصلك قبل أي دفع."].join("\n");
+    "السعر النهائي على حسب بيانات المريض، وبيوصلك قبل أي دفع."].join("\n");
 }
 
 const OPENING = `أهلاً بيك في ${BRAND.ar} 💚 معاك مساعد ${BRAND.ar} الآلي. احكيلي المريض محتاج إيه، أو اختار الخدمة، وهقولك السعر المبدئي وأحجزلك من هنا.`;
@@ -195,7 +195,7 @@ async function prompt(step: string, d: Data, channel: string): Promise<BotReply>
           d.package_id
             ? `السعر المبدئي للباقة: حوالي ${egp(price)}${first && first < price ? ` (أول أسبوع حوالي ${egp(first)})` : ""}.`
             : `السعر المبدئي: من ${egp(price)}${urgent ? " (طلب عاجل)" : ""}.`,
-          "السعر النهائي بيتحدد بعد ما مختص يراجع حالة المريض، وهيوصلك على واتساب قبل أي دفع.",
+          "السعر النهائي على حسب بيانات المريض، وهيوصلك قبل أي دفع.",
           `بتأكيدك انت موافق على الشروط وسياسة الخصوصية: ${SITE_URL}/terms`,
         ].filter((x, i) => x !== "" || i === 8).join("\n")],
         options: CONFIRM,
@@ -382,17 +382,19 @@ async function direct(step: string, input: string, d: Data, strict: boolean, cha
   return no("");
 }
 
+const waitsForCase = async (token: string) => !!((await supabaseAdmin().rpc("public_track", { p_token: token })).data as { price_waits_case?: boolean } | null)?.price_waits_case;
+
 const STATUS_TEXT: Record<string, string> = {
   new: "وصلنا وبنرتّبه دلوقتي", offered: "بنكلم الممرضين المتاحين", nurse_accepted: "لقينا ممرض، وفاضل تأكيد الإدارة",
   confirmed: "متأكد ✓", in_progress: "الزيارة شغالة دلوقتي", completed: "خلص، ألف سلامة", cancelled: "ملغي",
 };
 async function statusText(token: string, code: number, channel: string): Promise<string[]> {
   const { data } = await supabaseAdmin().rpc("public_track", { p_token: token });
-  const t = data as { status: string; price_confirmed?: boolean; nurse?: { name?: string } | null } | null;
+  const t = data as { status: string; price_confirmed?: boolean; price_waits_case?: boolean; nurse?: { name?: string } | null } | null;
   if (!t) return [`تابع طلب #${code} من هنا: ${SITE_URL}/t/${token}`];
   const waiting = t.price_confirmed === false && t.status !== "cancelled";
   const pay = t.status === "cancelled" ? null : await paymentText(token, code, channel);
-  return [`طلب #${code}: ${waiting ? "مختص بيراجع الحالة، والسعر النهائي هيوصلك على واتساب" : STATUS_TEXT[t.status] || "شغالين عليه"}.\nكل التفاصيل هنا: ${SITE_URL}/t/${token}`, ...(pay ? [pay] : [])];
+  return [`طلب #${code}: ${waiting && t.price_waits_case ? "مستنيين تكمّل بيانات المريض من اللينك ده، والسعر النهائي هيظهرلك على طول" : waiting ? "مختص بيراجع الحالة، والسعر النهائي هيوصلك على واتساب" : STATUS_TEXT[t.status] || "شغالين عليه"}.\nكل التفاصيل هنا: ${SITE_URL}/t/${token}`, ...(pay ? [pay] : [])];
 }
 
 export const DANGER_TEXT = `⚠️ لو ده بيحصل دلوقتي، كلّم الإسعاف 123 فوراً أو روح أقرب طوارئ. ماتستناش ممرض. ${BRAND.ar} مش خدمة إسعاف.`;
@@ -485,7 +487,8 @@ export async function botTurn(sessionId: string, channel: "web" | "whatsapp", te
       messages: [
         `✅ طلبك اتسجل برقم #${res.code}`,
         ...(pay ? ["بنكلم أقرب ممرض متاح دلوقتي، وأول ما يتأكد هتعرف مين جاي.", pay]
-          : ["مختص هيراجع حالة المريض، والسعر النهائي هيوصلك على واتساب. مفيش أي دفع قبل كده."]),
+          : [await waitsForCase(res.token) ? "عشان السعر النهائي يطلع على طول، افتح لينك المتابعة وكمّل بيانات المريض وأكّد إنها صحيحة. مفيش أي دفع قبل كده."
+            : "مختص هيراجع حالة المريض، والسعر النهائي هيوصلك على واتساب. مفيش أي دفع قبل كده."]),
         `تابع طلبك من هنا: ${SITE_URL}/t/${res.token}`,
         "جهّز الروشتة والأدوية أو المستلزمات المطلوبة. ولو حالة المريض اتدهورت فجأة كلم الإسعاف 123.",
       ],

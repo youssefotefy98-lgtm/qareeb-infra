@@ -10,6 +10,7 @@ import RefundPolicy from "./RefundPolicy";
 import CancelBox, { type Quote } from "./CancelBox";
 import SuppliesCard from "./SuppliesCard";
 import CaseCard from "./CaseCard";
+import { EXTRAS } from "@/lib/case";
 import FamilyReports, { type FamilyReport } from "./FamilyReports";
 import ChosenProvider from "./ChosenProvider";
 import Papers from "./Papers";
@@ -30,14 +31,14 @@ type Track = {
   can_cancel: boolean; cancel_quote: Quote | null; cancelled_by: string | null; refund_due: number; refunded: number;
   visit_at?: string | null; session_no?: number | null; received_at?: string; nurse_found?: boolean;
   eta_at?: string | null; late?: boolean; door_code?: string | null;
-  price_confirmed?: boolean; price_note?: string | null;
+  price_confirmed?: boolean; price_note?: string | null; price_auto?: boolean; price_waits_case?: boolean; case_extras?: { k: string; p: number }[];
   started_at?: string | null; ended_at?: string | null; due_at?: string | null;
   reports?: FamilyReport[]; nurse_out?: boolean;
   provider?: SeenProvider | null; papers?: { id: string; kind: PaperKind }[]; can_choose?: boolean;
 };
 
 export default function TrackView({ token }: { token: string }) {
-  const { t: say, lang } = useT();
+  const { t: say, all, lang } = useT();
   const supabase = supabaseBrowser();
   const params = useSearchParams();
   const [t, setT] = useState<Track | null | undefined>(undefined);
@@ -70,7 +71,7 @@ export default function TrackView({ token }: { token: string }) {
 
   const female = t.nurse?.gender === "female";
   const who = t.nurse ? `${female ? say("الممرضة") : say("الممرض")} ${t.nurse.name}` : say("الممرض");
-  // the price depends on the case: until management sets it, nothing is due and no amount is shown
+  // until the price is final, from the patient's answers or from management, nothing is due and no amount is shown
   const reviewing = t.price_confirmed === false && t.status !== "cancelled";
   const cancelled = t.status === "cancelled";
   // the first payment is what the customer must do now, so it goes first
@@ -98,6 +99,7 @@ export default function TrackView({ token }: { token: string }) {
     : vs === "arrived" ? [say("{who} {x} عند الباب", { who, x: f(say("وصلت"), say("وصل")) }), say("طابق كود الأمان قبل ما تفتح")]
     : vs === "on_the_way" ? [say("{who} في الطريق ليك", { who }), t.eta_at ? say("المتوقع {x} حوالي {eta_at}", { x: f(say("توصل"), say("يوصل")), eta_at: clock(t.eta_at) }) : say("الميعاد {when}", { when: clock(when) })]
     : booked ? [say("{who} {x} لك {when}", { who, x: f(say("جاية"), say("جاي")), when: dayText(when) }), t.eta_at ? say("المتوقع {x} حوالي {eta_at}", { x: f(say("توصل"), say("يوصل")), eta_at: clock(t.eta_at) }) : say("الساعة {when}، وهنبلغك أول ما {x}", { when: clock(when), x: f(say("تتحرك"), say("يتحرك")) })]
+    : reviewing && t.price_waits_case ? [say("كمّل بيانات المريض"), say("والسعر النهائي هيظهر هنا على طول")]
     : reviewing ? [say("بنراجع حالة المريض"), say("السعر النهائي هيوصلك على واتساب")]
     : depositFirst && pendingPay ? [say("بنراجع التحويل"), say("هنأكدلك أول ما الفلوس توصل")]
     : depositFirst ? [say("فاضل {upfront} ونأكد الحجز", { upfront }), say("المطلوب {deposit_left}", { deposit_left: money(t.payment.deposit_left) })]
@@ -110,7 +112,7 @@ export default function TrackView({ token }: { token: string }) {
   const confirming = booked || done;
   const DETAILS: { label: string; done: boolean; at?: string | null }[] = [
     { label: say("استلمنا طلبك"), done: true, at: t.received_at ? clock(t.received_at) : null },
-    { label: reviewing ? say("مراجعة الحالة وتحديد السعر") : say("السعر النهائي اتحدد"), done: !reviewing },
+    { label: reviewing && t.price_waits_case ? say("تأكيد بيانات المريض") : reviewing ? say("مراجعة الحالة وتحديد السعر") : say("السعر النهائي اتحدد"), done: !reviewing },
     ...(!reviewing && t.payment?.required && Number(t.payment.deposit_due) > 0 && t.payment.status !== "waived"
       ? [{ label: Number(t.payment.deposit_left) > 0 ? `${upfront} (${money(t.payment.deposit_left)})` : say("{upfront} وصل", { upfront }), done: Number(t.payment.deposit_left) <= 0 }] : []),
     { label: confirming ? say("اتأكد: {who}", { who }) : t.nurse_out ? say("اختيار ممرض بديل") : t.nurse_found ? say("لقينا ممرض، وبنأكد معاه") : say("اختيار أقرب ممرض"), done: confirming, at: confirming ? hm(t.steps.admin_confirmed) : null },
@@ -162,7 +164,7 @@ export default function TrackView({ token }: { token: string }) {
         {!cancelled && !booked && !done && !t.nurse_out && (pv || t.can_choose) && <ChosenProvider token={token} seen={pv} papers={t.papers} canChoose={!!t.can_choose} sessions={Number(t.sessions) || 1} onDone={load} />}
         <SuppliesCard token={token} />
         <FamilyReports reports={t.reports || []} sessions={Number(t.sessions) || 1} />
-        {!cancelled && !done && <CaseCard token={token} filesFailed={params.get("files") === "failed"} />}
+        {!cancelled && !done && <CaseCard token={token} filesFailed={params.get("files") === "failed"} onSaved={load} />}
         {t.payment && depositFirst && <PaymentCard token={token} code={t.code} p={t.payment} requestStatus={t.status} onDone={load} sessions={Number(t.sessions) || 1} week={Number(t.unit_price || 0) * Math.ceil(7 / Math.max(Number(t.every_days) || 1, 1))} />}
         {depositFirst && <RefundPolicy fee={fee} isPackage={Number(t.sessions) > 1} />}
         {cancelled ? (
@@ -216,11 +218,12 @@ export default function TrackView({ token }: { token: string }) {
         {reviewing ? (
           <div className="m-card">
             <b>{say("السعر لسه بيتحدد")}</b>
-            <p className="small" style={{ margin: "6px 0 0", lineHeight: 1.8 }}>{say("مختص من {brand} بيراجع الحالة دلوقتي، والسعر النهائي هيوصلك على واتساب خلال دقايق. مش مطلوب منك أي دفع قبل كده.")}</p>
+            <p className="small" style={{ margin: "6px 0 0", lineHeight: 1.8 }}>{t.price_waits_case ? say("راجع بيانات المريض من فوق وأكّد إنها صحيحة، والسعر النهائي هيظهر هنا. مش مطلوب منك أي دفع قبل كده.") : say("مختص من {brand} بيراجع الحالة دلوقتي، والسعر النهائي هيوصلك على واتساب خلال دقايق. مش مطلوب منك أي دفع قبل كده.")}</p>
           </div>
         ) : (
         <div className="m-card">
           {t.price_note && <div className="small muted" style={{ marginBottom: 6 }}>{t.price_note}</div>}
+          {!!t.case_extras?.length && <div className="small muted" style={{ marginBottom: 6 }}>{say("السعر شامل: {x}", { x: t.case_extras.map((x) => `${all(EXTRAS)[x.k] || x.k} (+${x.p}%)`).join(say("، ")) })}</div>}
           {Number(t.discount) > 0 && <div className="price-row"><span>{say("السعر")}</span><span>{money(t.list_price)}</span></div>}
           {Number(t.discount) > 0 && <div className="price-row" style={{ color: "var(--success)" }}><span>{say("خصم")}</span><span>-{money(t.discount)}</span></div>}
           <div className="price-row total" style={{ borderTop: 0, marginTop: 0 }}><span>{say("الحساب")}</span><span>{money(t.total)}</span></div>

@@ -5,6 +5,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { errorText, money } from "@/lib/format";
 import PaymentSettings from "@/components/PaymentSettings";
 import CareSettings from "@/components/CareSettings";
+import AutoPricing from "@/components/AutoPricing";
 import PackagesAdmin from "@/components/PackagesAdmin";
 import { useT } from "@/components/I18n";
 
@@ -133,6 +134,7 @@ export default function PricingBoard() {
         <button className="btn" onClick={saveTax}>{say("حفظ الضريبة")}</button>
         <span className="small muted">{say("دلوقتي 0 لحد ما المحاسب يأكد.")}</span>
       </div>
+      <AutoPricing />
       <PackagesAdmin />
       <PaymentSettings />
       <CareSettings />

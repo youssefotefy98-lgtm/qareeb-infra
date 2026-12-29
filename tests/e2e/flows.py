@@ -59,7 +59,7 @@ with sync_playwright() as p:
             fam.get_by_role("button", name="التالي").click()
             expect(fam.get_by_text("السعر على حسب حالة المريض.", exact=False)).to_be_visible()
             assert not re.search(r"\d{3,5} ?ج", fam.inner_text("main") if fam.locator("main").count() else fam.inner_text("body")), "price shown before booking"
-            fam.locator("label.check input[type=checkbox]").check()
+            fam.get_by_label("راجعت بيانات المريض", exact=False).check(); fam.get_by_label("موافق على", exact=False).check()
             fam.get_by_role("button", name="ابعت الطلب").click()
             fam.wait_for_url(re.compile(r"/t/[0-9a-f-]{36}"), timeout=30000)
             fam.wait_for_load_state("networkidle")

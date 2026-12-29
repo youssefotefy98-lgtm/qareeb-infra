@@ -27,3 +27,5 @@ insert into nurses (id, profile_id, full_name, phone, gender, category, status, 
 insert into availability (nurse_id, day, quick, quick_slots, shift_12, shift_24)
  select n.id, d::date, true, '{morning,evening,night}', true, true
  from nurses n, generate_series(current_date, current_date + 40, interval '1 day') d;
+-- the older suites check the way where management prices every request; 98_auto_pricing.sql turns the automatic price on
+update settings set value = 'true' where key = 'price_review_required';

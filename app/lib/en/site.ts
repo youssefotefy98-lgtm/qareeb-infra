@@ -823,5 +823,17 @@ const site: Dict = {
   "جرّب تاني": "Try again",
   "أقرب مواعيد فيها حد متاح:": "Nearest times with someone available:",
   "أو كمّل الطلب بميعادك، وإحنا هنكلم المناسبين ونبلغك.": "Or continue with your own time, and we'll contact suitable people and let you know.",
+  "مش متأكد؟ اختار الخدمة على طول، ولو محتاجة تتغيّر هنكلمك.": "Not sure? Just choose the service, and we will call you if it needs to change.",
+  "بنحسبه من البيانات اللي كتبتها، وهيظهرلك أول ما تبعت الطلب ويوصلك على واتساب، وقبل أي دفع.{x}{x2}": "We calculate it from the details you entered. You see it as soon as you send the request and get it on WhatsApp, before any payment.{x}{x2}",
+  "الحالة": "Condition",
+  "أمراض مزمنة": "Chronic conditions",
+  "{kg} كجم": "{kg} kg",
+  "راجعت بيانات المريض وهي صحيحة": "I have checked the patient's details and they are correct",
+  "أول ما تبعت الطلب هيظهرلك السعر النهائي، ولينك تتابع منه.": "As soon as you send the request you get the final price and a link to follow it.",
+  "السعر النهائي بيتحسب منها وبيظهر هنا على طول.": "The final price is calculated from them and appears here right away.",
+  "والسعر النهائي هيظهر هنا على طول": "And the final price appears here right away",
+  "تأكيد بيانات المريض": "Confirm the patient's details",
+  "راجع بيانات المريض من فوق وأكّد إنها صحيحة، والسعر النهائي هيظهر هنا. مش مطلوب منك أي دفع قبل كده.": "Check the patient's details above and confirm they are correct, and the final price will appear here. You don't need to pay anything before that.",
+  "السعر شامل: {x}": "The price includes: {x}",
 };
 export default site;

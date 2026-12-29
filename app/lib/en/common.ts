@@ -439,5 +439,6 @@ const common: Dict = {
   "{from} لحد {to}": "{from} to {to}",
   "شيفت 12 ساعة نهاري": "12-hour day shift",
   "شيفت 12 ساعة ليلي": "12-hour night shift",
+  "الوزن ومحتاج حد يحركه": "Weight, and needs help to move",
 };
 export default common;

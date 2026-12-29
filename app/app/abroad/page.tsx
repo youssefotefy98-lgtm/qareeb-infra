@@ -42,7 +42,7 @@ export default async function Abroad() {
       </section>
       <section className="lp-wrap st-sec"><h2>{t("هتدفع إزاي وإنت برّه")}</h2>
         <ul className="st-std" style={{ marginTop: 26 }}>{all(card ? ABROAD_PAY_CARD : ABROAD_PAY).map((x) => <li key={x.t}><span className="st-ic"><Icon name={x.icon} /></span><div><h3>{x.t}</h3><p className="muted">{x.d}</p></div></li>)}</ul>
-        <p className="muted small" style={{ marginTop: 14 }}>{t("بنراجع الحالة ونبعتلك السعر وطريقة الدفع على واتساب الأول، فمش هتدفع حاجة قبل ما تعرف السعر.")}</p>
+        <p className="muted small" style={{ marginTop: 14 }}>{t("السعر النهائي وطريقة الدفع بيوصلوك أول ما تأكد بيانات المريض، فمش هتدفع حاجة قبل ما تعرف السعر.")}</p>
       </section>
       <section className="lp-wrap st-sec"><Guarantee /></section>
       <section className="lp-wrap st-sec st-split"><div><h2>{t("أسئلة المسافرين")}</h2></div><Faq list={faq} /></section>

@@ -37,7 +37,8 @@ if (price.total != null) {
     line += '\n🏷️ ' + (reasons[price.discount_reason] || 'خصم') + (price.promo_code ? ' ' + price.promo_code : '') + ': -' + price.discount + ' ج (السعر الأصلي ' + price.list + ' ج)';
   }
   lines.push(line);
-  if (r.price_confirmed === false) lines.push('🔍 ده سعر مبدئي من الجدول. راجع الحالة وحدد السعر النهائي من لوحة الإدارة (الطلب ← السعر النهائي)، والعميل هيوصله تلقائياً.');
+  if (r.price_confirmed === false && r.price_auto) lines.push('🧮 ده السعر قبل بيانات المريض. السعر النهائي هيتحسب ويتبعت للعميل لوحده أول ما يأكد البيانات.');
+  else if (r.price_confirmed === false) lines.push('🔍 ده سعر مبدئي من الجدول. راجع الحالة وحدد السعر النهائي من لوحة الإدارة (الطلب ← السعر النهائي)، والعميل هيوصله تلقائياً.');
   else if (needDeposit) lines.push('💳 ' + (Number(r.sessions) > 1 ? (deposit >= Number(price.total) ? 'الباقة مقدماً' : 'أول أسبوع مقدماً') : deposit >= Number(price.total) ? 'مطلوب مقدماً' : 'دفعة تأكيد الحجز') + ': ' + deposit + ' ج (ماتأكدش الحركة قبل ما يوصل)');
 } else {
   lines.push('السعر: لسه متحسبش (راجع جدول الأسعار)');
@@ -75,8 +76,9 @@ const out = String(cfg.adminWhatsapp || '').split(',').map((x) => x.trim()).filt
 if (cfg.notifyCustomers && ['website', 'partner', 'admin', 'phone'].includes(r.source) && wa(c.phone)) {
   const L = ['أهلاً ' + (c.name || '') + ' 👋', 'استلمنا طلبك #' + r.code + ' (' + (r.package || r.service || '') + (Number(r.sessions) > 1 ? '، أول يوم ' : ' - ') + (r.scheduled_at || '') + ').'];
   if (r.price_confirmed === false) {
+    if (r.price_auto) L.push('', 'السعر النهائي بيتحسب من بيانات المريض، وهيوصلك هنا أول ما تأكدها من لينك المتابعة.');
     // the price depends on the case: management reviews it and the final price comes in the next message
-    L.push('', 'هنراجع حالة المريض ونبعتلك السعر النهائي هنا خلال دقايق، وبعدها تأكد الحجز.');
+    else L.push('', 'هنراجع حالة المريض ونبعتلك السعر النهائي هنا خلال دقايق، وبعدها تأكد الحجز.');
   } else if (needDeposit) {
     L.push('');
     L.push('💳 عشان الحجز يتأكد والممرض يتحرك، ' + (pay.card ? 'ادفع ' : 'حوّل ') + (Number(r.sessions) > 1 ? (deposit >= Number(price.total) ? 'قيمة الباقة ' : 'أول أسبوع ') : deposit >= Number(price.total) ? 'المبلغ ' : 'دفعة تأكيد الحجز ') + deposit + ' ج' + (deposit < Number(price.total) ? ' (أو المبلغ كامل ' + price.total + ' ج)' : '') + (pay.card ? ' بالفيزا من لينك المتابعة.' : ' على:'));

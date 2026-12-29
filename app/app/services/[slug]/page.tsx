@@ -54,7 +54,7 @@ export default async function ServicePage({ params }: P) {
       <section className="lp-wrap st-sec st-cols"><List title={t("جهّز قبل الزيارة")} items={p.prepare} />{NOT_INCLUDED[p.slug] && <List title={t("مش بتشمل")} items={all(NOT_INCLUDED[p.slug])} no />}</section>
       <section className="lp-wrap st-sec"><div className="st-price">
         <h2>{t("السعر على حسب حالة المريض")}</h2>
-        <p>{t("ابعت الطلب من الموقع أو الشات، والسعر النهائي بيوصلك على واتساب بعد ما مختص يراجع الحالة، وقبل أي دفع.")}{" "}<Link href="/guides/home-nursing-cost">{t("إيه اللي بيحدد السعر؟")}</Link></p>
+        <p>{t("ابعت الطلب من الموقع أو الشات، والسعر النهائي بيتحسب من بيانات المريض ويوصلك على طول، قبل أي دفع.")}{" "}<Link href="/guides/home-nursing-cost">{t("إيه اللي بيحدد السعر؟")}</Link></p>
         {list.length > 1 && <div className="st-chips" style={{ marginTop: 0 }}>{list.map((s) => <Link key={s.id} href={`/book?service=${s.id}`}>{t(s.name_ar)}{s.name_ar.includes("ساعة") ? "" : ` · ${t(KIND[s.kind] || "")}`}</Link>)}</div>}
       </div></section>
       {pkgs.length > 0 && <section className="lp-wrap st-sec" id="packages"><h2>{t("محتاجها كذا يوم؟ الباقة أوفر")}</h2><PackageCards list={pkgs} /></section>}

@@ -8,7 +8,7 @@ export type Wishes = { gender?: "male" | "female"; traits?: string[]; note?: str
 /** What the family's link returns; the files themselves never come back through it */
 export type CaseData = {
   open: boolean; shift: boolean; conditions: string[]; history: string | null; surgeries: boolean | null; surgeries_note: string | null;
-  mobility: string | null; weight_kg: number | null; wishes: Wishes; reports: number; id_wanted: boolean; id_state: "missing" | "sent" | "checked";
+  confirmed?: boolean; prices?: boolean; mobility: string | null; weight_kg: number | null; wishes: Wishes; reports: number; id_wanted: boolean; id_state: "missing" | "sent" | "checked";
 };
 
 export const CONDITIONS: Record<string, string> = {
@@ -29,7 +29,13 @@ export const isShift = (kind?: string | null) => kind === "shift_12" || kind ===
 /** The questions that must be answered: surgeries always, mobility for shifts */
 export const healthReady = (h: Health, shift: boolean) => h.surgeries !== null && (!shift || (!!h.mobility && !typedProblem("weight", h.weight)));
 
-export const toCase = (h: Health, wishes: Wishes, shift: boolean) => ({
+/** What the patient's answers added to the price, by the keys the database sends */
+export const EXTRAS: Record<string, string> = {
+  help: "بيمشي بمساعدة", wheelchair: "على كرسي متحرك", bed: "ملازم السرير", heavy: "الوزن ومحتاج حد يحركه", dementia: "زهايمر أو خرف",
+};
+
+export const toCase = (h: Health, wishes: Wishes, shift: boolean, confirmed: boolean) => ({
+  confirmed,
   conditions: h.conditions, history: h.history, surgeries: h.surgeries, surgeries_note: h.surgeriesNote,
   ...(shift ? { mobility: h.mobility, weight_kg: numberFrom(h.weight) } : {}), wishes,
 });

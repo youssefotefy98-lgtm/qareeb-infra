@@ -33,6 +33,7 @@ that touches `supabase/` or `tests/` (`.github/workflows/tests.yml`).
 | 92_card_payments | cards off and on, amounts, repeats, refused cards, refunds, and that a nurse never receives the client's amounts |
 | 92_shift_confirm | the question the day before, reminders, when management is told, replacing a nurse on the way, points, pauses and the deduction |
 | 93_sane_numbers | impossible readings, ages, dates and amounts are refused everywhere; high but possible readings are saved; old rows are left alone |
+| 98_auto_pricing | the final price without management: quick visits, shifts from the confirmed answers, later changes, packages, codes, and that a price from management stays |
 | 93_no_outside_contact | a phone number typed into the address, the diagnosis or a note is hidden from the nurse |
 | n8n/messages.test.mjs | no empty texts, no "undefined/null", valid WhatsApp numbers, no leaked address or phone |
 

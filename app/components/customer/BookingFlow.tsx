@@ -17,7 +17,7 @@ import ProviderCard from "@/components/customer/ProviderCard";
 import { useT } from "@/components/I18n";
 import LangSwitch from "@/components/LangSwitch";
 import { localeOf, pageLang } from "@/lib/i18n";
-import { EMPTY_HEALTH, healthReady, isShift, sendCaseFile, toCase, type Health, type Wishes } from "@/lib/case";
+import { CONDITIONS, EMPTY_HEALTH, MOBILITY, healthReady, labels, isShift, sendCaseFile, toCase, type Health, type Wishes } from "@/lib/case";
 import { HealthFields, ReportPicker, WishFields } from "./CaseFields";
 import { numberFrom, typedProblem } from "@/lib/numbers";
 import { LOGO } from "@/lib/site";
@@ -59,6 +59,7 @@ export default function BookingFlow() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [agree, setAgree] = useState(false);
+  const [right, setRight] = useState(false);      // the family checked the patient's details: the price is calculated from them
   const [said, setSaid] = useState("");
   const [askFrom, setAskFrom] = useState(false);
   useEffect(() => setAskFrom(!cameByLink()), []);
@@ -181,7 +182,7 @@ export default function BookingFlow() {
       return;
     }
     // the request is in: if the file does not follow, the tracking page asks for it again
-    await supabase.rpc("public_case_save", { p_token: data.token, p_data: toCase(health, wishes, shift) });
+    await supabase.rpc("public_case_save", { p_token: data.token, p_data: toCase(health, wishes, shift, right) });
     let failed = false;
     if (shift) for (const file of reports) if (await sendCaseFile(data.token, "report", file)) failed = true;
     sendOrigin(data.token, said);
@@ -217,7 +218,7 @@ export default function BookingFlow() {
                   </button>
                 ))}
               </div>
-              <div className="small muted">{say("مش متأكد؟ اختار الخدمة على طول، ومختص هيراجع الحالة.")}{" "}<a href={lang === "en" ? "/en/guides/nurse-or-aide" : "/guides/nurse-or-aide"} target="_blank">{say("اعرف الفرق")}</a></div>
+              <div className="small muted">{say("مش متأكد؟ اختار الخدمة على طول، ولو محتاجة تتغيّر هنكلمك.")}{" "}<a href={lang === "en" ? "/en/guides/nurse-or-aide" : "/guides/nurse-or-aide"} target="_blank">{say("اعرف الفرق")}</a></div>
             </div>
             {packages.length > 0 && (
               <div className="seg" role="tablist">
@@ -409,8 +410,21 @@ export default function BookingFlow() {
                 {f.abroad && <><dt>{say("في مصر")}</dt><dd>{say("{localName}،", { localName: f.localName })}{" "}<bdi className="ltr">{f.localPhone}</bdi></dd></>}
               </dl>
               <div className="alert alert-info small" style={{ marginTop: 10 }}>
-                <b>{say("السعر على حسب حالة المريض.")}</b>{" "}{say("بعد ما تبعت الطلب، مختص هيراجع الحالة ويبعتلك السعر النهائي على واتساب خلال دقايق، وقبل أي دفع.{x}{x2}", { x: mode === "package" && pkg ? say(" والباقة عليها خصم {discount} عن الجلسات المنفصلة، وبتدفع أسبوع بأسبوع.", { discount: pct(pkg.discount) }) : pay?.card ? say(" والدفع بالفيزا من لينك المتابعة، بعد ما توافق على السعر.") : "", x2: f.promo && mode !== "package" ? say(" وكود الخصم هيتحسب في السعر النهائي.") : "" })}
+                <b>{say("السعر على حسب حالة المريض.")}</b>{" "}{say("بنحسبه من البيانات اللي كتبتها، وهيظهرلك أول ما تبعت الطلب ويوصلك على واتساب، وقبل أي دفع.{x}{x2}", { x: mode === "package" && pkg ? say(" والباقة عليها خصم {discount} عن الجلسات المنفصلة، وبتدفع أسبوع بأسبوع.", { discount: pct(pkg.discount) }) : pay?.card ? say(" والدفع بالفيزا من لينك المتابعة، بعد ما توافق على السعر.") : "", x2: f.promo && mode !== "package" ? say(" وكود الخصم هيتحسب في السعر النهائي.") : "" })}
               </div>
+            </div>
+            <div className="m-card">
+              <b>{say("بيانات المريض")}</b>
+              <dl className="kv" style={{ marginTop: 8 }}>
+                {f.diagnosis && <><dt>{say("الحالة")}</dt><dd>{f.diagnosis}</dd></>}
+                {health.conditions.length > 0 && <><dt>{say("أمراض مزمنة")}</dt><dd>{labels(health.conditions, all(CONDITIONS)).join(say("، "))}</dd></>}
+                {shift && health.mobility && <><dt>{say("الحركة")}</dt><dd>{all(MOBILITY)[health.mobility]}</dd></>}
+                {shift && health.weight && <><dt>{say("الوزن")}</dt><dd>{say("{kg} كجم", { kg: numberFrom(health.weight) ?? "" })}</dd></>}
+              </dl>
+              <button type="button" className="btn btn-sm" onClick={() => { setTab("case"); setStep(3); window.scrollTo(0, 0); }}>{say("عدّل")}</button>
+              <label className="check" style={{ alignItems: "flex-start", gap: 10, marginTop: 10, display: "flex" }}>
+                <input type="checkbox" checked={right} onChange={(e) => setRight(e.target.checked)} style={{ marginTop: 5 }} />
+                <span className="small">{say("راجعت بيانات المريض وهي صحيحة")}</span></label>
             </div>
             <RefundPolicy fee={null} isPackage={mode === "package" && !!pkg} open />
             <label className="check" style={{ alignItems: "flex-start", gap: 10 }}>
@@ -424,9 +438,9 @@ export default function BookingFlow() {
           {step > 1 ? <button type="button" className="btn" onClick={back}>{say("رجوع")}</button> : <span />}
           {step < 6
             ? <button type="button" className="btn btn-primary" disabled={!canNext} onClick={next}>{say("التالي")}</button>
-            : <button type="button" className="btn btn-primary" disabled={busy || !agree} onClick={submit}>{busy ? say("بيسجل...") : say("ابعت الطلب")}</button>}
+            : <button type="button" className="btn btn-primary" disabled={busy || !agree || !right} onClick={submit}>{busy ? say("بيسجل...") : say("ابعت الطلب")}</button>}
         </div>
-        <div className="small muted" style={{ textAlign: "center", marginTop: 8 }}>{say("بعد ما تبعت الطلب، هنراجع الحالة ونبعتلك السعر النهائي، ولينك تتابع منه.")}</div>
+        <div className="small muted" style={{ textAlign: "center", marginTop: 8 }}>{say("أول ما تبعت الطلب هيظهرلك السعر النهائي، ولينك تتابع منه.")}</div>
       </div>
     </div>
   );

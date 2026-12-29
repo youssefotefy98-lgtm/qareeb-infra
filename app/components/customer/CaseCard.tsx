@@ -8,7 +8,7 @@ import { HealthFields, WishFields } from "./CaseFields";
 import { useT } from "@/components/I18n";
 
 /** On the tracking page: finish or correct the patient's file, add reports, and send the ID when it is needed */
-export default function CaseCard({ token, filesFailed }: { token: string; filesFailed: boolean }) {
+export default function CaseCard({ token, filesFailed, onSaved }: { token: string; filesFailed: boolean; onSaved: () => void }) {
   const { t } = useT();
   const supabase = supabaseBrowser();
   const [c, setC] = useState<CaseData | null>(null);
@@ -16,6 +16,7 @@ export default function CaseCard({ token, filesFailed }: { token: string; filesF
   const [tab, setTab] = useState<"case" | "wishes">("case");
   const [h, setH] = useState<Health>(EMPTY_HEALTH);
   const [w, setW] = useState<Wishes>({});
+  const [right, setRight] = useState(false);
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState<{ kind: "danger" | "success"; text: string } | null>(filesFailed ? { kind: "danger", text: t("طلبك اتسجل، بس التقرير الطبي ماترفعش. ارفعه من هنا تاني.") } : null);
@@ -27,15 +28,15 @@ export default function CaseCard({ token, filesFailed }: { token: string; filesF
   useEffect(() => { load(); }, [load]);
   if (!c || !c.open) return null;
 
-  const missing = !healthReady(fromCase(c), c.shift);
+  const missing = !healthReady(fromCase(c), c.shift) || (!!c.prices && !c.confirmed);
   const needId = c.id_wanted && c.id_state === "missing";
-  const open = () => { setH(fromCase(c)); setW(c.wishes || {}); setTab("case"); setMsg(null); setEdit(true); };
+  const open = () => { setH(fromCase(c)); setW(c.wishes || {}); setTab("case"); setMsg(null); setRight(false); setEdit(true); };
 
   async function save() {
     setBusy("save"); setMsg(null);
-    const { error } = await supabase.rpc("public_case_save", { p_token: token, p_data: toCase(h, w, c!.shift) });
+    const { error } = await supabase.rpc("public_case_save", { p_token: token, p_data: toCase(h, w, c!.shift, right) });
     if (error) setMsg({ kind: "danger", text: errorText(error) });
-    else { setEdit(false); setMsg({ kind: "success", text: t("بيانات المريض اتحفظت ✓") }); await load(); }
+    else { setEdit(false); setMsg({ kind: "success", text: t("بيانات المريض اتحفظت ✓") }); await load(); onSaved(); }
     setBusy("");
   }
   async function send(kind: "report" | "id", file?: File) {
@@ -50,7 +51,7 @@ export default function CaseCard({ token, filesFailed }: { token: string; filesF
     <section className={"m-card stack" + (missing || needId ? " j-todo" : "")} aria-label={t("بيانات المريض")}>
       <div className="row-between">
         <div><b style={{ fontSize: 17 }}>{missing ? t("كمّل بيانات المريض") : t("بيانات المريض وصلت ✓")}</b>
-          <div className="small muted">{missing ? t("بتساعدنا نختار الممرض المناسب، ومش بتاخد دقيقة.") : t("تقدر تعدّلها لو حاجة اتغيرت.")}</div></div>
+          <div className="small muted">{missing ? (c.prices ? t("السعر النهائي بيتحسب منها وبيظهر هنا على طول.") : t("بتساعدنا نختار الممرض المناسب، ومش بتاخد دقيقة.")) : t("تقدر تعدّلها لو حاجة اتغيرت.")}</div></div>
         {!edit && <button type="button" className={"btn" + (missing ? " btn-primary" : " btn-sm")} onClick={open}>{missing ? t("ابدأ") : t("عدّل")}</button>}
       </div>
       {edit && <>
@@ -59,9 +60,11 @@ export default function CaseCard({ token, filesFailed }: { token: string; filesF
           <button type="button" role="tab" aria-selected={tab === "wishes"} className={tab === "wishes" ? "on" : ""} onClick={() => setTab("wishes")}>{t("مواصفات مقدم الخدمة")}</button>
         </div>
         {tab === "case" ? <HealthFields h={h} set={setH} shift={c.shift} /> : <WishFields w={w} set={setW} />}
+        <label className="check" style={{ alignItems: "flex-start", gap: 10 }}><input type="checkbox" checked={right} onChange={(e) => setRight(e.target.checked)} style={{ marginTop: 5 }} />
+          <span className="small">{t("راجعت بيانات المريض وهي صحيحة")}</span></label>
         <div className="grid-2">
           <button type="button" className="btn" onClick={() => setEdit(false)}>{t("إلغاء")}</button>
-          <button type="button" className="btn btn-primary" disabled={!!busy || !healthReady(h, c.shift)} onClick={save}>{busy === "save" ? t("بيحفظ...") : t("احفظ")}</button>
+          <button type="button" className="btn btn-primary" disabled={!!busy || !right || !healthReady(h, c.shift)} onClick={save}>{busy === "save" ? t("بيحفظ...") : t("احفظ")}</button>
         </div>
       </>}
       {c.shift && !edit && (

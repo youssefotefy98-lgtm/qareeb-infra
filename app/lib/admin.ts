@@ -12,7 +12,7 @@ export type Queue = { items: QueueItem[]; stages: Partial<Record<StageKey, numbe
 /** The path of an open request. A request sits in exactly one stage. */
 export type StageKey = "price" | "nurse" | "deposit" | "confirm" | "upcoming" | "active";
 export const STAGES: { key: StageKey; label: string; hint: string }[] = [
-  { key: "price", label: "تحديد السعر", hint: "راجع الحالة وابعت السعر النهائي" },
+  { key: "price", label: "تحديد السعر", hint: "مستنية بيانات المريض أو سعر منك" },
   { key: "nurse", label: "اختيار ممرض", hint: "مستنيين ممرض يوافق" },
   { key: "deposit", label: "الدفع", hint: "مستنيين العميل يدفع" },
   { key: "confirm", label: "تأكيد الحركة", hint: "كله جاهز، أكّد على الممرض" },
@@ -89,6 +89,7 @@ export const EVENT_LABEL: Record<string, string> = {
   confirm_ask: "الممرض اتسأل: جاي ولا لأ؟", confirm_reminder: "الممرض اتفكّر يأكد", shift_confirmed: "الممرض أكد إنه جاي", not_confirmed: "تنبيه: الممرض ماأكدش إنه جاي",
   penalty: "رجوع في شيفت من غير عذر", penalty_lifted: "عذر الممرض اتقبل",
   price_set: "السعر النهائي اتبعت للعميل",
+  case_changed: "العميل غيّر بيانات المريض، والسعر ماتغيرش",
   patient_urgent: "الممرض كتب إن حالة المريض عاجلة", patient_urgent_closed: "الإدارة تابعت الحالة العاجلة",
   reading_alert: "قراءة برّه الحدود", reading_alert_closed: "الإدارة تابعت القراءة", nurse_out: "الممرض اعتذر، والأسرة اتبلغت",
 };

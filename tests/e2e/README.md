@@ -32,6 +32,8 @@ PostgREST version the server runs, and `gateway.py` standing in for Supabase's l
 16. `python3 nurse_papers.py`: the nurse uploads the licence, management covers the private details, and only the family of the request opens it.
 17. `python3 availability.py`: a time of the nurse's own, services per role, the nearest free times, and why somebody is hidden.
 
+18. `python3 auto_pricing.py`: the final price without management: a quick visit, a shift from the patient's answers, a chat booking finished from the link, and the prices page.
+
 Screenshots go to `$E2E_OUT` (default `/tmp/qareeb-e2e`). Never point these at the production database.
 5. `python3 apps.py` checks that the three apps install (manifest, icons, install card on Android and iPhone) and pick up a new version.
 11. `python3 separate_sites.py`: the three sites open side by side, refresh, old links, sign-in on the wrong address (needs the build in its header).

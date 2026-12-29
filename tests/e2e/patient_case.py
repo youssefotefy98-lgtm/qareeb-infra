@@ -47,7 +47,7 @@ with sync_playwright() as p:
     expect(fam.get_by_role("tab", name="مواصفات مقدم الخدمة")).to_have_attribute("aria-selected", "true")
     press(fam, "ممرض"); press(fam, "صبور"); press(fam, "يقدر يشيل المريض ويحركه"); shot(fam, "2-booking-wishes"); nxt.click(); choose_for_me(fam)
     field("اسمك").fill("سلوى"); fam.get_by_placeholder("01xxxxxxxxx").fill("0106" + STAMP + "77"); nxt.click()
-    fam.locator("label.check input").check(); press(fam, "ابعت الطلب"); fam.wait_for_url("**/t/**", timeout=20000)
+    fam.get_by_label("راجعت بيانات المريض", exact=False).check(); fam.get_by_label("موافق على", exact=False).check(); press(fam, "ابعت الطلب"); fam.wait_for_url("**/t/**", timeout=20000)
     tok = fam.url.split("/t/")[1].split("?")[0]; req = q(f"select id from requests where track_token='{tok}'")
     row = q(f"select array_to_string(conditions,'+')||'|'||mobility||'|'||weight_kg||'|'||surgeries_note||'|'||(wishes->>'gender')||'|'||cardinality(report_paths) from request_case where request_id='{req}'")
     assert row == "diabetes+heart|bed|82|قلب مفتوح سنة 2019|male|1", row
@@ -57,7 +57,7 @@ with sync_playwright() as p:
     expect(fam.get_by_text("بيانات المريض وصلت ✓")).to_be_visible(); up = fam.locator(".case-file", has_text="صوّر وش البطاقة").locator("input")
     expect(up).to_be_disabled(); shot(fam, "3-tracking-id")
     fam.get_by_text("موافق إن رفيق هوم كير يحفظ صورة بطاقتي", exact=False).click(position={"x": 200, "y": 8}); expect(up).to_be_enabled(); up.set_input_files(card)
-    expect(fam.get_by_text("صورة البطاقة وصلت ✓")).to_be_visible(); press(fam, "عدّل"); press(fam, "بيمشي بمساعدة"); press(fam, "احفظ")
+    expect(fam.get_by_text("صورة البطاقة وصلت ✓")).to_be_visible(); press(fam, "عدّل"); press(fam, "بيمشي بمساعدة"); fam.get_by_label("راجعت بيانات المريض", exact=False).check(); press(fam, "احفظ")
     expect(fam.get_by_text("بيانات المريض اتحفظت ✓")).to_be_visible(); assert q(f"select mobility||cardinality(report_paths) from request_case where request_id='{req}'") == "help1"
     print("PASS the ID needs consent, and the family can correct the file")
 

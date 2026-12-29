@@ -213,7 +213,7 @@ switch (e.event) {
     // management reviewed the case: the final price, then how to pay
     const dep = Number(r.deposit_due) - Number(r.paid || 0);
     const what = Number(r.sessions) > 1 ? (dep >= Number(r.total) ? 'قيمة الباقة' : 'أول أسبوع') : dep >= Number(r.total) ? 'المبلغ' : 'دفعة تأكيد الحجز';
-    const L = ['✅ راجعنا الحالة' + (c.name ? ' يا ' + c.name : '') + '.', 'السعر النهائي لـ ' + (r.package || r.service || 'طلبك') + ' (طلب #' + r.code + '): ' + ج(r.total)];
+    const L = [(r.price_auto ? '✅ حسبنا السعر من بيانات المريض اللي كتبتها' : '✅ راجعنا الحالة') + (c.name ? ' يا ' + c.name : '') + '.', 'السعر النهائي لـ ' + (r.package || r.service || 'طلبك') + ' (طلب #' + r.code + '): ' + ج(r.total)];
     if (dep > 0 && r.payment_status !== 'waived') {
       L.push('', '💳 عشان الحجز يتأكد والممرض يتحرك، ' + (pay.card ? 'ادفع ' : 'حوّل ') + what + ' ' + ج(dep) + (dep < Number(r.total) ? ' (أو المبلغ كامل ' + ج(r.total) + ')' : '') + (pay.card ? '.' : ' على:'));
       L.push(...howToPay());
@@ -224,6 +224,9 @@ switch (e.event) {
     customer(L.join('\n'));
     break;
   }
+  case 'case_changed':
+    admin('✏️ العميل غيّر بيانات المريض في ' + head + '\nالسعر الحالي ' + ج(r.total) + '، وبالبيانات الجديدة ' + ج(e.note) + '. السعر ماتغيرش، راجع الطلب من لوحة الإدارة.');
+    break;
   case 'payment_submitted':
     admin('💳 تحويل جديد ' + ج(e.note) + ' على ' + head + '\nاتأكد إن الفلوس وصلت الحساب، وبعدين أكّده من لوحة الإدارة (الطلبات ← تحويلات).');
     break;
