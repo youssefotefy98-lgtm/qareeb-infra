@@ -68,4 +68,4 @@ with sync_playwright() as p:
     print("PASS English")
     assert not errors, errors
     b.close()
-q(was)      # the other suites need these people as they were
+q(was + "; insert into availability (nurse_id, day, quick, quick_slots, shift_12, shift_24) select n.id, d::date, true, '{morning,evening,night}', true, true from nurses n, generate_series(current_date, current_date + 20, interval '1 day') d where n.status = 'approved' on conflict do nothing")      # the other suites need these people as they were
